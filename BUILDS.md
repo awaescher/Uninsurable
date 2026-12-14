@@ -1,5 +1,24 @@
 # Uninsurable · Build log
 
+## 0.9.11 · Two views of the same collapse
+
+### New
+
+- A second Mac build renders the seven rooms in Unreal Engine 5.9. Both games use the existing Godot gameplay and Jolt simulation. The Unreal app bundles the simulation and draws the scene from meshes, instance changes, skin palettes and lighting data. It shares the source artwork, audio and ten language catalogs and keeps separate preferences.
+- The Unreal renderer uses Lumen on High and Ultra with hardware ray tracing where supported. Light Paths selects progressive path tracing for a frozen photo on compatible hardware. Ordinary play uses real-time lighting.
+
+### Try it
+
+1. Start Lobby in both builds. Compare a damaged column, a visible opening and the rubble after it settles. Move the photo camera to check the silhouette and shadows.
+2. Compare the hanging lights in Atrium, the vaults in Therma and the upper paths in Eden. Return to the menu and switch languages.
+3. In Unreal select Light Paths and enter photo mode. Hold the camera still while samples accumulate. Return to play and check that motion resumes.
+
+### Verification and limits
+
+- Godot on macOS passed 1,743 checks, 42 map runs, the startup and translation suite, and seam checks on 28 skins across 172 mesh levels. The packaged Godot game passed 1,287 map checks. The Unreal simulation passed 4,456 stream checks including moving debris, instance updates and actor poses, plus 248 focused gameplay checks across seven rooms.
+- Captures are staged. Unreal's Mac renderer loaded each room in the menu and in play, including pause and return. The staged input test exercised ten language menus, walking, camera motion and the photo transition. A separate scripted Lobby run forced a structural failure, rendered the falling section and switched between real-time and path-traced views.
+- This is a hybrid port. Gameplay, AI, Jolt, save data and sound still run in the bundled process. The renderer approximates animated surface effects, water, skin details and shader particles. Runtime geometry lacks precomputed distance fields for software Lumen. Photo samples can be noisy while accumulating. Shader startup, scene changes and heavy destruction can hitch. A standalone Godot capture reported seven unreleased texture handles during renderer shutdown. There is no controlled performance comparison, full campaign playthrough or Windows/Linux Unreal validation.
+
 ## 0.9.10 · Out of sight
 
 ### New

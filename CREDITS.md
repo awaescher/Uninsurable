@@ -91,4 +91,8 @@ The 63 edited clips in `art/voices/` use the following recordings. `tools/voices
 
 ## Engine
 
+The optional Mac renderer uses [Unreal Engine 5.9](https://www.unrealengine.com/) by Epic Games, Inc. under the [Unreal Engine license](https://www.unrealengine.com/eula/unreal). Unreal® Engine, Copyright 1998–2026, Epic Games, Inc. All rights reserved. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+
+The Unreal variant bundles the unmodified Godot 4.7.2 release runtime as `Content/Simulation/Simulation` with a local ad hoc signature. The game pack and the Godot variant use the same project assets credited above. `Unreal/Tools/materials.py` imports the surface maps, mineral, verde, portraits and fallout images into the generated `Content/Surfaces` library. The project creates its own Unreal material graphs and adapts normal maps during import. It uses Unreal's bundled UI typefaces with the project's Noto subset as fallback. No sample game content is required.
+
 [Godot Engine](https://godotengine.org/) 4.7.2. See the [MIT license and notices for bundled components](https://godotengine.org/license/).

@@ -1,5 +1,11 @@
 # Uninsurable
 
+## Local development
+
+- Keep finished changes in focused, local commits. Check the index, untracked files and history before handoff. Do not push or publish unless separately requested.
+- Keep the standalone Godot path usable. Build the two Mac variants with `python3 Unreal/Tools/build_mac.py`. Set `UE_ENGINE` to the installed 5.9 Engine directory. Stage from the shared source tree and keep generated Unreal assets out of Git.
+- Run `python3 Unreal/Tools/check_mac.py` for Unreal changes. Test the real packaged application, room changes, the destruction fixture, input and photo mode. Record separate results for shared simulation and rendering. Treat the ten locale catalogs, art sources, actor poses and damage state as shared data.
+
 ## Every playable build
 
 - Group related changes. Deliver the next version with a short German headline and a direct launch link. In the German handoff, use **Neu** for actual changes, **Ausprobieren** for concrete actions, places and expected results, and **Rückblick** for verification, gaps and open items.
