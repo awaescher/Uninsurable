@@ -275,7 +275,9 @@ func hewn(c,grid):
 # stone, then split shared edges along an irregular, repeatable contour.
 # The same edge may be reached from two different face directions.
 func chipped_rim(panel):
+	var natural=panel.get("natural",false)
 	var grid=panel.grid
+	var origin=panel.get("origin",Vector3.ZERO)
 	var rim={}
 	for cell in panel.voids:
 		for i in 8:
@@ -290,26 +292,38 @@ func chipped_rim(panel):
 				count+=1
 				sum+=Vector3.ONE*.5-Vector3(offset)
 			if count==0: continue
-			var code=Vector3(vertex)+panel.origin
-			var chipped=hewn(vertex,grid)
+			var code=Vector3(vertex)+origin
+			var chipped=hewn(vertex,grid) if natural else corner(vertex,grid)
 			var noise=Vector3(sin(code.dot(Vector3(61,23,17))),sin(code.dot(Vector3(11,31,13))),sin(code.dot(Vector3(17,7,5))))
-			var shift=(sum*(.61/count)+noise*.104)/Vector3(grid)
+			var pull=.61 if natural else .39+.19*absf(noise.x)
+			var shift=(sum*(pull/count)+noise*(.104 if natural else .072))/Vector3(grid)
 			if vertex.y==0 or vertex.y==grid.y: shift.y=0.
-			rim[vertex]=chipped+shift
+			# Keep the rim inside the original shell. A missing neighbor
+			# draws solid shared corners away from a rectangular silhouette.
+			if not natural:
+				for a in 3:
+					var bound=.24/grid[a]
+					var center=float(vertex[a])/grid[a]-.5
+					chipped[a]=clampf(chipped[a]+shift[a],center-bound,center+bound)
+				rim[vertex]=chipped.clampf(-.5,.5)
+			else: rim[vertex]=chipped+shift
 	return rim
 
 func jagged(a,b,va,vb,grid,origin):
 	var code=Vector3(va+vb)+origin
-	var edge=b-a
+	var edge=(b-a)*Vector3(grid)
 	var noise=Vector3(sin(code.dot(Vector3(11,17,31))),sin(code.dot(Vector3(17,7,13))),sin(code.dot(Vector3(31,29,19))))
-	var offset=noise.slide(edge.normalized())*minf(.018,edge.length()*.19)
+	# Use cell units, even for a long, thin wall. The offset is
+	# orientation independent so faces meet at the exact same point.
+	var offset=noise.slide(edge.normalized())*minf(.101,edge.length()*.123)/Vector3(grid)
 	if va.y==vb.y and (va.y==0 or va.y==grid.y): offset.y=0.
-	return (a+b)*.5+offset
+	return ((a+b)*.5+offset).clampf(-.5,.5)
 
 func rebuild(panel):
 	rebuilt+=1
 	var natural=panel.get("natural",false)
-	var rim=chipped_rim(panel) if natural else {}
+	var rim=chipped_rim(panel)
+	var origin=panel.get("origin",Vector3.ZERO)
 	var grid=panel.grid
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -341,24 +355,46 @@ func rebuild(panel):
 							broken=true
 						else: quad.append(hewn(vertex,grid) if natural else corner(vertex,grid))
 					var mid=(quad[0]+quad[1]+quad[2]+quad[3])*.25
-					if inner: mid-=Vector3(step)*(.13+.15*absf(sin(float(x*7+y*11+z))))/grid[axis]
+					# Fracture planes do not converge at identical cell centers. The
+					# recess and its mineral tone are fixed in the original course.
+					var shades=PackedColorArray()
+					var face_color=Color.WHITE
 					if broken:
+						var code=Vector3(c)+origin+Vector3(step)*.5
+						var grain=sin(code.dot(Vector3(29.3,17.1,43.7)))
+						var skew=sin(code.dot(Vector3(15.7,6.1,21.1)))
+						mid+=(quad[1]-quad[3])*(.078*grain)+(quad[0]-quad[2])*(.062*skew)
+						var recess=(.111+.087*skew) if inner else (.043+.034*grain)
+						if inner or axis!=1: mid-=Vector3(step)*recess/grid[axis]
+						# Encode shallow, pale shoulders and darker interior
+						# facets in the same stream as the chipped cladding.
+						if inner: face_color=Color(.49,1.,1.,.52+grain*.092)
+						var lip=Color(.105,1.,1.,.71+grain*.047) if axis!=1 else Color.WHITE
+						var cavity=Color(.36,1.,1.,.6+grain*.075)
 						var contour=[]
 						for i in 4:
 							var j=(i+1)%4
 							contour.append(quad[i])
-							if rim.has(keys[i]) or rim.has(keys[j]):
-								contour.append(jagged(quad[i],quad[j],keys[i],keys[j],grid,panel.origin))
+							var split=rim.has(keys[i]) or rim.has(keys[j])
+							if inner:
+								shades.append(cavity)
+								shades.append(cavity)
+							else:
+								shades.append(lip if rim.has(keys[i]) else Color.WHITE)
+								shades.append(lip if split else Color.WHITE)
+							if split:
+								contour.append(jagged(quad[i],quad[j],keys[i],keys[j],grid,origin))
 							else: contour.append((quad[i]+quad[j])*.5)
 						quad=contour
 						# contact_cell groups four triangles per lookup entry.
 						panel.facets.append(Vector3(c))
+					else: st.set_color(Color.WHITE)
 					for i in quad.size():
-						var a=quad[i]
-						var b=quad[(i+1)%quad.size()]
-						var norm=(a-mid).cross(b-mid).normalized()
-						st.set_color(Color(.52,1.,1.,.51) if inner else Color.WHITE)
-						for p in [mid,b,a]:
+						var j=(i+1)%quad.size()
+						var norm=(quad[i]-mid).cross(quad[j]-mid).normalized()
+						for k in [-1,j,i]:
+							var p=mid if k<0 else quad[k]
+							if broken: st.set_color(face_color if k<0 else shades[k])
 							if natural and not inner and axis!=1:
 								st.set_normal(Vector3(p.x,0.,p.z).normalized().lerp(norm,.16).normalized())
 							else: st.set_normal(norm)

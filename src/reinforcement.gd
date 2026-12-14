@@ -36,9 +36,24 @@ func weld_depth(data:Array):
 	source.shadow_mesh=depth.commit()
 	return source
 
-func gravel(h):
-	if not aggregate_mesh:
-		aggregate_mesh=weld_depth(h.game.effects.chip_source)
+# Embedded aggregate has shorter, uneven cleavage planes than falling
+# panel corners. Keep the same twelve triangles per grain in both engines.
+func gravel():
+	if aggregate_mesh: return aggregate_mesh
+	var band=PackedVector3Array([
+		Vector3(.51,.06,-.02),Vector3(.34,-.03,.29),Vector3(-.23,-.09,.39),
+		Vector3(-.47,.05,.1),Vector3(-.36,.1,-.28),Vector3(.17,-.05,-.4)])
+	var high=Vector3(-.13,.37,-.08)
+	var low=Vector3(.18,-.36,.13)
+	var shape=SurfaceTool.new()
+	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
+	shape.set_smooth_group(-1)
+	for i in band.size():
+		var a=band[i]
+		var b=band[(i+1)%band.size()]
+		for p in [high,a,b,low,b,a]: shape.add_vertex(p)
+	shape.generate_normals()
+	aggregate_mesh=weld_depth(shape.commit_to_arrays())
 	return aggregate_mesh
 
 func add_to(h,s):
@@ -79,17 +94,21 @@ func add_to(h,s):
 	var debris=MultiMeshInstance3D.new()
 	debris.multimesh=MultiMesh.new()
 	debris.multimesh.transform_format=MultiMesh.TRANSFORM_3D
-	debris.multimesh.mesh=gravel(h)
+	debris.multimesh.mesh=gravel()
 	debris.multimesh.instance_count=4*210
 	debris.material_override=h.materials.rubble
 	for side in 4:
 		var b=Basis(Vector3.UP,side*PI*.5)
 		for i in 210:
-			var scale=rng.randf_range(.024,.146)
-			var pos=b*Vector3(rng.randf_range(-.734,.734),rng.randf_range(-.738,.738),rng.randf_range(.622,.766))
+			var size=rng.randf()
+			var scale=.021+.082*size*size
+			# Bury the center inside the concrete. Chips used to float
+			# outside the exposed face, even over intact sections.
+			var inset=scale*rng.randf_range(.036,.264)
+			var pos=b*Vector3(rng.randf_range(-.726,.726),rng.randf_range(-.738,.738),.735-inset)
 			var rot=Basis.from_euler(Vector3(rng.randf(),rng.randf(),rng.randf())*PI)
 			s.grain_pos.append(pos)
-			debris.multimesh.set_instance_transform(side*210+i,Transform3D(rot.scaled(Vector3.ONE*scale),pos))
+			debris.multimesh.set_instance_transform(side*210+i,Transform3D(rot.scaled_local(Vector3(1.,.67+.27*size,1.1-.33*size)*scale),pos))
 	debris.scale=Vector3(depth,1.,depth)
 	s.body.add_child(debris)
 	s.aggregate=debris
@@ -177,7 +196,7 @@ func add_wall(h,s):
 	var aggregate=MultiMeshInstance3D.new()
 	var grit=MultiMesh.new()
 	grit.transform_format=MultiMesh.TRANSFORM_3D
-	grit.mesh=gravel(h)
+	grit.mesh=gravel()
 	grit.instance_count=195
 	for i in grit.instance_count:
 		var r=rng.randf_range(.017,.077)

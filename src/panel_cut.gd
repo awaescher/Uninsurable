@@ -65,7 +65,10 @@ func depth_at(surface,uv):
 	var field=surface.cuts.get(block)
 	if field==null: return 0.
 	var local=xy-block*8
-	return field[local.x+local.y*9]
+	var i=local.x+local.y*9
+	if surface.has("lip") and surface.lip.has(block):
+		return maxf(field[i],surface.lip[block][i])
+	return field[i]
 
 func piece(poly,size,face,thickness,surface={},fractured=false):
 	var axis=face>>1

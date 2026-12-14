@@ -13,6 +13,43 @@ func expect(ok,label):
 		failed=true
 		printerr("FAIL ",label)
 
+# A scar crosses several blocks. The exposed lip must survive a rebuild
+# without incrementing wear, opening another cell or moving the seam.
+func chipped_edges():
+	var faces=preload("res://src/spall.gd").new()
+	var panel={"size":Vector3(1.14,1.14,.072),"veneer":true,"skin":5,"node":MeshInstance3D.new(),
+		"sides":{},"loose":false,"origin":Vector3(1.21,.32,4.27),"collider":CollisionShape3D.new()}
+	var patch=PackedVector2Array([Vector2(.23,.36),Vector2(.86,.24),Vector2(.78,.93),Vector2(.42,.71)])
+	faces.stamp(panel,5,Vector2(.5,.5),.03,.024,patch,.014,true)
+	var surface=panel.sides[5]
+	var shoulder=0
+	var seams=0
+	var joined=true
+	var peak=0.
+	for key in surface.lip:
+		var field=surface.lip[key]
+		for k in field.size():
+			if field[k]<=0.: continue
+			peak=maxf(peak,field[k])
+			if surface.cuts[key][k]==0.: shoulder+=1
+			if k%faces.SIDE==0:
+				seams+=1
+				joined=joined and field[k]==surface.lip[key+Vector2i.LEFT][k+faces.GRID]
+			if k<faces.SIDE:
+				seams+=1
+				joined=joined and field[k]==surface.lip[key+Vector2i.UP][k+faces.GRID*faces.SIDE]
+	expect(shoulder>60 and peak<.022 and peak>.015,"raised mineral edge independent of wear")
+	expect(joined and seams>3,"shared edges aligned across cut blocks")
+	var state=faces.rng.state
+	faces.rebuild(panel)
+	var visible=panel.node.mesh.get_faces()
+	var shell=Transform3D(Basis.from_scale(panel.size),Vector3.ZERO)*visible
+	expect(panel.pierced and shell==panel.collider.shape.get_faces(),"fracture relief matches collision")
+	faces.rebuild(panel)
+	expect(visible==panel.node.mesh.get_faces() and faces.rng.state==state,"stable rebuilt fractures")
+	panel.node.free()
+	panel.collider.free()
+
 func core_hit(h,s,strong):
 	h.expose_core(s)
 	var faces=h.structure_model.faces
@@ -64,11 +101,15 @@ func reinforcement(h):
 	var anchored=true
 	var moved=0.
 	var tilt=0.
+	var embedded=true
 	var count_before=h.rebar.bends
 	for s in h.sections.values():
 		if not remaining.get(s.kind,0) or s.has("cage"): continue
 		remaining[s.kind]-=1
 		h.expose_core(s)
+		if s.kind=="pillar":
+			for p in s.grain_pos:
+				if maxf(absf(p.x),absf(p.z))>.735: embedded=false
 		for local in s.steel_rest:
 			var pose=s.steel.global_transform*local
 			h.rebar.reveal(s,pose.origin,pose.basis.z.normalized())
@@ -82,6 +123,8 @@ func reinforcement(h):
 				if absf(rest[i].y)>.799 and bent[i]!=rest[i]: anchored=false
 				moved=maxf(moved,(basis*(bent[i]-rest[i])).length())
 				tilt=maxf(tilt,shading[i].distance_to(normals[i]))
+	expect(embedded,"all fresh aggregate centers embedded in concrete")
+	expect(h.rebar.aggregate_mesh.get_faces().size()==36,"aggregate detail stays within twelve triangles")
 	print("Steel bends ",h.rebar.bends-count_before," max displacement ",moved," m")
 	expect(h.rebar.bends-count_before==174,"ten pillar cages and two wall grids")
 	expect(h.rebar.steel_source[Mesh.ARRAY_VERTEX]==rest and h.rebar.steel_source[Mesh.ARRAY_NORMAL]==normals,"straight steel template stays intact")
@@ -160,6 +203,7 @@ func run():
 	if "--smoke" not in args or "--menu" not in args:
 		quit(1)
 		return
+	chipped_edges()
 	var game=load("res://scenes/atrium.tscn").instantiate()
 	root.add_child(game)
 	game.test_type="columns_check"
