@@ -21,6 +21,7 @@
 - Godot 4.7.2 on macOS passed 42 room runs and nine source fixtures, including 25 traversal, 33 perception and 133 column checks. The scripted vault tests use a 98 cm obstacle, blocked landings and an obstruction introduced mid-flight.
 - Against 0.9.12, 261 checks across 56 surfaces and 44 shells found matching visible and collision faces, with no degenerate triangles. The fixed scar scene costs 149,312 collision triangles, up from 129,060. The repeated column test still limits lateral steel displacement to 0.125 m.
 - Unreal 5.9 Editor rendered all seven rooms on an M4 Max. The staged Lobby sequence retained 160 bends and 9,760 settled deposits. The staged Therma tour adds two water disturbances. The session test covers water, photo freeze, resume, language selection and all seven rooms. Dust uses layered surfaces and water uses a wave field. Neither is a fluid solver.
+- A second cold launch exposed a Mac memory tracker race before the first frame, even with the allocator change in 0.9.12. Ordinary Unreal game launches now finish tracker shutdown before the game thread starts. Fixed-rate simulation shutdown allows real time for the audio thread to release streams. A separate standalone Godot capture still reports seven Metal texture handles at exit.
 - Both Mac apps use Godot simulation and Jolt physics. The new lighting and material graphs are specific to Unreal. Ray tracing depends on hardware support and path tracing is confined to photo mode. Windows and Linux were not tested.
 
 ## 0.9.12 · Steel stays in the concrete

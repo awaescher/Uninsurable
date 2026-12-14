@@ -92,8 +92,10 @@ def render():
         log = path.read_text(errors="replace")
         if "LogInit: Allocator: ANSI" not in log:
             raise ValueError(f"Unreal did not select the Mac allocator in {path}")
+        if "Uninsurable Mac memory startup completed before game thread" not in log:
+            raise ValueError(f"Unreal missed the early Mac memory tracker shutdown in {path}")
         if "session finished" not in log or re.search(
-            "SCRIPT ERROR|Fatal error|: Error:|Invalid scene|Failed to compile Material|Missing /Game/Surfaces", log
+            "SCRIPT ERROR|Fatal error|: Error:|resources still in use at exit|Invalid scene|Failed to compile Material|Missing /Game/Surfaces", log
         ):
             raise ValueError(f"Check Unreal session in {path}")
         if label == "tour":

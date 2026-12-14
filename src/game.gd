@@ -948,6 +948,9 @@ func shutdown():
 	env.ssr_enabled=false
 	env.ssil_enabled=false
 	env.ssao_enabled=false
+	# The dummy driver still drains on an audio thread. With fixed FPS
+	# a quarter second of simulation can elapse in a few milliseconds.
+	var drain_until=Time.get_ticks_msec()+(0 if sound.quiet else 280)
 	sound.stop_all()
 	if is_instance_valid(hall):
 		if hall.venue: hall.venue.close(hall)
@@ -959,6 +962,8 @@ func shutdown():
 	mirror.queue_free()
 	await get_tree().process_frame
 	await get_tree().create_timer(.28,true,false,true).timeout
+	while Time.get_ticks_msec()<drain_until:
+		await get_tree().process_frame
 	get_tree().quit(exit_code)
 
 func save_frame(file):

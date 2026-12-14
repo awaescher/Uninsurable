@@ -15,7 +15,7 @@ The verifier uses the packaged binaries with isolated test profiles. It runs the
 
 ## Mac startup
 
-The Unreal 5.9 Mac Development game uses the engine's ANSI allocator. The default Binned3 allocator intermittently stopped in the memory tracker's PopTag during AppKit startup, before the game module loaded. The Xcode template sets `UE4_FORCE_MALLOC_ANSI=1` for this bundle in Launch Services. The check script mirrors this for direct launches. If starting the game executable directly in a terminal, pass `-ansimalloc`. The editor and standalone Godot game keep their usual allocators.
+The Unreal 5.9 Mac Development game uses the engine's ANSI allocator. The memory tracker's PopTag can race its shutdown during AppKit startup, even with ANSI. In the monolithic Development app, MacStartup.mm now finishes ordinary tracker shutdown on the main thread at the will-finish-launching notification. The game thread starts later. Explicit LLM and trace sessions keep the engine's normal startup path. The package checks require the early shutdown marker on all three launches. The Xcode template sets `UE4_FORCE_MALLOC_ANSI=1` for this bundle in Launch Services. The check script mirrors this for direct launches. If starting the game executable directly in a terminal, pass `-ansimalloc`. The editor and standalone Godot game keep their usual allocators.
 
 ## Comparing column damage
 
