@@ -216,7 +216,7 @@ func rooms_and_deck(h):
 			var sign_panel=item(h,Vector3(4.8*side,3.055,z),Vector3(7.19,.32,.115),"steel","frame",PI*.5,support,2.8)
 			for k in [-1,1]:
 				item(h,sign_panel.p+D*2.82*k+UP*.89,Vector3(.028,1.49,.028),"steel","frame",0.,support)
-			h.sign_at(sign_panel,"F  /  "+str(j+1)+"       "+["A R C H I V","F O R M","S A T Z","P R I N T"][j],Vector3(0.,0.,-.066*side),.116,Color("f6e5c4"),PI if side>0 else 0.)
+			h.sign_at(sign_panel,["MAP_ARCHIVE","SIGN_FORM","SIGN_TYPE","SIGN_PRINT"][j],Vector3(0.,0.,-.066*side),.116,Color("f6e5c4"),PI if side>0 else 0.,"F  /  "+str(j+1)+"       ")
 		for j in range(-2,3):
 			for i in 3:
 				partition(h,Vector3(side*(5.6+1.55*i),0.,j*7.2),1.55,0.)

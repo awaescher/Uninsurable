@@ -284,11 +284,29 @@ func bake_batches():
 		template.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		shadow_batch.build(self,template,shadow_poses,10.8,6.45)
 
-func sign_at(s, words, off, height, ink = Color("ffe6af"),yaw = 0.):
+func localize_signs():
+	for sign_node in get_tree().get_nodes_in_group("translated_signs"):
+		localize_sign(sign_node)
+
+func localize_sign(label):
+	var text=label.get_meta("prefix")+tr(label.get_meta("message"))
+	label.text=text
+	var measured=label.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.font_size).x
+	label.pixel_size=label.get_meta("base_scale")*minf(1.,504./maxf(measured,1.))
+
+func sign_at(s, words, off, height, ink = Color("ffe6af"),yaw = 0.,prefix=""):
 	var label = Label3D.new()
-	label.text = words
 	label.font_size = 108
 	label.pixel_size = height / 108.
+	if words.begins_with("MAP_") or words.begins_with("SIGN_"):
+		label.font=preload("res://i18n/UninsurableUI.otf")
+		label.set_meta("prefix",prefix)
+		label.set_meta("message",words)
+		label.set_meta("base_scale",label.pixel_size)
+		label.add_to_group("translated_signs")
+		localize_sign(label)
+	else:
+		label.text=words
 	label.modulate = ink
 	label.outline_size = 0
 	label.position = off
@@ -488,7 +506,7 @@ func envelope():
 					if j==1: lamp(s,Vector3(0,.1,.79),Color("ffb55c"),2.4,4.)
 				if i==5 and j==2:
 					sign_at(s,"A U R E L I A",Vector3(-side*.8,.21,.25),.42)
-					sign_at(s,"↓    0 9    ↓" if side<0 else "A T R I U M",Vector3(-side*.8,-.35,.25),.24)
+					sign_at(s,"↓    0 9    ↓" if side<0 else "MAP_ATRIUM",Vector3(-side*.8,-.35,.25),.24)
 					part(s,Vector3(-side*.8,-.69,.29),Vector3(3.53,.042,.093),"amber")
 					lamp(s,Vector3(-side*.8,-.78,.92),Color("ffd098"),3.,6.)
 				if i==5 and j==3: sign_at(s,"IX",Vector3(-side*.8,.27,.25),1.25)
@@ -1006,7 +1024,7 @@ func lobby():
 				if j==2 and i==5:
 					var center=-side*.8
 					part(s,Vector3(center,-.599,.41),Vector3(1.17,.399,.093),"exit")
-					sign_at(s,"↑   L I F T" if side<0 else "E X I T",Vector3(center,-.608,.46),.237,Color.WHITE)
+					sign_at(s,"SIGN_LIFT" if side<0 else "SIGN_EXIT",Vector3(center,-.608,.46),.237,Color.WHITE)
 					lamp(s,Vector3(center,-.937,1.53),wall_color,theme_energy()*2.3,5.)
 				if abs(x)>1.59 and abs(x)<3.05:
 					if j==1 and side<0:

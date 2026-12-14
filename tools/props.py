@@ -1,4 +1,4 @@
-"""First person stage props for Lunacy Lobby. Imported by models.py."""
+"""First person stage props for Uninsurable. Imported by models.py."""
 
 def markers(height,front):
     for name,y in [('AimPlane',-.024),('AimTip',front)]:

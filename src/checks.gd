@@ -203,7 +203,7 @@ func step(g,n):
 			var key=g.hall.floor_below(p.position)
 			g.hall.remove_section(key,p.position,Vector3.UP,false)
 		465:
-			check(g.state=="over" and g.reason=="ABGRUND","floor loss")
+			check(g.state=="over" and g.reason=="END_ABYSS","floor loss")
 			print("RESULT ",active_checks," checks, ",fails," failures")
 			g.exit_code=1 if fails else 0
 			g.shutdown()
@@ -349,18 +349,18 @@ func lab(g,n):
 			if s.kind=="pillar" and s.p.distance_to(Vector3(5.52,.8,7.2))<.2:
 				sample=s
 				break
-		caption="01   /   OBERFLÄCHE"
-		details="Lokale Abplatzungen im Granit"
+		caption="01   /   "+tr("DEMO_SURFACE")
+		details=tr("DEMO_STONE")
 	var t=smoothstep(77.,154.,float(n))
 	g.camera.position=Vector3(4.48+.38*n/168.,1.43,9.34).lerp(Vector3(4.1,1.21,10.94),t)
 	g.camera.fov=52.
 	g.camera.look_at(Vector3(5.13,1.14-.43*t,8.115+.42*t))
 	if n>=88:
-		caption="02   /   VERKLEIDUNG"
-		details="Der Pfeilerkern trägt weiter."
+		caption="02   /   "+tr("DEMO_CLAD")
+		details=tr("DEMO_CORE")
 	if n>=149:
-		caption="03   /   AUFPRALL"
-		details="Die Bruchstücke bleiben liegen."
+		caption="03   /   "+tr("DEMO_IMPACT")
+		details=tr("DEMO_DEBRIS")
 		var move=smoothstep(149.,211.,float(n))
 		g.camera.position=Vector3(4.1,1.21,10.94).lerp(Vector3(5.86,1.73,10.68),move)
 		g.camera.look_at(Vector3(5.13,.71,8.535).lerp(Vector3(5.24,.19,8.95),move))
@@ -1465,7 +1465,7 @@ func studio(g,n):
 		g.player.force_field=false
 	if n==146 and g.test_type=="reel":
 		await RenderingServer.frame_post_draw
-		g.save_frame("Faecher059.png")
+		g.save_frame("Spread059.png")
 	if n==172: g.player.always_on=false
 	if n==207:
 		check(g.field.returned>0 and g.field.held.is_empty(),"return survives a photo pause")
@@ -1494,7 +1494,7 @@ func photo_frame(g):
 	if n==18:
 		if film:
 			await RenderingServer.frame_post_draw
-			g.save_frame("Fotomodus059.png")
+			g.save_frame("PhotoMode059.png")
 			p.hints=false
 		else:
 			check(flags.orbit.distance_to(g.camera.position)>.35,"fly forward with WASD while physics sleeps")
@@ -1511,7 +1511,7 @@ func photo_frame(g):
 		g.reflect()
 		if n in [92,157]:
 			await RenderingServer.frame_post_draw
-			g.save_frame("Besucher059-%d.png"%n)
+			g.save_frame("Visitor059-%d.png"%n)
 		if n==159:
 			p.hints=true
 			p.capture()
@@ -1965,7 +1965,7 @@ func pile_bench(g,n):
 		times.sort()
 		print("Piles %d, low %d, peak %.2f m, %d triangles, %.2f FPS, p50 %.2f ms p95 %.2f ms"%[pile.rock_count,pile.coarse_count,pile.heights.values().max(),pile.rock_count*36-pile.coarse_count*32,100000./times.reduce(func(sum,v):return sum+v,0.),times[50],times[95]])
 	if n in [140,280,420,560] and "--pile-frames" in OS.get_cmdline_user_args():
-		g.save_frame("Geröll-%d.png"%n)
+		g.save_frame("Rubble-%d.png"%n)
 	if n==840: g.shutdown()
 
 # Both maps, real sections and contacts. Camera and incoming events are
@@ -2500,7 +2500,7 @@ func arsenal_test(g,n):
 	var end=entry+Vector3.FORWARD*5.
 	match n:
 		1:
-			check(ProjectSettings.get_setting("application/config/name")=="Lunacy Lobby","game title")
+			check(ProjectSettings.get_setting("application/config/name")=="Uninsurable","game title")
 			check(p.equip==0 and p.NAMES[p.equip]=="ARGOS","start with single Argos")
 			check(not g.records.settings.has("layout") and not g.records.settings.has("selection"),"map and item are session choices")
 			p.position=Vector3(0.,.04,8.)
@@ -2791,10 +2791,10 @@ func feel_reel(g,n):
 	if n==1:
 		feel_start(p,p.DONNER)
 		g.cue_time=0.
-		g.say("DONNER    /    HALTEN",1.58)
+		g.say("HUD_HOLD",1.58)
 	if n==20: feel_mouse(p,true)
 	if n==58: feel_mouse(p,false)
-	if n==122: g.say("DONNER    /    ZWEI KLICKS",1.03)
+	if n==122: g.say("DEMO_DOUBLE",1.03)
 	if n in [134,145]: feel_mouse(p,true)
 	if n in [137,148]: feel_mouse(p,false)
 	if n==206:

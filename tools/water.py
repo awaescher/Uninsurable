@@ -1,4 +1,4 @@
-"""Rebuild Lunacy Lobby's three pool sounds from noise and bubble resonances."""
+"""Rebuild Uninsurable's three pool sounds from noise and bubble resonances."""
 import math
 from pathlib import Path
 import random

@@ -26,10 +26,10 @@ func _exit_tree():
 	if hardware: hardware.close()
 
 func backend():
-	if not running: return "Standard"
-	if not paths: return "Voxelstrahlen"
-	if hardware and not hardware.failed and hardware.texture: return "Ray Query · 5 Segmente"
-	return "Voxelpfade · 5 Segmente"
+	if not running: return tr("OPT_STANDARD")
+	if not paths: return tr("GI_RAYS")
+	if hardware and not hardware.failed and hardware.texture: return "Ray Query · "+tr("GI_SEGMENTS")
+	return tr("GI_PATHS")+" · "+tr("GI_SEGMENTS")
 
 func setup(h):
 	hall=h

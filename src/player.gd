@@ -11,7 +11,7 @@ func time_rate():
 	if game.field.active:
 		return SLOW_RATE if not game.field.held.is_empty() or down(KEY_V) or always_on else .38
 	return SLOW_RATE if slow else 1.
-const NAMES=["ARGOS","AUREUS","ARGOS  /  DUO","WESPE","WESPE  /  DUO","DONNER","KOMET","ADLER  /  CHROM","AUREUS  /  DUO","ADLER  /  DUO","KOBALT","NOVA","KURIER","TITAN","ZYKLON"]
+const NAMES=["ARGOS","AUREUS","ARGOS  /  DUO","WESPE","WESPE  /  DUO","DONNER","KOMET","ADLER  /  CHROME","AUREUS  /  DUO","ADLER  /  DUO","KOBALT","NOVA","KURIER","TITAN","ZYKLON"]
 const MODEL=[0,5,0,2,2,3,4,6,5,6,7,8,10,11,12]
 const CADENCE=[.165,.34,.096,.073,.052,.145,.106,.435,.21,.269,.64,1.08,.395,.082,.026]
 const POWER=[1.54,3.41,1.35,.93,.84,8.4,2.1,5.25,2.58,4.27,6.6,1.,10.,5.1,2.41]
@@ -406,7 +406,7 @@ func step(dt):
 		foot_force=1.5
 		game.sound.foot(game,self,-6.8,.81)
 	if position.y< -2.35 or abs(position.x)>10.25 or abs(position.z)>20.65:
-		game.finish(false,"ABGRUND")
+		game.finish(false,"END_ABYSS")
 		return
 	if lift_key:
 		game.call_lift()
@@ -542,7 +542,7 @@ func throw_nova(mouse=false):
 	if cooking or windup>0. or throw_delay>0. or game.field.active or (equip==NOVA and reload_time>0.): return
 	if ammo[NOVA]<=0:
 		if equip==NOVA: refill()
-		else: game.say("NOVA LEER   /   MIT MAUSRAD WÄHLEN UND NACHLADEN",1.3)
+		else: game.say("HUD_EMPTY",1.3)
 		return
 	ammo[NOVA]-=1
 	quick=equip!=NOVA
@@ -626,7 +626,7 @@ func injure(amount):
 	hurt_time=.47
 	game.sound.play("hit",-7.,.46)
 	impulse.x+=.029*game.shake
-	if hp<=0: game.finish(false,"SIGNAL VERLOREN")
+	if hp<=0: game.finish(false,"END_SIGNAL")
 
 func coat_material(base):
 	var finish=ShaderMaterial.new()

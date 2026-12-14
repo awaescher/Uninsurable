@@ -1,4 +1,4 @@
-"""Original meshes for Lunacy Lobby. Run with blender -b --factory-startup -P tools/models.py."""
+"""Original meshes for Uninsurable. Run with blender -b --factory-startup -P tools/models.py."""
 import bpy, math, random, os
 from mathutils import Vector, Quaternion, Euler
 from math import sin,cos,pi

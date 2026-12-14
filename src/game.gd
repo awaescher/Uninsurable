@@ -122,16 +122,17 @@ func reflect():
 	mirror_cam.global_basis=flip*camera.global_basis*flip
 
 
-const MODES=["AUSBRUCH","FREISPIEL","HORDE"]
-const THEMES=["JADE","ABENDGOLD","NOTLICHT","MONDSCHEIN"]
-const DIFFICULTY=["KINO","INTENSIV","EXTREM"]
-const QUALITIES=["TEMPO","BALANCE","HOCH","ULTRA"]
+const MODES=["MODE_ESCAPE","MODE_SANDBOX","MODE_HORDE"]
+const THEMES=["THEME_JADE","THEME_GOLD","THEME_EMERGENCY","THEME_MOON"]
+const DIFFICULTY=["LEVEL_CINEMA","LEVEL_INTENSE","LEVEL_EXTREME"]
+const QUALITIES=["OPT_FAST","OPT_MID","OPT_HIGH","OPT_ULTRA"]
 const PLAYER=preload("res://src/player.gd")
 const SCALES=[.50,.59,.67,.77,.85,1.]
 var state="menu"
 var layout=0
 var mode=0
 var difficulty=0
+var languages=preload("res://src/languages.gd").new()
 var bindings=preload("res://src/bindings.gd").new()
 var selection=0
 var scale_id=4
@@ -229,6 +230,7 @@ func initialize():
 		get_window().position=Vector2i.ZERO
 	records.read(tester)
 	var opt=records.settings
+	languages.setup(opt.get("language",""))
 	layout=0
 	selection=0
 	if "--atrium" in args: layout=1
@@ -363,7 +365,7 @@ func menu_view(dt):
 	reflect()
 
 func save_options():
-	records.settings={"full_feedback":full_feedback,"indirect":indirect,"keys":bindings.keys.duplicate(),"voices":sound.voices.gain,"retention":retention,"quality":quality,"scale":scale_id,"sensitivity":sensitivity,"shake":shake,"vibration":vibration,"music":sound.music,"output":sound.output,"difficulty":difficulty}
+	records.settings={"language":languages.preference,"full_feedback":full_feedback,"indirect":indirect,"keys":bindings.keys.duplicate(),"voices":sound.voices.gain,"retention":retention,"quality":quality,"scale":scale_id,"sensitivity":sensitivity,"shake":shake,"vibration":vibration,"music":sound.music,"output":sound.output,"difficulty":difficulty}
 	records.write()
 
 func clean():
@@ -434,7 +436,7 @@ func start():
 	if not tester: Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	sound.previous_group=-1.
 	if mode!=1: next_wave()
-	else: say("FREISPIEL   /   %s   Gegner rufen"%bindings.name_for(KEY_N),3.)
+	else: say("INTRO_WAVE",3.,bindings.name_for(KEY_N))
 	reflect()
 
 func pause_game():
@@ -464,10 +466,10 @@ func finish(success,why):
 	if tester: print("FINISH ",why," player ",player.position)
 	won=success
 	reason=why
-	title="ENTKOMMEN" if success else "ABBRUCH"
-	if why=="ABGRUND": stat("fall")
+	title="END_WIN" if success else "END_LOSS"
+	if why=="END_ABYSS": stat("fall")
 	if success:
-		award(5000+max(0,6000-int(elapsed*60)),"EXTRAKTION")
+		award(5000+max(0,6000-int(elapsed*60)),"STYLE_ESCAPE")
 		stat("escape")
 		if difficulty==2: stat("elite")
 		if elapsed<60: stat("swift")
@@ -505,8 +507,8 @@ func ruined(s,chain):
 	if chain: stat("chain")
 	if s.kind=="lift":
 		stat("lostlift")
-		if mode==0: finish(false,"AUFZUG ZERSTÖRT")
-	award(55 if not chain else 105,"BRUCH" if not chain else "KETTENREAKTION")
+		if mode==0: finish(false,"END_DESTROYED")
+	award(55 if not chain else 105,"STYLE_BREAK" if not chain else "STYLE_CHAIN")
 
 func defeated(enemy,fell):
 	if state!="live": return
@@ -514,11 +516,11 @@ func defeated(enemy,fell):
 	combo+=1
 	streak=4.2
 	records.stat("combo",combo,true)
-	var style="AUSGESCHALTET"
+	var style="STYLE_KILL"
 	var points=350
 	if fell:
 		stat("drop")
-		style="ABGRUND"
+		style="END_ABYSS"
 		points+=550
 	else:
 		records.loadouts[player.equip]=true
@@ -526,27 +528,29 @@ func defeated(enemy,fell):
 	if player.slow:
 		stat("slowkill")
 		points+=170
-		style="ZEITLUPE"
+		style="HUD_SLOW"
 	if not player.is_on_floor():
 		stat("airkill")
 		points+=280
-		style="FREIFLUG"
+		style="STYLE_AIR"
 	if player.dash>0.:
 		stat("divekill")
-		style="HECHTSPRUNG"
+		style="ACT_DIVE"
 		points+=480
 	elif player.wall!=0.:
 		stat("wallkill")
-		style="WANDLAUF"
+		style="STYLE_WALL"
 		points+=720
 	elif player.slide>0.:
 		stat("slidekill")
-		style="RUTSCHEN"
+		style="STYLE_SLIDE"
 		points+=330
 	player.focus=min(100.,player.focus+9.)
 	award(points,style)
 
-func say(line,life=2.2):
+var cue_arg=""
+func say(line,life=2.2,arg=""):
+	cue_arg=arg
 	cue=line
 	cue_time=life
 
@@ -558,12 +562,12 @@ func thump(low,high,duration):
 func call_lift():
 	if mode!=0 or called: return
 	if player.position.distance_to(Vector3(0,0,-18.5))>3.75:
-		say("NÄHER AN DEN AUFZUG",1.3)
+		say("HUD_NEAR",1.3)
 		return
 	called=true
 	lift_time=[14.,21.,28.][difficulty]
 	sound.play("chime")
-	say("AUFZUG GERUFEN")
+	say("HUD_CALLED")
 	stat("call")
 	next_wave()
 
@@ -584,7 +588,7 @@ func next_wave():
 		if a.monster: sound.voices.monster(a,"hunt")
 		else: sound.voices.callout(a,"arrival")
 	wait_wave=0.
-	if wave>1: say("WELLE   %02d"%wave,1.34)
+	if wave>1: say("UI_WAVE",1.34,"%02d"%wave)
 
 func ray(a,b,mask):
 	if a.distance_squared_to(b)<.000001: return {}
@@ -647,6 +651,9 @@ func _input(event):
 	if tester and not (test_type=="test" and event is InputEventKey and event.keycode==KEY_P and "--studio" in OS.get_cmdline_user_args()): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var physical=event.physical_keycode if event.physical_keycode!=KEY_NONE else event.keycode
+		if state!="live" and overlay.page=="languages":
+			overlay.language_key(event.keycode)
+			return
 		if overlay.listening!=KEY_NONE:
 			overlay.bind_key(physical)
 			return
@@ -725,9 +732,9 @@ func _physics_process(dt):
 		if lift_time<=0 and not opened:
 			opened=true
 			sound.play("chime")
-			say("EINSTEIGEN")
+			say("HUD_ENTER")
 		if opened and hall.open_amount>.78 and abs(player.position.x)<1.32 and player.position.z< -18.18:
-			finish(true,"AUFZUG ERREICHT")
+			finish(true,"END_REACHED")
 			return
 	if mode!=1 and enemies.is_empty() and not opened:
 		if wait_wave==0.:

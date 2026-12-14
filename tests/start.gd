@@ -10,12 +10,59 @@ func expect(value,message):
 func _initialize():
 	run.call_deferred()
 
+func check_locales(game):
+	var ui=game.overlay
+	var lang=game.languages
+	var system=lang.resolve(OS.get_locale())
+	expect(lang.active==system and lang.preference=="","follow the system by default")
+	expect(lang.resolve("ZH-Hans")=="zh" and lang.resolve("pt_BR")=="pt" and lang.resolve("xx")=="en","locale fallback")
+	expect(game.name=="Uninsurable" and ProjectSettings.get_setting("application/config/name")==game.name,"application title")
+	var sheet=FileAccess.open("res://i18n/game.csv",FileAccess.READ)
+	var header=sheet.get_csv_line()
+	expect(header.size()==11,"ten languages")
+	var rows={}
+	var font=load("res://i18n/UninsurableUI.otf")
+	var glyphs={}
+	while not sheet.eof_reached():
+		var row=sheet.get_csv_line()
+		if row.size()==1 and row[0]=="": continue
+		expect(row.size()==header.size() and not rows.has(row[0]),"unique complete translation "+row[0])
+		rows[row[0]]=row
+	for code in lang.NAMES:
+		var col=header.find(code)
+		ui.nav(KEY_L)
+		expect(ui.page=="languages","language shortcut")
+		ui.command("locale:"+code)
+		expect(lang.active==code and game.records.settings.language==code and ui.page=="home","language persists "+code)
+		for label in get_nodes_in_group("translated_signs"):
+			expect(label.text==label.get_meta("prefix")+game.tr(label.get_meta("message")),"sign "+code)
+		for key in rows:
+			var message=String(game.tr(key))
+			expect(not message.is_empty() and message==rows[key][col],"translation "+code+" "+key)
+			for character in message:
+				var cp=character.unicode_at(0)
+				if not glyphs.has(cp):
+					expect(font.has_char(cp),"missing character "+character)
+					glyphs[cp]=true
+			for token in ["%s","%02d"]:
+				expect(message.count(token)==rows[key][1].count(token),"placeholder "+code+" "+key)
+		for goal in game.records.LIST:
+			expect(rows.has(goal[2]) and rows.has("GOAL_"+goal[0].to_upper()),"achievement "+goal[2])
+	ui.command("settings")
+	ui.command("languages")
+	ui.language_key(KEY_DOWN)
+	ui.language_key(KEY_ENTER)
+	expect(lang.preference=="" and lang.active==system and ui.page=="settings","back to system language")
+	ui.command("back")
+	print("LANGUAGES ",header.size()-1," x ",rows.size()," messages")
+
 func run():
 	var game=load("res://scenes/atrium.tscn").instantiate()
 	game.records.settings={"layout":5,"selection":14,"loadout_version":3,"difficulty":1,"music":false}
 	root.add_child(game)
 	game.test_type="menu_test"
 	var menu=game.overlay
+	check_locales(game)
 	expect(game.tester and game.records.memory,"profile isolation")
 	expect(game.state=="menu" and game.layout==0 and game.hall.layout==0,"start in Lobby")
 	expect(game.difficulty==1 and not game.sound.music,"other preferences survive")

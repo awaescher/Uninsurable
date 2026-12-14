@@ -12,7 +12,7 @@ var writing=false
 var notice=""
 var timeout=0.
 var last_file=""
-var directory="user://Fotos"
+var directory="user://Photos"
 
 func setup(manager):
 	g=manager
@@ -92,7 +92,7 @@ func capture():
 	# _input runs before the next redraw. Wait until the HUD-free frame
 	# reaches the display before reading pixels.
 	await RenderingServer.frame_post_draw
-	var filename="LunacyLobby-"+Time.get_datetime_string_from_system().replace(":","-")+"-"+str(Time.get_ticks_msec())+".png"
+	var filename="Uninsurable-"+Time.get_datetime_string_from_system().replace(":","-")+"-"+str(Time.get_ticks_msec())+".png"
 	var path=directory.path_join(filename)
 	var result=DirAccess.make_dir_recursive_absolute(directory)
 	if result==OK:
@@ -101,10 +101,10 @@ func capture():
 		else: result=ERR_CANT_CREATE
 	if result==OK:
 		last_file=path
-		notice="GESPEICHERT    /    "+filename
+		notice=tr("PHOTO_SAVED")+"    /    "+filename
 		print("Photo saved ",ProjectSettings.globalize_path(path))
 	else:
-		notice="SPEICHERN FEHLGESCHLAGEN    /    "+error_string(result)
+		notice=tr("PHOTO_FAILED")+"    /    "+error_string(result)
 	timeout=2.4
 	writing=false
 	g.overlay.queue_redraw()

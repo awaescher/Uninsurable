@@ -1,4 +1,4 @@
-"""Lunacy Lobby ensemble. Parametric geometry, UVs and bone weights, no input meshes.
+"""Uninsurable ensemble. Parametric geometry, UVs and bone weights, no input meshes.
 blender -b --factory-startup --disable-autoexec -P tools/rig.py
 """
 import bpy, math, mathutils, sys, os, random

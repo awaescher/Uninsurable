@@ -1,2 +1,2 @@
 #!/bin/sh
-exec sh ci/secrets.sh staged
+exec sh ci/check-secrets.sh staged

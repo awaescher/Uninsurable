@@ -1,2 +1,2 @@
 #!/bin/sh
-exec sh ci/secrets.sh history
+exec sh ci/check-secrets.sh history

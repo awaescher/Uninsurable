@@ -1,0 +1,263 @@
+keys,en,de,fr,es,it,pt,ru,zh,ja,ko
+UI_LANGUAGE,Language,Sprache,Langue,Idioma,Lingua,Idioma,Язык,语言,言語,언어
+UI_SYSTEM,System default,Systemsprache,Langue du système,Idioma del sistema,Lingua del sistema,Idioma do sistema,Язык системы,跟随系统,システム設定,시스템 언어
+UI_SOLO,SINGLE PLAYER,EINZELSPIELER,SOLO,UN JUGADOR,GIOCATORE SINGOLO,UM JOGADOR,ОДИНОЧНАЯ ИГРА,单人游戏,シングルプレイ,싱글 플레이
+MODE_ESCAPE,Escape,Ausbruch,Évasion,Escape,Fuga,Fuga,Побег,逃脱,脱出,탈출
+MODE_SANDBOX,Sandbox,Freispiel,Bac à sable,Libre,Libera,Livre,Песочница,沙盒,サンドボックス,샌드박스
+MODE_HORDE,Horde,Horde,Horde,Horda,Orda,Horda,Орда,尸潮,ホード,무리
+INTRO_LIFT,Reach the elevator and press %s to call it.,Erreiche den Aufzug und rufe ihn mit %s.,Rejoins l’ascenseur et appelle-le avec %s.,Llega al ascensor y pulsa %s para llamarlo.,Raggiungi l’ascensore e chiamalo con %s.,Chegue ao elevador e aperte %s para chamá-lo.,"Доберись до лифта и нажми %s, чтобы вызвать его.",抵达电梯并按 %s 呼叫。,エレベーターに近づき、%s で呼び出そう。,엘리베이터에 다가가 %s 키로 호출하세요.
+INTRO_WAIT,Hold out until the doors open.,"Halte durch, bis sich die Türen öffnen.",Tiens bon jusqu’à l’ouverture des portes.,Resiste hasta que se abran las puertas.,Resisti fino all’apertura delle porte.,Aguente até as portas se abrirem.,"Продержись, пока не откроются двери.",坚持到电梯门打开。,扉が開くまで持ちこたえよう。,문이 열릴 때까지 버티세요.
+INTRO_WAVE,Press %s to bring in a wave.,Mit %s rufst du eine Welle.,Appuie sur %s pour lancer une vague.,Pulsa %s para iniciar una oleada.,Premi %s per avviare un’ondata.,Aperte %s para iniciar uma onda.,"Нажми %s, чтобы вызвать волну.",按 %s 召唤一波敌人。,%s で敵のウェーブを呼び出そう。,%s 키로 적 무리를 불러오세요.
+INTRO_RESET,Press %s to reset the room.,Mit %s setzt du alles zurück.,Appuie sur %s pour réinitialiser la salle.,Pulsa %s para restablecer la sala.,Premi %s per ripristinare la stanza.,Aperte %s para restaurar a sala.,"Нажми %s, чтобы восстановить зал.",按 %s 重置房间。,%s で部屋をリセット。,%s 키로 방을 초기화하세요.
+INTRO_SURVIVE,Survive as long as you can.,"Überlebe, so lange du kannst.",Survis le plus longtemps possible.,Sobrevive todo lo que puedas.,Sopravvivi il più a lungo possibile.,Sobreviva o máximo possível.,Продержись как можно дольше.,尽可能久地活下去。,できるだけ長く生き延びよう。,최대한 오래 살아남으세요.
+INTRO_TORCH,Each wave grows. Use %s for the flashlight.,Mehr Kreaturen pro Welle. Licht mit %s.,Les vagues grossissent. Lampe torche avec %s.,Cada oleada es mayor. Linterna con %s.,Ogni ondata cresce. Torcia con %s.,As ondas aumentam. Use %s para a lanterna.,В каждой волне больше врагов. Фонарь — %s.,每波敌人都会增多。按 %s 开关手电筒。,敵は徐々に増える。%s でライトを切り替え。,적이 갈수록 늘어납니다. 손전등은 %s 키입니다.
+UI_MAP,MAP,SCHAUPLATZ,LIEU,MAPA,MAPPA,MAPA,КАРТА,地图,マップ,맵
+MAP_LOBBY,LOBBY,LOBBY,HALL,VESTÍBULO,ATRIO,SAGUÃO,ВЕСТИБЮЛЬ,大堂,ロビー,로비
+MAP_ATRIUM,ATRIUM,ATRIUM,ATRIUM,ATRIO,SALONE,ÁTRIO,АТРИУМ,中庭,アトリウム,아트리움
+MAP_SPA,SPA,SPA,SPA,SPA,TERME,SPA,КУПАЛЬНИ,温泉,スパ,스파
+MAP_OFFICE,OFFICE,BÜRO,BUREAUX,OFICINA,UFFICIO,ESCRITÓRIO,ОФИС,办公室,オフィス,사무실
+MAP_GREENHOUSE,CONSERVATORY,GLASHAUS,SERRE,INVERNADERO,SERRA,ESTUFA,ОРАНЖЕРЕЯ,温室,温室,온실
+MAP_ARCHIVE,ARCHIVE,ARCHIV,ARCHIVES,ARCHIVO,ARCHIVIO,ARQUIVO,АРХИВ,档案馆,書庫,자료실
+MAP_LIBRARY,READING ROOM,LESESAAL,SALLE DE LECTURE,SALA DE LECTURA,SALA LETTURA,SALA DE LEITURA,ЧИТАЛЬНЫЙ ЗАЛ,阅览室,閲覧室,열람실
+MAP_CLUB,CLUB,CLUB,BOÎTE DE NUIT,CLUB,CLUB,BOATE,КЛУБ,夜店,クラブ,클럽
+SIGN_EXIT,EXIT,AUSGANG,SORTIE,SALIDA,USCITA,SAÍDA,ВЫХОД,出口,出口,출구
+SIGN_LIFT,↑ LIFT,↑ AUFZUG,↑ ASCENSEUR,↑ ASCENSOR,↑ ASCENSORE,↑ ELEVADOR,↑ ЛИФТ,↑ 电梯,↑ エレベーター,↑ 엘리베이터
+SIGN_FORM,DESIGN,FORM,DESIGN,DISEÑO,DESIGN,DESIGN,ДИЗАЙН,设计,デザイン,디자인
+SIGN_TYPE,TYPE,SATZ,TYPO,TIPOGRAFÍA,TIPOGRAFIA,TIPOGRAFIA,НАБОР,排版,組版,조판
+SIGN_PRINT,PRINT,DRUCK,IMPRESSION,IMPRESIÓN,STAMPA,IMPRESSÃO,ПЕЧАТЬ,印刷,印刷,인쇄
+UI_LIGHT,LIGHTING,LICHT,ÉCLAIRAGE,ILUMINACIÓN,ILLUMINAZIONE,ILUMINAÇÃO,ОСВЕЩЕНИЕ,光照,照明,조명
+THEME_JADE,JADE,JADE,JADE,JADE,GIADA,JADE,НЕФРИТ,翡翠,翡翠,비취
+THEME_GOLD,GOLDEN HOUR,ABENDGOLD,HEURE DORÉE,HORA DORADA,ORA D’ORO,HORA DOURADA,ЗОЛОТОЙ ЧАС,落日余晖,夕映え,노을
+THEME_EMERGENCY,EMERGENCY,NOTLICHT,SECOURS,EMERGENCIA,EMERGENZA,EMERGÊNCIA,АВАРИЙНОЕ,应急照明,非常灯,비상등
+THEME_MOON,MOONLIGHT,MONDSCHEIN,CLAIR DE LUNE,LUZ DE LUNA,LUNA PIENA,LUAR,ЛУННЫЙ СВЕТ,月光,月明かり,달빛
+UI_DIFFICULTY,DIFFICULTY,SCHWIERIGKEIT,DIFFICULTÉ,DIFICULTAD,DIFFICOLTÀ,DIFICULDADE,СЛОЖНОСТЬ,难度,難易度,난이도
+LEVEL_CINEMA,CINEMATIC,KINO,CINÉMA,CINE,CINEMA,CINEMA,КИНО,电影,シネマ,시네마
+LEVEL_INTENSE,INTENSE,INTENSIV,INTENSE,INTENSA,INTENSA,INTENSA,НАПРЯЖЁННО,激烈,ハード,고강도
+LEVEL_EXTREME,EXTREME,EXTREM,EXTRÊME,EXTREMA,ESTREMA,EXTREMA,ЭКСТРИМ,极限,エクストリーム,극한
+UI_START,START RUN,RUN STARTEN,JOUER,JUGAR,INIZIA,JOGAR,НАЧАТЬ,开始游戏,ゲーム開始,시작
+UI_OPTIONS,Settings,Optionen,Options,Ajustes,Opzioni,Opções,Настройки,设置,設定,설정
+UI_CONTROLS,Controls,Steuerung,Commandes,Controles,Comandi,Controles,Управление,操作,操作設定,조작
+UI_ACH,Achievements,Erfolge,Succès,Logros,Obiettivi,Conquistas,Достижения,成就,実績,도전 과제
+UI_QUIT,QUIT,BEENDEN,QUITTER,SALIR,ESCI,SAIR,ВЫХОД,退出,終了,종료
+UI_BEST,BEST,BESTWERT,RECORD,RÉCORD,RECORD,RECORDE,РЕКОРД,最高分,ベスト,최고 기록
+UI_BACK,BACK,ZURÜCK,RETOUR,VOLVER,INDIETRO,VOLTAR,НАЗАД,返回,戻る,뒤로
+UI_PREV,PREVIOUS,ZURÜCKBLÄTTERN,PRÉCÉDENT,ANTERIOR,PRECEDENTE,ANTERIOR,НАЗАД,上一页,前へ,이전
+UI_NEXT,NEXT,WEITER,SUIVANT,SIGUIENTE,AVANTI,PRÓXIMO,ДАЛЕЕ,下一页,次へ,다음
+UI_GOALS,Each goal must be met in a single run.,Ziele gelten jeweils für einen Run.,Chaque objectif se remplit en une seule partie.,Cumple cada objetivo en una sola partida.,Completa ogni obiettivo in una sola partita.,Cumpra cada meta em uma única partida.,Выполни каждую цель за один забег.,每项目标须在单局内完成。,各目標は1回のプレイで達成します。,각 목표는 한 판 안에 달성해야 합니다.
+OPT_QUALITY,QUALITY,QUALITÄT,QUALITÉ,CALIDAD,QUALITÀ,QUALIDADE,КАЧЕСТВО,画质,画質,품질
+OPT_RES,3D RESOLUTION,3D-AUFLÖSUNG,RÉSOLUTION 3D,RESOLUCIÓN 3D,RISOLUZIONE 3D,RESOLUÇÃO 3D,3D-РАЗРЕШЕНИЕ,3D 分辨率,3D解像度,3D 해상도
+OPT_FULL,FULLSCREEN,VOLLBILD,PLEIN ÉCRAN,PANTALLA COMPLETA,SCHERMO INTERO,TELA CHEIA,ПОЛНЫЙ ЭКРАН,全屏,フルスクリーン,전체 화면
+OPT_SENS,MOUSE SENSITIVITY,MAUSTEMPO,SENSIBILITÉ SOURIS,SENSIBILIDAD DEL RATÓN,SENSIBILITÀ MOUSE,SENSIBILIDADE DO MOUSE,ЧУВСТВИТЕЛЬНОСТЬ МЫШИ,鼠标灵敏度,マウス感度,마우스 감도
+OPT_SHAKE,CAMERA SHAKE,KAMERASTOSS,SECOUSSES CAMÉRA,VIBRACIÓN DE CÁMARA,VIBRAZIONE VISUALE,TREMOR DA CÂMERA,ТРЯСКА КАМЕРЫ,镜头震动,画面揺れ,화면 흔들림
+OPT_VOLUME,VOLUME,LAUTSTÄRKE,VOLUME,VOLUMEN,VOLUME,VOLUME,ГРОМКОСТЬ,音量,音量,음량
+OPT_VOICES,VOICES,STIMMEN,VOIX,VOCES,VOCI,VOZES,ГОЛОСА,语音,ボイス,음성
+OPT_MUSIC,MUSIC,MUSIK,MUSIQUE,MÚSICA,MUSICA,MÚSICA,МУЗЫКА,音乐,音楽,음악
+OPT_VIBRATION,VIBRATION,VIBRATION,VIBRATIONS,VIBRACIÓN,VIBRAZIONE,VIBRAÇÃO,ВИБРАЦИЯ,振动,振動,진동
+OPT_TRACES,DEBRIS RETENTION,SPUREN,DÉBRIS PERSISTANTS,ESCOMBROS PERSISTENTES,DURATA DETRITI,DURAÇÃO DOS DETRITOS,СОХРАНЕНИЕ ОБЛОМКОВ,残骸保留,残骸の保持,잔해 유지
+OPT_GI,INDIRECT LIGHTING,INDIREKTES LICHT,ÉCLAIRAGE INDIRECT,LUZ INDIRECTA,LUCE INDIRETTA,LUZ INDIRETA,НЕПРЯМОЙ СВЕТ,间接照明,間接照明,간접 조명
+OPT_HITS,HIT EFFECTS,TREFFEREFFEKTE,EFFETS D’IMPACT,EFECTOS DE IMPACTO,EFFETTI D’IMPATTO,EFEITOS DE IMPACTO,ЭФФЕКТЫ ПОПАДАНИЙ,命中效果,ヒット効果,타격 효과
+OPT_FAST,PERFORMANCE,TEMPO,PERFORMANCE,RENDIMIENTO,PRESTAZIONI,DESEMPENHO,СКОРОСТЬ,性能,パフォーマンス,성능
+OPT_MID,BALANCED,BALANCE,ÉQUILIBRÉ,EQUILIBRADA,BILANCIATA,EQUILIBRADA,БАЛАНС,均衡,バランス,균형
+OPT_HIGH,HIGH,HOCH,ÉLEVÉ,ALTA,ALTA,ALTA,ВЫСОКОЕ,高,高,높음
+OPT_ULTRA,ULTRA,ULTRA,ULTRA,ULTRA,ULTRA,ULTRA,УЛЬТРА,极高,ウルトラ,최고
+OPT_AUTO,AUTO,AUTO,AUTO,AUTO,AUTO,AUTO,АВТО,自动,自動,자동
+OPT_ON,ON,AN,OUI,SÍ,SÌ,SIM,ВКЛ.,开,オン,켜기
+OPT_OFF,OFF,AUS,NON,NO,NO,NÃO,ВЫКЛ.,关,オフ,끄기
+OPT_LIMIT,LIMITED,BEGRENZT,LIMITÉ,LIMITADOS,LIMITATA,LIMITADA,ЧАСТИЧНО,有限,制限あり,제한
+OPT_ALL,ALL,ALLE,TOUS,TODOS,TUTTI,TODOS,ВСЕ,全部,すべて,모두
+OPT_STANDARD,STANDARD,STANDARD,STANDARD,ESTÁNDAR,STANDARD,PADRÃO,СТАНДАРТ,标准,標準,표준
+OPT_RAYS,RAYS,STRAHLEN,RAYONS,RAYOS,RAGGI,RAIOS,ЛУЧИ,光线,レイ,광선
+OPT_PATHS,LIGHT PATHS,LICHTPFADE,TRAJETS LUMINEUX,RUTAS DE LUZ,PERCORSI DI LUCE,CAMINHOS DE LUZ,ПУТИ СВЕТА,光线路径,光路,빛 경로
+OPT_STRONG,STRONG,STARK,FORTS,FUERTES,INTENSI,FORTES,СИЛЬНЫЕ,强,強,강함
+OPT_SUBTLE,SUBTLE,DEZENT,DISCRETS,SUTILES,DISCRETI,SUTIS,СЛАБЫЕ,弱,弱,약함
+OPT_DISPLAY,DISPLAY & PERFORMANCE,BILD & LEISTUNG,IMAGE ET PERFORMANCES,IMAGEN Y RENDIMIENTO,VIDEO E PRESTAZIONI,IMAGEM E DESEMPENHO,ЭКРАН И СКОРОСТЬ,显示与性能,表示とパフォーマンス,화면 및 성능
+OPT_OUTPUT,Output,Ausgabe,Sortie,Salida,Uscita,Saída,Вывод,输出,出力,출력
+OPT_MIRROR,Reflections,Spiegel,Reflets,Reflejos,Riflessi,Reflexos,Отражения,反射,反射,반사
+TIP_RES,Auto adjusts 3D resolution to target 30 FPS.,Auto passt die 3D-Auflösung an das Ziel von 30 FPS an.,Auto ajuste la résolution 3D pour viser 30 FPS.,Auto ajusta la resolución 3D para alcanzar 30 FPS.,Auto adatta la risoluzione 3D per raggiungere 30 FPS.,Auto ajusta a resolução 3D para atingir 30 FPS.,Авторежим меняет разрешение 3D для достижения 30 FPS.,自动模式会调整 3D 分辨率，目标为 30 FPS。,自動設定では30 FPSを目標に3D解像度を調整します。,자동 설정은 30 FPS를 목표로 3D 해상도를 조절합니다.
+TIP_FSR,"On High and Ultra, Auto uses FSR 2 for upscaling.",Auto nutzt ab Hoch FSR 2 beim Hochskalieren.,"En Élevé et Ultra, Auto utilise FSR 2 pour la mise à l’échelle.","Con calidad alta y ultra, Auto usa FSR 2 para reescalar.","In Alta e Ultra, Auto usa FSR 2 per il ridimensionamento.","Em Alta e Ultra, o modo Auto usa FSR 2 para ampliar a imagem.",На высоком и ультра в авторежиме масштабирует FSR 2.,高和极高画质下，自动模式使用 FSR 2 放大画面。,高以上の自動設定ではFSR 2で拡大します。,높음 이상에서는 자동 설정이 FSR 2로 화면을 확대합니다.
+TIP_KEYS,F3 shows FPS. F11 toggles fullscreen.,F3 zeigt die Bildrate. F11 wechselt ins Vollbild.,F3 affiche les FPS. F11 bascule en plein écran.,F3 muestra los FPS. F11 alterna la pantalla completa.,F3 mostra gli FPS. F11 attiva lo schermo intero.,F3 mostra os FPS. F11 alterna a tela cheia.,F3 показывает FPS. F11 меняет режим экрана.,F3 显示帧率，F11 切换全屏。,F3でFPS表示、F11で全画面を切り替えます。,F3으로 FPS를 표시하고 F11로 전체 화면을 전환합니다.
+TIP_KEEP,"On High and Ultra, Auto keeps debris until the run ends.",Auto hält ab Hoch alle Spuren bis zum Rundenende.,"En Élevé et Ultra, Auto garde les débris jusqu’à la fin.","En alta y ultra, Auto conserva los restos hasta el final.","In Alta e Ultra, Auto conserva i detriti fino alla fine.","Em Alta e Ultra, Auto mantém os detritos até o fim da partida.",На высоком и ультра авторежим хранит обломки до конца игры.,高和极高画质下，自动模式会将残骸保留至本局结束。,高以上の自動設定ではプレイ終了まで残骸が残ります。,높음 이상에서는 자동 설정이 판이 끝날 때까지 잔해를 유지합니다.
+TIP_RAM,Long runs may need more memory.,Lange Runs können mehr Speicher benötigen.,Une longue partie peut demander plus de mémoire.,Las partidas largas pueden consumir más memoria.,Le partite lunghe possono richiedere più memoria.,Partidas longas podem exigir mais memória.,Долгая игра может потребовать больше памяти.,长时间游戏可能会占用更多内存。,長時間のプレイではメモリ使用量が増えることがあります。,오래 플레이하면 메모리가 더 필요할 수 있습니다.
+TIP_PATHS,Light paths simulate several diffuse bounces.,Lichtpfade simulieren mehrere diffuse Reflexionen.,Les trajets simulent plusieurs réflexions diffuses.,Las rutas de luz simulan varios rebotes difusos.,I percorsi simulano più riflessioni diffuse.,Os caminhos simulam várias reflexões difusas.,Пути света моделируют многократное рассеянное отражение.,光线路径可模拟多次漫反射。,光路は複数回の拡散反射をシミュレートします。,빛 경로는 여러 번의 난반사를 모사합니다.
+OPT_ACTIVE,Active,Aktiv,Actif,Activo,Attivo,Ativo,Сейчас,当前,使用中,사용 중
+OPT_YES,YES,JA,OUI,SÍ,SÌ,SIM,ДА,是,あり,예
+OPT_NO,NO,NEIN,NON,NO,NO,NÃO,НЕТ,否,なし,아니요
+GI_RAYS,Voxel rays,Voxelstrahlen,Rayons voxel,Rayos de vóxeles,Raggi voxel,Raios de voxel,Воксельные лучи,体素光线,ボクセルレイ,복셀 광선
+GI_PATHS,Voxel paths,Voxelpfade,Trajets voxel,Rutas de vóxeles,Percorsi voxel,Caminhos de voxel,Воксельные пути,体素路径,ボクセル光路,복셀 경로
+GI_SEGMENTS,5 segments,5 Segmente,5 segments,5 segmentos,5 segmenti,5 segmentos,5 сегментов,5 段,5セグメント,5구간
+BIND_DEFAULT,Reset controls,Standardbelegung,Par défaut,Restablecer,Ripristina,Restaurar padrão,Сбросить,恢复默认,初期設定に戻す,기본값 복원
+BIND_PRESS,PRESS A KEY…,DRÜCKEN …,APPUYEZ…,PULSA…,PREMI…,PRESSIONE…,НАЖМИ…,请按键…,キー入力…,키 입력…
+BIND_MOUSE,LMB / RMB,LMT / RMT,CLIC G / D,IZQ / DER,SX / DX,ESQ / DIR,ЛКМ / ПКМ,左键 / 右键,左 / 右クリック,좌클릭 / 우클릭
+BIND_FIRE,Fire / aim,Feuern / Zielen,Tirer / viser,Disparar / apuntar,Spara / mira,Disparar / mirar,Огонь / прицел,射击 / 瞄准,射撃 / 照準,발사 / 조준
+BIND_WHEEL,1–0 / WHEEL,1–0 / RAD,1–0 / MOLETTE,1–0 / RUEDA,1–0 / ROTELLA,1–0 / RODA,1–0 / КОЛЕСО,1–0 / 滚轮,1–0 / ホイール,1–0 / 휠
+BIND_SWAP,Switch / repeat for dual,Ausrüstung / erneut für Duo,Changer / répéter pour le duo,Cambiar / repetir para doble,Cambia / ripeti per la coppia,Trocar / repetir para dupla,Смена / повтор для пары,切换 / 再按一次双持,切替 / 再入力で二丁持ち,교체 / 한 번 더 눌러 쌍수
+BIND_FIXED,Pause / FPS / fullscreen,Pause / Bildrate / Vollbild,Pause / FPS / plein écran,Pausa / FPS / pantalla completa,Pausa / FPS / schermo intero,Pausa / FPS / tela cheia,Пауза / FPS / полный экран,暂停 / 帧率 / 全屏,ポーズ / FPS / 全画面,일시 정지 / FPS / 전체 화면
+BIND_HELP,"Click an action, then press a key. Assigned keys swap places.",Aktion anklicken und Taste drücken. Bereits belegte Tasten werden getauscht.,Clique sur une action puis appuie sur une touche. Les touches déjà affectées sont échangées.,Haz clic en una acción y pulsa una tecla. Las teclas asignadas se intercambian.,Scegli un’azione e premi un tasto. I tasti già assegnati vengono scambiati.,Clique na ação e pressione uma tecla. Teclas já atribuídas trocam de lugar.,Выбери действие и нажми клавишу. Занятые клавиши поменяются местами.,点击动作后按下按键。已分配的按键会互换。,操作を選んでキーを押します。割り当て済みのキーは入れ替わります。,동작을 클릭한 후 키를 누르세요. 이미 배정된 키는 서로 교체됩니다.
+BIND_WAIT,Press a new key. Esc cancels.,Neue Taste drücken. Esc bricht die Änderung ab.,Choisis une touche. Échap pour annuler.,Pulsa otra tecla. Esc para cancelar.,Premi un tasto. Esc per annullare.,Pressione uma tecla. Esc cancela.,Нажми новую клавишу. Esc для отмены.,按下新按键。按 Esc 取消。,新しいキーを押してください。Escでキャンセル。,새 키를 누르세요. Esc로 취소합니다.
+BIND_RESERVED,Reserved key. Choose another or press Esc.,Diese Taste ist reserviert. Andere Taste wählen oder Esc drücken.,Touche réservée. Choisis-en une autre ou appuie sur Échap.,Tecla reservada. Elige otra o pulsa Esc.,Tasto riservato. Scegline un altro o premi Esc.,Tecla reservada. Escolha outra ou pressione Esc.,Клавиша занята. Выбери другую или нажми Esc.,此键已保留。请选择其他按键或按 Esc。,このキーは予約済みです。別のキーを選ぶかEscを押してください。,예약된 키입니다. 다른 키를 선택하거나 Esc를 누르세요.
+ACT_PHOTO,Photo mode,Fotomodus,Mode photo,Modo foto,Modalità foto,Modo foto,Фоторежим,拍照模式,フォトモード,사진 모드
+ACT_SLOW,Hold for slow motion,Zeitlupe halten,Ralenti (maintenir),Cámara lenta (mantener),Rallentatore (tieni premuto),Câmera lenta (segure),Замедление (удерживать),按住开启慢动作,長押しでスロー,길게 눌러 슬로 모션
+ACT_CATCH,Hold to freeze projectiles,Stillstand halten,Stase (maintenir),Estasis (mantener),Stasi (tieni premuto),Estase (segure),Стазис (удерживать),按住冻结弹丸,長押しで弾を停止,길게 눌러 탄환 정지
+ACT_NOVA,Hold / throw Nova,Nova halten / werfen,Tenir / lancer Nova,Sujetar / lanzar Nova,Tieni / lancia Nova,Segurar / lançar Nova,Держать / бросить Nova,按住 / 投掷 Nova,Novaを構える / 投げる,Nova 들기 / 던지기
+ACT_JUMP,Jump / wall jump,Springen / Wandabsprung,Saut / saut mural,Salto / salto en pared,Salto / salto a muro,Pulo / salto na parede,Прыжок / отскок от стены,跳跃 / 蹬墙跳,ジャンプ / 壁ジャンプ,점프 / 벽 점프
+ACT_SPRINT,Sprint / wall run,Sprinten / Wandlauf,Sprint / course murale,Esprintar / correr por la pared,Scatto / corsa sul muro,Correr / correr na parede,Спринт / бег по стене,冲刺 / 踏墙跑,ダッシュ / 壁走り,질주 / 벽 달리기
+ACT_DIVE,Dive,Hechtsprung,Plongeon,Lanzarse,Tuffo,Mergulho,Бросок,飞扑,ダイブ,다이빙
+ACT_DIVE_ALT,Dive (alternate),Hechtsprung (alternativ),Plongeon (alternative),Lanzarse (alternativa),Tuffo (alternativo),Mergulho (alternativo),Бросок (доп.),飞扑（备用）,ダイブ（予備）,다이빙 (보조)
+ACT_SLIDE,Slide / crouch,Rutschen / Ducken,Glisser / s’accroupir,Deslizarse / agacharse,Scivola / accovacciati,Deslizar / agachar,Подкат / приседание,滑铲 / 蹲下,スライド / しゃがむ,슬라이드 / 웅크리기
+ACT_LEAN_L,Lean left,Nach links lehnen,Se pencher à gauche,Inclinarse a la izquierda,Sporgiti a sinistra,Inclinar à esquerda,Наклон влево,左倾,左に傾く,왼쪽 기울이기
+ACT_LEAN_R,Lean right,Nach rechts lehnen,Se pencher à droite,Inclinarse a la derecha,Sporgiti a destra,Inclinar à direita,Наклон вправо,右倾,右に傾く,오른쪽 기울이기
+ACT_RELOAD,Reload,Nachladen,Recharger,Recargar,Ricarica,Recarregar,Перезарядка,装填,リロード,재장전
+ACT_FORWARD,Move forward,Vorwärts,Avancer,Avanzar,Avanti,Avançar,Вперёд,前进,前進,전진
+ACT_BACK,Move back,Rückwärts,Reculer,Retroceder,Indietro,Recuar,Назад,后退,後退,후진
+ACT_LEFT,Move left,Nach links,Aller à gauche,Moverse a la izquierda,A sinistra,Ir à esquerda,Влево,左移,左に移動,왼쪽 이동
+ACT_RIGHT,Move right,Nach rechts,Aller à droite,Moverse a la derecha,A destra,Ir à direita,Вправо,右移,右に移動,오른쪽 이동
+ACT_LIGHT,Flashlight,Taschenlampe,Lampe torche,Linterna,Torcia,Lanterna,Фонарь,手电筒,ライト,손전등
+ACT_LIFT,Call elevator,Aufzug rufen,Appeler l’ascenseur,Llamar al ascensor,Chiama l’ascensore,Chamar elevador,Вызвать лифт,呼叫电梯,エレベーターを呼ぶ,엘리베이터 호출
+ACT_ADD,Spawn wave in Sandbox,Welle im Freispiel,Vague en bac à sable,Oleada en modo libre,Ondata in modalità libera,Onda no modo livre,Волна в песочнице,沙盒中召唤敌人,サンドボックスで敵を追加,샌드박스에서 적 추가
+ACT_RESET,Reset Sandbox,Freispiel zurücksetzen,Réinitialiser le bac à sable,Restablecer modo libre,Ripristina modalità libera,Reiniciar modo livre,Сбросить песочницу,重置沙盒,サンドボックスをリセット,샌드박스 초기화
+KEY_SPACEBAR,SPACE,LEER,ESPACE,ESPACIO,SPAZIO,ESPAÇO,ПРОБЕЛ,空格,スペース,스페이스
+KEY_BACK,BACKSPACE,RÜCKTASTE,RETOUR ARRIÈRE,RETROCESO,BACKSPACE,BACKSPACE,BACKSPACE,退格,Backspace,백스페이스
+KEY_CONTROL,CTRL,STRG,CTRL,CTRL,CTRL,CTRL,CTRL,Ctrl,Ctrl,Ctrl
+UI_PAUSE,PAUSED,PAUSE,PAUSE,PAUSA,PAUSA,PAUSA,ПАУЗА,已暂停,ポーズ,일시 정지
+UI_RESUME,RESUME,FORTSETZEN,REPRENDRE,CONTINUAR,RIPRENDI,CONTINUAR,ПРОДОЛЖИТЬ,继续,再開,계속
+UI_RESTART,Restart,Neu starten,Recommencer,Reiniciar,Ricomincia,Reiniciar,Заново,重新开始,リスタート,다시 시작
+UI_HOME,Main menu,Hauptmenü,Menu principal,Menú principal,Menu principale,Menu principal,Главное меню,主菜单,メインメニュー,메인 메뉴
+UI_RETRY,ANOTHER RUN,NOCH EIN RUN,REJOUER,OTRA PARTIDA,ALTRA PARTITA,JOGAR DE NOVO,ЕЩЁ РАЗ,再来一局,もう一度,다시 도전
+UI_SCORE,SCORE,PUNKTE,SCORE,PUNTOS,PUNTI,PONTOS,СЧЁТ,得分,スコア,점수
+UI_WAVE,WAVE,WELLE,VAGUE,OLEADA,ONDATA,ONDA,ВОЛНА,波次,ウェーブ,웨이브
+UI_DURATION,DURATION,DAUER,DURÉE,DURACIÓN,DURATA,DURAÇÃO,ВРЕМЯ,时长,タイム,소요 시간
+UI_ENEMIES,ENEMIES,GEGNER,ENNEMIS,ENEMIGOS,NEMICI,INIMIGOS,ПРОТИВНИКИ,敌人,敵,적
+UI_BROKEN,SECTIONS BROKEN,BRUCHSEGMENTE,SECTIONS DÉTRUITES,SECCIONES ROTAS,SEZIONI DISTRUTTE,SEÇÕES DESTRUÍDAS,РАЗБИТО СЕКЦИЙ,损坏区块,破壊した区画,파괴한 구역
+HUD_REACH,REACH THE ELEVATOR,AUFZUG ERREICHEN,REJOINS L’ASCENSEUR,LLEGA AL ASCENSOR,RAGGIUNGI L’ASCENSORE,CHEGUE AO ELEVADOR,ДОБЕРИСЬ ДО ЛИФТА,抵达电梯,エレベーターへ向かえ,엘리베이터로 이동
+HUD_ENTER,GET IN,EINSTEIGEN,ENTRE,ENTRA,ENTRA,ENTRE,ВОЙДИ,进入电梯,乗り込め,탑승
+HUD_WAIT,HOLD OUT,DURCHHALTEN,TIENS BON,RESISTE,RESISTI,AGUENTE,ДЕРЖИСЬ,坚守,持ちこたえろ,버티기
+HUD_NEAR,MOVE CLOSER TO THE ELEVATOR,NÄHER AN DEN AUFZUG,RAPPROCHE-TOI DE L’ASCENSEUR,ACÉRCATE AL ASCENSOR,AVVICINATI ALL’ASCENSORE,CHEGUE MAIS PERTO DO ELEVADOR,ПОДОЙДИ БЛИЖЕ К ЛИФТУ,靠近电梯,エレベーターに近づけ,엘리베이터에 접근
+HUD_CALLED,ELEVATOR CALLED,AUFZUG GERUFEN,ASCENSEUR APPELÉ,ASCENSOR EN CAMINO,ASCENSORE CHIAMATO,ELEVADOR CHAMADO,ЛИФТ ВЫЗВАН,已呼叫电梯,呼び出し完了,호출 완료
+HUD_ACTIVE,WAVE %02d   /   %02d ACTIVE,WELLE %02d   /   %02d AKTIV,VAGUE %02d   /   %02d EN JEU,OLEADA %02d   /   %02d ACTIVOS,ONDATA %02d   /   %02d ATTIVI,ONDA %02d   /   %02d ATIVOS,ВОЛНА %02d   /   В БОЮ %02d,第 %02d 波   /   %02d 名敌人,第 %02d 波   /   残り %02d 体,웨이브 %02d   /   남은 적 %02d
+HUD_STYLE,STYLE,STIL,STYLE,ESTILO,STILE,ESTILO,СТИЛЬ,风格,スタイル,스타일
+HUD_TIME,TIME,ZEIT,TEMPS,TIEMPO,TEMPO,TEMPO,ВРЕМЯ,时间,時間,시간
+HUD_HOLD,HOLD,HALTEN,MAINTENIR,MANTENER,TIENI,SEGURE,ДЕРЖАТЬ,按住,長押し,길게 누르기
+HUD_RELEASE,RELEASE,LOSLASSEN,RELÂCHER,SOLTAR,RILASCIA,SOLTE,ОТПУСТИТЬ,松开,離す,놓기
+HUD_RELOAD,RELOADING,LADEN,RECHARGE,RECARGANDO,RICARICA,RECARREGANDO,ПЕРЕЗАРЯДКА,装填中,リロード中,재장전 중
+HUD_UNLOCK,ACHIEVEMENT,ERFOLG,SUCCÈS,LOGRO,OBIETTIVO,CONQUISTA,ДОСТИЖЕНИЕ,成就,実績,도전 과제
+HUD_FREEZE,STASIS,STILLSTAND,STASE,ESTASIS,STASI,ESTASE,СТАЗИС,静止,静止,정지
+HUD_RETURN,RELEASE TO SEND BACK,LOSLASSEN ZUM ZURÜCKSENDEN,RELÂCHE POUR RENVOYER,SUELTA PARA DEVOLVER,RILASCIA PER RESPINGERE,SOLTE PARA DEVOLVER,"ОТПУСТИ, ЧТОБЫ ВЕРНУТЬ",松开反击,離して跳ね返す,놓아서 되돌리기
+HUD_SLOW,SLOW MOTION,ZEITLUPE,RALENTI,CÁMARA LENTA,RALLENTATORE,CÂMERA LENTA,ЗАМЕДЛЕНИЕ,慢动作,スローモーション,슬로 모션
+HUD_EMPTY,NOVA EMPTY   /   SELECT WITH WHEEL AND RELOAD,NOVA LEER   /   MIT MAUSRAD WÄHLEN UND NACHLADEN,NOVA VIDE   /   SÉLECTIONNE AVEC LA MOLETTE ET RECHARGE,NOVA VACÍA   /   SELECCIONA CON LA RUEDA Y RECARGA,NOVA VUOTA   /   SELEZIONA CON LA ROTELLA E RICARICA,NOVA VAZIA   /   SELECIONE COM A RODA E RECARREGUE,NOVA ПУСТА   /   ВЫБЕРИ КОЛЕСОМ И ПЕРЕЗАРЯДИ,NOVA 已耗尽   /   用滚轮选择并装填,NOVA 残数ゼロ   /   ホイールで選んでリロード,NOVA 소진   /   휠로 선택 후 재장전
+HUD_PHOTO,PHOTO,FOTO,PHOTO,FOTO,FOTO,FOTO,ФОТО,拍照,撮影,사진
+PHOTO_MOVE,%s  Fly    %s / %s  Height    %s  Fast    RMB  Fine    Wheel  FOV,%s  Fliegen    %s / %s  Höhe    %s  Schnell    RMT  Fein    Mausrad  Bildwinkel,%s  Vol    %s / %s  Hauteur    %s  Vitesse    Clic droit  Précision    Molette  Champ,%s  Volar    %s / %s  Altura    %s  Rápido    Clic der.  Precisión    Rueda  Campo visual,%s  Vola    %s / %s  Altezza    %s  Veloce    Tasto dx  Precisione    Rotella  Campo visivo,%s  Voar    %s / %s  Altura    %s  Rápido    Botão dir.  Precisão    Roda  Campo de visão,%s  Полёт    %s / %s  Высота    %s  Быстро    ПКМ  Точно    Колесо  Угол обзора,%s  飞行    %s / %s  高度    %s  加速    右键  微调    滚轮  视野,%s  移動    %s / %s  高さ    %s  高速    右クリック  微調整    ホイール  画角,%s  이동    %s / %s  높이    %s  가속    우클릭  미세 조정    휠  시야각
+PHOTO_SAVE,ENTER  Save photo    O  Folder    TAB  HUD    %s / ESC  Back,ENTER  Foto speichern    O  Ordner    TAB  Anzeige    %s / ESC  Zurück,ENTRÉE  Enregistrer    O  Dossier    TAB  Interface    %s / ÉCHAP  Retour,INTRO  Guardar foto    O  Carpeta    TAB  Interfaz    %s / ESC  Volver,INVIO  Salva foto    O  Cartella    TAB  Interfaccia    %s / ESC  Indietro,ENTER  Salvar foto    O  Pasta    TAB  Interface    %s / ESC  Voltar,ENTER  Сохранить    O  Папка    TAB  Интерфейс    %s / ESC  Назад,回车  保存照片    O  文件夹    TAB  界面    %s / ESC  返回,ENTER  写真を保存    O  フォルダー    TAB  表示    %s / ESC  戻る,ENTER  저장    O  폴더    TAB  표시    %s / ESC  뒤로
+PHOTO_SAVED,SAVED,GESPEICHERT,ENREGISTRÉ,GUARDADA,SALVATA,SALVA,СОХРАНЕНО,已保存,保存完了,저장 완료
+PHOTO_FAILED,SAVE FAILED,SPEICHERN FEHLGESCHLAGEN,ÉCHEC DE L’ENREGISTREMENT,ERROR AL GUARDAR,SALVATAGGIO NON RIUSCITO,FALHA AO SALVAR,ОШИБКА СОХРАНЕНИЯ,保存失败,保存失敗,저장 실패
+END_WIN,ESCAPED,ENTKOMMEN,ÉVASION RÉUSSIE,ESCAPASTE,FUGA RIUSCITA,VOCÊ ESCAPOU,ПОБЕГ УДАЛСЯ,逃脱成功,脱出成功,탈출 성공
+END_LOSS,RUN OVER,ABBRUCH,PARTIE TERMINÉE,FIN DE PARTIDA,PARTITA FINITA,FIM DE JOGO,ИГРА ОКОНЧЕНА,本局结束,ゲーム終了,게임 종료
+END_ABYSS,FREE FALL,ABGRUND,CHUTE LIBRE,CAÍDA LIBRE,CADUTA LIBERA,QUEDA LIVRE,ПАДЕНИЕ,坠落,落下,추락
+END_SIGNAL,SIGNAL LOST,SIGNAL VERLOREN,SIGNAL PERDU,SEÑAL PERDIDA,SEGNALE PERSO,SINAL PERDIDO,СИГНАЛ ПОТЕРЯН,信号丢失,信号消失,신호 끊김
+END_DESTROYED,ELEVATOR DESTROYED,AUFZUG ZERSTÖRT,ASCENSEUR DÉTRUIT,ASCENSOR DESTRUIDO,ASCENSORE DISTRUTTO,ELEVADOR DESTRUÍDO,ЛИФТ РАЗРУШЕН,电梯已毁,エレベーター破壊,엘리베이터 파괴
+END_REACHED,ELEVATOR REACHED,AUFZUG ERREICHT,ASCENSEUR ATTEINT,ASCENSOR ALCANZADO,ASCENSORE RAGGIUNTO,ELEVADOR ALCANÇADO,ТЫ В ЛИФТЕ,已到达电梯,エレベーター到達,엘리베이터 도착
+STYLE_ESCAPE,EXTRACTION,EXTRAKTION,EXTRACTION,EXTRACCIÓN,ESTRAZIONE,EXTRAÇÃO,ЭВАКУАЦИЯ,撤离,離脱,탈출
+STYLE_BREAK,BREAK,BRUCH,CASSE,ROTURA,ROTTURA,QUEBRA,РАЗЛОМ,破坏,破壊,파괴
+STYLE_CHAIN,CHAIN REACTION,KETTENREAKTION,RÉACTION EN CHAÎNE,REACCIÓN EN CADENA,REAZIONE A CATENA,REAÇÃO EM CADEIA,ЦЕПНАЯ РЕАКЦИЯ,连锁反应,連鎖反応,연쇄 반응
+STYLE_KILL,TAKEDOWN,AUSGESCHALTET,ÉLIMINATION,BAJA,ELIMINAZIONE,ELIMINAÇÃO,УСТРАНЕНИЕ,击倒,撃破,제압
+STYLE_AIR,AIRBORNE,FREIFLUG,EN VOL,EN EL AIRE,IN VOLO,NO AR,В ПОЛЁТЕ,腾空,空中,공중
+STYLE_WALL,WALL RUN,WANDLAUF,COURSE MURALE,CARRERA EN PARED,CORSA SUL MURO,CORRIDA NA PAREDE,БЕГ ПО СТЕНЕ,踏墙跑,壁走り,벽 달리기
+STYLE_SLIDE,SLIDE,RUTSCHEN,GLISSADE,DESLIZAMIENTO,SCIVOLATA,DESLIZADA,ПОДКАТ,滑铲,スライド,슬라이드
+STYLE_SLAB,SLAB BREAK,PLATTENBRUCH,DALLE BRISÉE,LOSA ROTA,LASTRA ROTTA,PLACA QUEBRADA,ПЛИТА РАЗБИТА,板块破碎,パネル破壊,석판 파괴
+ITEM_DUAL,DUAL,DUO,DUO,DOBLE,DOPPIA,DUPLA,ПАРА,双持,二丁,쌍수
+ITEM_CHROME,CHROME,CHROM,CHROME,CROMO,CROMO,CROMO,ХРОМ,镀铬,クローム,크롬
+DEMO_DOUBLE,TWO CLICKS,ZWEI KLICKS,DEUX CLICS,DOS CLICS,DUE CLIC,DOIS CLIQUES,ДВА ЩЕЛЧКА,点击两次,2回クリック,두 번 클릭
+DEMO_SURFACE,SURFACE,OBERFLÄCHE,SURFACE,SUPERFICIE,SUPERFICIE,SUPERFÍCIE,ПОВЕРХНОСТЬ,表面,表面,표면
+DEMO_STONE,Local chipping in granite,Lokale Abplatzungen im Granit,Éclats locaux dans le granit,Daños locales en el granito,Scheggiature del granito,Lascas no granito,Сколы на граните,花岗岩局部剥落,花崗岩の部分的な欠け,화강암의 국부 파손
+DEMO_CLAD,CLADDING,VERKLEIDUNG,REVÊTEMENT,REVESTIMIENTO,RIVESTIMENTO,REVESTIMENTO,ОБЛИЦОВКА,饰面,外装,외장
+DEMO_CORE,The core still holds.,Der Pfeilerkern trägt weiter.,Le cœur du pilier tient encore.,El núcleo sigue en pie.,Il nucleo regge ancora.,O núcleo ainda sustenta a coluna.,Сердцевина всё ещё держится.,柱芯仍在支撑。,柱の芯はまだ耐えています。,기둥의 중심부는 아직 버팁니다.
+DEMO_IMPACT,IMPACT,AUFPRALL,IMPACT,IMPACTO,IMPATTO,IMPACTO,УДАР,撞击,衝撃,충돌
+DEMO_DEBRIS,The fragments stay on the ground.,Die Bruchstücke bleiben liegen.,Les débris restent au sol.,Los restos quedan en el suelo.,I frammenti restano a terra.,Os cacos ficam no chão.,Обломки остаются на полу.,碎块留在地面。,破片が床に残ります。,파편이 바닥에 남습니다.
+GOAL_KILL,Enemies defeated,Gegner,Ennemis vaincus,Enemigos derrotados,Nemici sconfitti,Inimigos derrotados,Побеждено врагов,击败敌人,倒した敵,처치한 적
+GOAL_TIME,Seconds in slow motion,Sekunden Zeitlupe,Secondes au ralenti,Segundos a cámara lenta,Secondi al rallentatore,Segundos em câmera lenta,Секунды замедления,慢动作秒数,スロー時間（秒）,슬로 모션 시간(초)
+GOAL_SLOWKILL,Slow-motion takedowns,Siege in Zeitlupe,Éliminations au ralenti,Bajas a cámara lenta,Eliminazioni al rallentatore,Eliminações em câmera lenta,Победы в замедлении,慢动作击倒,スロー中の撃破,슬로 모션 처치
+GOAL_DIVE,Dives,Hechtsprünge,Plongeons,Saltos en plancha,Tuffi,Mergulhos,Броски,飞扑次数,ダイブ,다이빙
+GOAL_SLIDE,Slides,Rutschmanöver,Glissades,Deslizamientos,Scivolate,Deslizadas,Подкаты,滑铲次数,スライド,슬라이드
+GOAL_WALL,Seconds on walls,Sekunden Wandlauf,Secondes de course murale,Segundos en la pared,Secondi sul muro,Segundos na parede,Секунды бега по стене,踏墙跑秒数,壁走り時間（秒）,벽 달리기 시간(초)
+GOAL_AIRKILL,Airborne takedowns,Siege im Sprung,Éliminations en vol,Bajas en el aire,Eliminazioni in volo,Eliminações no ar,Победы в прыжке,空中击倒,空中での撃破,공중 처치
+GOAL_DIVEKILL,Diving takedowns,Siege im Hechtsprung,Éliminations en plongeant,Bajas al lanzarse,Eliminazioni in tuffo,Eliminações em mergulho,Победы в броске,飞扑击倒,ダイブ中の撃破,다이빙 중 처치
+GOAL_WALLKILL,Wall-run takedowns,Siege beim Wandlauf,Éliminations sur un mur,Bajas en la pared,Eliminazioni sul muro,Eliminações na parede,Победы на стене,踏墙击倒,壁走り中の撃破,벽 달리기 중 처치
+GOAL_SLIDEKILL,Sliding takedowns,Siege im Rutschen,Éliminations en glissant,Bajas al deslizarse,Eliminazioni in scivolata,Eliminações em deslizada,Победы в подкате,滑铲击倒,スライド中の撃破,슬라이드 중 처치
+GOAL_BREAK,Broken sections,Bruchsegmente,Sections brisées,Secciones rotas,Sezioni rotte,Seções quebradas,Разбито секций,破坏区块,破壊した区画,파괴한 구역
+GOAL_GLASS,Panes of glass,Glasscheiben,Vitres,Cristales,Vetri,Vidraças,Стёкла,玻璃板,ガラス板,유리판
+GOAL_HALO,Chandelier segments,Lichtbogensegmente,Segments du lustre,Tramos de lámpara,Segmenti del lampadario,Segmentos do lustre,Части люстры,吊灯部件,シャンデリアの部品,샹들리에 조각
+GOAL_FLOOR,Floor tiles,Bodenplatten,Dalles de sol,Losas del suelo,Piastrelle,Pisos,Плиты пола,地砖,床板,바닥 타일
+GOAL_ROOF,Roof sections,Deckenelemente,Sections de plafond,Secciones del techo,Sezioni del soffitto,Seções do teto,Части потолка,天花板区块,天井の区画,천장 구역
+GOAL_PILLAR,Column segments,Pfeilersegmente,Segments de pilier,Tramos de columna,Segmenti di colonna,Segmentos de coluna,Секции колонн,柱体部件,柱の区画,기둥 조각
+GOAL_CHAIN,Chain reactions,Folgebrüche,Ruptures en chaîne,Roturas en cadena,Rotture a catena,Quebras em cadeia,Цепные разрушения,连锁破坏,連鎖破壊,연쇄 파괴
+GOAL_FALL,Fall through the floor,Sturz in die Tiefe,Chute dans le vide,Caída al vacío,Caduta nel vuoto,Queda no abismo,Падение в пропасть,坠入深渊,奈落へ落下,추락
+GOAL_LOSTLIFT,Elevator destroyed,Aufzug verloren,Ascenseur détruit,Ascensor destruido,Ascensore distrutto,Elevador destruído,Лифт разрушен,电梯被毁,エレベーター破壊,엘리베이터 파괴
+GOAL_DROP,Enemies who fell,Gegner abgestürzt,Ennemis tombés,Enemigos caídos al vacío,Nemici precipitati,Inimigos que caíram,Упавшие враги,坠落的敌人,落下した敵,추락한 적
+GOAL_COMBO,Streak,Serie,Série,Racha,Serie,Sequência,Серия,连击,連続記録,연속 처치
+GOAL_POINTS,Points,Punkte,Points,Puntos,Punti,Pontos,Очки,分数,ポイント,점수
+GOAL_CALL,Call the elevator,Aufzug rufen,Appeler l’ascenseur,Llamar al ascensor,Chiama l’ascensore,Chamar o elevador,Вызвать лифт,呼叫电梯,エレベーターを呼ぶ,엘리베이터 호출
+GOAL_ESCAPE,Escape,Flucht,Évasion,Escape,Fuga,Fuga,Побег,逃脱,脱出,탈출
+GOAL_ELITE,Escape on Extreme,Flucht auf Extrem,Évasion en Extrême,Escape en extrema,Fuga a Estrema,Fuga no Extremo,Побег на экстриме,极限难度逃脱,エクストリームで脱出,극한 난이도 탈출
+GOAL_SWIFT,Escape in under 60 s,Flucht unter 60 s,Évasion en moins de 60 s,Escape en menos de 60 s,Fuga in meno di 60 s,Fuga em menos de 60 s,Побег быстрее 60 с,60 秒内逃脱,60秒未満で脱出,60초 이내 탈출
+GOAL_PRISTINE,Escape without taking damage,Flucht ohne Schaden,Évasion sans dégâts,Escape sin recibir daño,Fuga senza danni,Fuga sem sofrer dano,Побег без урона,无伤逃脱,無傷で脱出,피해 없이 탈출
+GOAL_HORDE,Waves survived,Wellen überlebt,Vagues survécues,Oleadas superadas,Ondate superate,Ondas sobrevividas,Пережито волн,挺过的波数,生き延びたウェーブ,버틴 웨이브
+GOAL_VARIETY,Different items used for takedowns,Varianten mit Sieg,Équipements différents utilisés pour éliminer,Objetos distintos usados para bajas,Equipaggiamenti diversi per eliminare,Itens diferentes usados para eliminar,Виды снаряжения для побед,用于击倒的装备种类,撃破に使用した装備の種類,처치에 사용한 장비 종류
+ACH_KILL_1,Good Evening,Guten Abend,Bonsoir,Buenas noches,Buonasera,Boa noite,Добрый вечер,晚上好,こんばんは,안녕하세요
+ACH_KILL_10,Sold Out,Ausverkauft,Complet,Entradas agotadas,Tutto esaurito,Esgotado,Аншлаг,售罄,満員御礼,매진
+ACH_KILL_25,All at Once,Alle auf einmal,Tous à la fois,Todos a la vez,Tutti insieme,Todos de uma vez,Все разом,一拥而上,一斉に,한꺼번에
+ACH_KILL_50,Night Shift,Nachtschicht,Service de nuit,Turno de noche,Turno di notte,Turno da noite,Ночная смена,夜班,夜勤,야간 근무
+ACH_KILL_100,A Hundred Voices,Hundert Stimmen,Cent voix,Cien voces,Cento voci,Cem vozes,Сто голосов,百人合唱,百の声,백 개의 목소리
+ACH_SLOWKILL_1,In a Blink,Augenblick,Un instant,En un parpadeo,In un lampo,Num piscar,Мгновение,转瞬之间,一瞬,눈 깜짝할 사이
+ACH_SLOWKILL_10,Against the Clock,Gegen die Uhr,Contre la montre,Contrarreloj,Contro il tempo,Contra o relógio,Наперегонки со временем,争分夺秒,時間との勝負,시간과의 싸움
+ACH_SLOWKILL_30,Time Thief,Zeitdieb,Voleur de temps,Ladrón del tiempo,Ladro di tempo,Ladrão do tempo,Вор времени,时间窃贼,時を盗む者,시간 도둑
+ACH_DIVE_1,Takeoff,Abflug,Décollage,Despegue,Decollo,Decolagem,Взлёт,起飞,離陸,이륙
+ACH_DIVE_9,Grounded,Flugverbot,Interdit de vol,Vuelo prohibido,Divieto di volo,Voo proibido,Запрет на полёты,禁飞区,飛行禁止,비행 금지
+ACH_SLIDE_3,Wet Floor,Frisch gewischt,Sol glissant,Suelo mojado,Pavimento bagnato,Piso molhado,Мокрый пол,小心地滑,清掃直後,미끄럼 주의
+ACH_WALL_1,Sideways Gravity,Andere Schwerkraft,Gravité latérale,Gravedad lateral,Gravità laterale,Gravidade lateral,Боковая гравитация,横向重力,横向きの重力,옆으로 흐르는 중력
+ACH_WALL_6,Walkabout,Wandertag,Promenade,De excursión,Gita fuori porta,Dia de passeio,День прогулок,远足日,遠足日和,산책하는 날
+ACH_AIRKILL_1,Free Fall,Freier Fall,Chute libre,Caída libre,Caduta libera,Queda livre,Свободное падение,自由落体,自由落下,자유 낙하
+ACH_AIRKILL_8,Weightless,Schwerelos,En apesanteur,Sin peso,Senza peso,Sem peso,Невесомость,失重,無重力,무중력
+ACH_DIVEKILL_3,Shooting Star,Sternschnuppe,Étoile filante,Estrella fugaz,Stella cadente,Estrela cadente,Падающая звезда,流星,流れ星,별똥별
+ACH_WALLKILL_1,Vertical,Hochkant,À la verticale,En vertical,In verticale,Na vertical,Вертикаль,垂直起飞,垂直に,수직
+ACH_SLIDEKILL_1,Under the Radar,Unter dem Radar,Sous le radar,Bajo el radar,Sotto il radar,Sob o radar,Вне радаров,躲过雷达,レーダーの下,레이더 아래
+ACH_TIME_45,A Long Moment,Ein langer Moment,Un long instant,Un largo instante,Un lungo istante,Um longo instante,Долгий миг,漫长一瞬,長い一瞬,긴 순간
+ACH_BREAK_1,Just a Scratch,Nur eine Kleinigkeit,Une égratignure,Solo un rasguño,Solo un graffio,Só um arranhão,Всего лишь царапина,小小划痕,かすり傷,작은 흠집
+ACH_BREAK_25,There Goes the Deposit,Kaution weg,Adieu la caution,Adiós a la fianza,Addio cauzione,"Adeus, caução","Прощай, залог",押金没了,敷金が消えた,보증금은 안녕
+ACH_BREAK_100,Full Renovation,Totalsanierung,Rénovation totale,Reforma integral,Ristrutturazione totale,Reforma total,Капремонт,全面翻修,全面改装,전면 수리
+ACH_BREAK_300,Historic Preservation,Denkmalschutz,Monument classé,Patrimonio protegido,Tutela dei monumenti,Patrimônio histórico,Охрана памятников,文物保护,文化財保護,문화재 보호
+ACH_BREAK_600,Wrecking Ball,Abrissbirne,Boule de démolition,Bola de demolición,Palla demolitrice,Bola de demolição,Шаровая баба,拆迁铁球,解体鉄球,철거용 쇠공
+ACH_GLASS_5,Lucky Break,Glücksscherben,Porte-bonheur,Buena suerte,Cocci fortunati,Cacos da sorte,На счастье,碎碎平安,幸運のかけら,행운의 파편
+ACH_GLASS_20,Master Glazier,Glasermeister,Maître verrier,Maestro cristalero,Maestro vetraio,Mestre vidraceiro,Стекольщик,玻璃大师,ガラス職人,유리 장인
+ACH_HALO_1,Eclipse,Sonnenfinsternis,Éclipse,Eclipse,Eclissi,Eclipse,Затмение,日食,日食,일식
+ACH_HALO_68,Lights Out,Licht aus,Extinction des feux,Luces fuera,Luci spente,Luzes apagadas,Свет погас,熄灯,消灯,소등
+ACH_FLOOR_1,Bottomless,Bodenlos,Sans fond,Sin fondo,Senza fondo,Sem fundo,Без дна,深不见底,底なし,밑바닥 없이
+ACH_FLOOR_20,Underfloor Heating,Fußbodenheizung,Chauffage au sol,Suelo radiante,Riscaldamento a pavimento,Piso aquecido,Тёплый пол,地暖,床暖房,바닥 난방
+ACH_ROOF_5,Open Air,Open Air,Plein air,Al aire libre,All’aperto,Ao ar livre,Под открытым небом,露天,青空の下,야외
+ACH_ROOF_50,Observatory,Sternwarte,Observatoire,Observatorio,Osservatorio,Observatório,Обсерватория,天文台,天文台,천문대
+ACH_PILLAR_5,Pillars of Society,Stützen der Gesellschaft,Piliers de la société,Pilares de la sociedad,Pilastri della società,Pilares da sociedade,Столпы общества,社会栋梁,社会の柱,사회의 기둥
+ACH_PILLAR_25,Last Column Standing,Keine Säule bleibt,Plus un pilier,Ni una columna,Nessuna colonna,Nenhuma coluna,Ни одной колонны,片柱不留,一本も残らず,남은 기둥 없이
+ACH_CHAIN_15,Domino,Domino,Domino,Dominó,Domino,Dominó,Домино,多米诺,ドミノ,도미노
+ACH_CHAIN_60,Avalanche,Lawine,Avalanche,Avalancha,Valanga,Avalanche,Лавина,雪崩,雪崩,눈사태
+ACH_FALL_1,One Floor Down,Eine Etage tiefer,Un étage plus bas,Un piso más abajo,Un piano più giù,Um andar abaixo,Этажом ниже,下一层,一つ下の階,한 층 아래
+ACH_LOSTLIFT_1,Please Use the Stairs,Bitte Treppe benutzen,Prenez l’escalier,Usa las escaleras,Usare le scale,Use as escadas,Идите по лестнице,请走楼梯,階段をご利用ください,계단을 이용하세요
+ACH_DROP_1,Trapdoor,Versenkung,Trappe,Trampilla,Botola,Alçapão,Потайной люк,暗门,落とし穴,함정 문
+ACH_DROP_5,Stage Manager,Bühnenmeister,Régisseur,Jefe de escena,Direttore di scena,Diretor de palco,Мастер сцены,舞台监督,舞台監督,무대 감독
+ACH_COMBO_5,On the Beat,Im Takt,En rythme,Al compás,A tempo,No ritmo,В такт,合拍,リズムに乗って,박자에 맞춰
+ACH_COMBO_10,Crescendo,Crescendo,Crescendo,Crescendo,Crescendo,Crescendo,Крещендо,渐强,クレッシェンド,크레센도
+ACH_COMBO_18,Prestissimo,Prestissimo,Prestissimo,Prestissimo,Prestissimo,Prestissimo,Престиссимо,最急板,プレスティッシモ,프레스티시모
+ACH_POINTS_10000,Bronze,Bronze,Bronze,Bronce,Bronzo,Bronze,Бронза,青铜,ブロンズ,동
+ACH_POINTS_25000,Silver,Silber,Argent,Plata,Argento,Prata,Серебро,白银,シルバー,은
+ACH_POINTS_50000,Gold,Gold,Or,Oro,Oro,Ouro,Золото,黄金,ゴールド,금
+ACH_POINTS_100000,Obsidian,Obsidian,Obsidienne,Obsidiana,Ossidiana,Obsidiana,Обсидиан,黑曜石,黒曜石,흑요석
+ACH_POINTS_250000,Sun King,Sonnenkönig,Roi-Soleil,Rey Sol,Re Sole,Rei Sol,Король-солнце,太阳王,太陽王,태양왕
+ACH_CALL_1,I Already Pressed It,Ich habe gedrückt,J’ai déjà appuyé,Ya he pulsado,Ho già premuto,Eu já apertei,Я уже нажал,我按过了,もう押したよ,이미 눌렀어요
+ACH_ESCAPE_1,Last Elevator,Letzter Aufzug,Dernier ascenseur,Último ascensor,Ultimo ascensore,Último elevador,Последний лифт,末班电梯,最後のエレベーター,마지막 엘리베이터
+ACH_ELITE_1,The Ninth Floor,Die neunte Etage,Le neuvième étage,El noveno piso,Il nono piano,O nono andar,Девятый этаж,第九层,9階,9층
+ACH_SWIFT_1,Express Service,Expressfahrt,Trajet express,Viaje exprés,Corsa rapida,Viagem expressa,Экспресс,直达快梯,急行,급행
+ACH_PRISTINE_1,Without a Scratch,Ohne Kratzer,Sans une égratignure,Ni un rasguño,Senza un graffio,Nem um arranhão,Ни царапины,毫发无伤,無傷の生還,상처 하나 없이
+ACH_HORDE_1,First Fright,Erstes Grauen,Premier frisson,Primer susto,Primo brivido,Primeiro susto,Первый ужас,初次惊吓,最初の恐怖,첫 공포
+ACH_HORDE_3,Basement Dwellers,Kellerkinder,Enfants de la cave,Hijos del sótano,Figli della cantina,Filhos do porão,Дети подземелья,地下室住客,地下室の住人,지하실의 아이들
+ACH_HORDE_5,Almost Midnight,Kurz vor Mitternacht,Minuit approche,Casi medianoche,Quasi mezzanotte,Quase meia-noite,Скоро полночь,午夜将至,真夜中まであと少し,자정 직전
+ACH_HORDE_10,Daybreak,Morgengrauen,Aube,Amanecer,Alba,Amanhecer,Рассвет,黎明,夜明け,새벽
+ACH_HORDE_20,Immortal,Unsterblich,Immortel,Inmortal,Immortale,Imortal,Бессмертный,不朽,不死身,불멸
+ACH_VARIETY_4,Change of Pace,Wechselhaft,Changement de rythme,Cambio de ritmo,Cambio di ritmo,Mudança de ritmo,Смена ритма,变换节奏,気分転換,분위기 전환
+ACH_VARIETY_8,The Works,Volles Programm,La totale,El repertorio completo,Il pacchetto completo,Pacote completo,Полная программа,全套服务,フルコース,종합 선물 세트

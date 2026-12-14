@@ -177,7 +177,7 @@ func reading(h,p):
 			for z in [-.214,.214]: h.part(chair,Vector3(x,-.243,z),Vector3(.058,.49,.058),"stem")
 
 func build(h):
-	ends(h,"A R C H I V","sand","wood",6)
+	ends(h,"MAP_ARCHIVE","sand","wood",6)
 	columns(h,6,"walnut","brass")
 	deck_roof(h)
 	for side in [-1,1]:

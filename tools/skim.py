@@ -1,4 +1,4 @@
-"""Short spatial cue for Lunacy Lobby. Original synthesis, no recordings."""
+"""Short spatial cue for Uninsurable. Original synthesis, no recordings."""
 from math import sin, tau, exp, tanh
 from pathlib import Path
 from random import Random

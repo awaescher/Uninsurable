@@ -284,7 +284,7 @@ func struck_by_panel(other):
 	crushed_actors+=1
 	other.die(Vector3.DOWN,false)
 	game.sound.at("crash",other.position,-2.)
-	game.award(200,"PLATTENBRUCH")
+	game.award(200,"STYLE_SLAB")
 
 func piece_body(part,t,size,material,origin,thickness):
 	var rb=RUBBLE.new()

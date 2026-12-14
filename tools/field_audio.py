@@ -1,4 +1,4 @@
-"""Original procedural sound design for Lunacy Lobby. Standard library only."""
+"""Original procedural sound design for Uninsurable. Standard library only."""
 import wave, math as m, random, array
 from pathlib import Path
 random.seed(147)

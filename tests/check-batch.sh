@@ -38,8 +38,8 @@ for level in Lobby Atrium Spa Office Eden Archive Neon; do
         esac
         log="$PWD/captures/$1-$level-$test_kind"
         case "$1" in
-            Mac) set -- "$1" "builds/Mac/Lunacy Lobby.app/Contents/MacOS/Lunacy Lobby" ;;
-            Linux|Windows) set -- "$1" godot --main-pack "builds/$1/LunacyLobby.pck" ;;
+            Mac) set -- "$1" "builds/Mac/Uninsurable.app/Contents/MacOS/Uninsurable" ;;
+            Linux|Windows) set -- "$1" godot --main-pack "builds/$1/Uninsurable.pck" ;;
             *) set -- "$1" godot --path "$project" ;;
         esac
         platform=$1

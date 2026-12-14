@@ -9,6 +9,9 @@
 *.cmd text eol=crlf
 *.png binary
 *.jpg binary
+*.gif binary
+*.otf binary
+*.csv text eol=lf
 *.glb binary
 *.wav binary
 *.ogg binary

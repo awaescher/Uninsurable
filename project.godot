@@ -1,13 +1,15 @@
-; Lunacy Lobby
+; Uninsurable
 config_version=5
 [application]
-config/version="0.9.6"
-config/name="Lunacy Lobby"
+config/version="0.9.7"
+config/name="Uninsurable"
 run/main_scene="res://scenes/atrium.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.008,0.015,0.017,1)
 config/icon="res://art/eclipse.svg"
+[internationalization]
+locale/fallback="en"
 [display]
 window/size/viewport_width=1600
 window/size/viewport_height=900

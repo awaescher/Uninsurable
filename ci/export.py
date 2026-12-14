@@ -17,13 +17,13 @@ from version import build_version
 ROOT = Path(__file__).resolve().parents[1]
 GODOT = os.environ.get("GODOT", "godot")
 PLATFORMS = {
-    "Mac": ("macOS-universal", "Lunacy Lobby.zip"),
-    "Linux": ("Linux-x64", "LunacyLobby.x86_64"),
-    "Windows": ("Windows-x64", "LunacyLobby.exe"),
-    "Linux ARM": ("Linux-arm64", "LunacyLobby.arm64"),
-    "Windows ARM": ("Windows-arm64", "LunacyLobby.exe"),
+    "Mac": ("macOS-universal", "Uninsurable.zip"),
+    "Linux": ("Linux-x64", "Uninsurable.x86_64"),
+    "Windows": ("Windows-x64", "Uninsurable.exe"),
+    "Linux ARM": ("Linux-arm64", "Uninsurable.arm64"),
+    "Windows ARM": ("Windows-arm64", "Uninsurable.exe"),
 }
-GUIDES = ["README.md", "SPIELANLEITUNG.md", "CREDITS.md", "BUILDS.md", "docs/Grundriss.svg"]
+DOCUMENTS = ["README.md", "CREDITS.md", "BUILDS.md", "docs/floor-plan.svg", "i18n/OFL.txt"]
 
 
 def sha(path):
@@ -43,14 +43,14 @@ def godot(folder, *args, require=""):
 
 def prepare(project, version):
     project.mkdir()
-    for folder in ("art", "scenes", "shaders", "src"):
+    for folder in ("art", "scenes", "shaders", "src", "i18n"):
         for path in (ROOT / folder).rglob("*"):
-            if not path.is_file() or path.name.startswith("."):
+            if not path.is_file() or path.name.startswith(".") or path.suffix == ".translation":
                 continue
-            if path.is_symlink() or path.suffix not in {
+            if path.is_symlink() or (path.suffix not in {
                 ".tres", ".tscn", ".gd", ".uid", ".gdshader", ".gdshaderinc",
-                ".import", ".jpg", ".png", ".glb", ".wav", ".ogg", ".svg"
-            }:
+                ".import", ".otf", ".jpg", ".png", ".glb", ".wav", ".ogg", ".svg"
+            } and path not in (ROOT / "i18n/game.csv", ROOT / "i18n/OFL.txt")):
                 raise ValueError(f"Review resource before export: {path.name}")
             dest = project / path.relative_to(ROOT)
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -83,9 +83,9 @@ def export(project, stage, preset, version):
                 if not info.is_dir() and info.external_attr >> 16 & 0o111:
                     path.chmod(0o755)
         target.unlink()
-        app = folder / "Lunacy Lobby.app"
+        app = folder / "Uninsurable.app"
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-        if info["CFBundleShortVersionString"] != version or info["CFBundleIdentifier"] != "com.awaescher.lunacylobby":
+        if info["CFBundleShortVersionString"] != version or info["CFBundleIdentifier"] != "com.awaescher.uninsurable":
             raise ValueError("Unexpected app metadata")
         exe = app / "Contents/MacOS" / info["CFBundleExecutable"]
         exe.chmod(0o755)
@@ -94,7 +94,7 @@ def export(project, stage, preset, version):
     elif preset.startswith("Linux"):
         target.chmod(0o755)
     elif preset.startswith("Windows"):
-        shutil.copyfile("ci/Ultra-Vergleich.cmd", folder / "Ultra-Vergleich.cmd")
+        shutil.copyfile("ci/Ultra-Benchmark.cmd", folder / "Ultra-Benchmark.cmd")
     pack, = folder.rglob("*.pck")
     godot(project, "--main-pack", pack, "--script", ROOT / "tests/verify.gd", "--",
           sha(Path("CREDITS.md")), version, require="credits_equal=true")
@@ -109,18 +109,20 @@ def export(project, stage, preset, version):
 
 
 def package(folder, dest, version):
-    for name in GUIDES + [p.as_posix() for p in Path("docs").glob("*.jpg")]:
+    media = re.findall(r"!\[[^\]]*\]\((docs/[\w.-]+)\)", Path("README.md").read_text(encoding="utf-8"))
+    contents = DOCUMENTS + media
+    for name in contents:
         out = folder / name
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(name, out)
     (folder / "VERSION").write_text(version + "\n")
-    output = dest / f"LunacyLobby-{version}-{folder.name}.zip"
+    output = dest / f"Uninsurable-{version}-{folder.name}.zip"
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         for path in sorted(folder.rglob("*")):
             if path.is_file():
                 z.write(path, path.relative_to(folder))
     with zipfile.ZipFile(output) as z:
-        if z.testzip() or not set(GUIDES).issubset(z.namelist()):
+        if z.testzip() or not set(contents).issubset(z.namelist()):
             raise ValueError(f"Incomplete archive {output}")
         for item in z.infolist():
             if item.filename.endswith((".x86_64", ".arm64")) or "/MacOS/" in item.filename:
@@ -147,7 +149,7 @@ def main():
         for preset in PLATFORMS:
             folder = export(project, stage, preset, version)
             package(folder, dest, version)
-            files.append(dest / f"LunacyLobby-{version}-{folder.name}.zip")
+            files.append(dest / f"Uninsurable-{version}-{folder.name}.zip")
         (dest / "SHA256SUMS.txt").write_text("".join(f"{sha(f)}  {f.name}\n" for f in files))
     print("Build verified:", dest)
 

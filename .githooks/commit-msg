@@ -1,2 +1,2 @@
 #!/bin/sh
-exec sh ci/secrets.sh message "$1"
+exec sh ci/check-secrets.sh message "$1"

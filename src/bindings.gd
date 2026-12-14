@@ -1,12 +1,12 @@
 extends RefCounted
 # Map physical inputs onto stable action IDs. An occupied key swaps both actions.
 const ACTIONS={
-	KEY_P:"Fotomodus",KEY_V:"Zeitlupe halten",KEY_Y:"Stillstand halten",KEY_G:"Nova halten / werfen",KEY_SPACE:"Springen / Wandabsprung",
-	KEY_SHIFT:"Sprinten / Wandlauf",KEY_X:"Hechtsprung",KEY_ALT:"Hechtsprung (alternativ)",
-	KEY_C:"Rutschen / Ducken",KEY_Q:"Nach links lehnen",KEY_E:"Nach rechts lehnen",
-	KEY_R:"Nachladen",
-	KEY_W:"Vorwärts",KEY_S:"Rückwärts",KEY_A:"Nach links",KEY_D:"Nach rechts",
-	KEY_T:"Taschenlampe",KEY_F:"Aufzug rufen",KEY_N:"Welle im Freispiel",KEY_BACKSPACE:"Freispiel zurücksetzen"
+	KEY_P:"ACT_PHOTO",KEY_V:"ACT_SLOW",KEY_Y:"ACT_CATCH",KEY_G:"ACT_NOVA",KEY_SPACE:"ACT_JUMP",
+	KEY_SHIFT:"ACT_SPRINT",KEY_X:"ACT_DIVE",KEY_ALT:"ACT_DIVE_ALT",
+	KEY_C:"ACT_SLIDE",KEY_Q:"ACT_LEAN_L",KEY_E:"ACT_LEAN_R",
+	KEY_R:"ACT_RELOAD",
+	KEY_W:"ACT_FORWARD",KEY_S:"ACT_BACK",KEY_A:"ACT_LEFT",KEY_D:"ACT_RIGHT",
+	KEY_T:"ACT_LIGHT",KEY_F:"ACT_LIFT",KEY_N:"ACT_ADD",KEY_BACKSPACE:"ACT_RESET"
 }
 var keys={}
 
@@ -44,9 +44,9 @@ func action(physical):
 func name_for(id):
 	var code=keys[id]
 	match code:
-		KEY_SPACE:return "LEER"
+		KEY_SPACE:return tr("KEY_SPACEBAR")
 		KEY_SHIFT:return "SHIFT"
-		KEY_CTRL:return "STRG"
-		KEY_BACKSPACE:return "RÜCKTASTE"
+		KEY_CTRL:return tr("KEY_CONTROL")
+		KEY_BACKSPACE:return tr("KEY_BACK")
 	if DisplayServer.get_name()!="headless": code=DisplayServer.keyboard_get_keycode_from_physical(code)
 	return OS.get_keycode_string(code).to_upper()

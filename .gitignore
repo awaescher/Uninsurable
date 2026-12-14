@@ -74,6 +74,7 @@ id_ed25519*
 .aws/
 .gh/
 *.local.cfg
+uninsurable.cfg
 lunacylobby.cfg
 bruchlicht.cfg
 

@@ -1,4 +1,4 @@
-"""Render Lunacy Lobby's 48 kHz close and spatial effects from the CC0 archive.
+"""Render Uninsurable's 48 kHz close and spatial effects from the CC0 archive.
 
 python3 tools/reports.py /path/to/foley060
 Needs numpy, scipy. Source IDs refer to <id>P.wav. See CREDITS.md.

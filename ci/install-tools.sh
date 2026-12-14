@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linux x64 runner. Check every download before unpacking it.
 set -euo pipefail
-bin="$RUNNER_TEMP/lunacy-tools"
+bin="$RUNNER_TEMP/uninsurable-tools"
 mkdir -p "$bin"
 cd "$bin"
 download() {
