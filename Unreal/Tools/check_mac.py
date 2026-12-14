@@ -74,7 +74,8 @@ def render():
     bundle = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
     root = Path.home() / "Library/Containers" / bundle / "Data"
     source = root / "Library/Application Support/Epic/Uninsurable/Saved/Screenshots/Mac"
-    for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"])]:
+    for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
+                         ("column", ["-UninsurableColumn"])]:
         path = LOGS / (label + ".log")
         start = time.time()
         with path.open("w") as out:
@@ -83,13 +84,25 @@ def render():
                             "-FullStdOutLogOutput", "-RenderOffscreen", *flags],
                            stdout=out, stderr=subprocess.STDOUT, check=True, timeout=600)
         log = path.read_text(errors="replace")
-        if "session finished" not in log or re.search("SCRIPT ERROR|Fatal error|: Error:|Invalid scene", log):
+        if "session finished" not in log or re.search(
+            "SCRIPT ERROR|Fatal error|: Error:|Invalid scene|Failed to compile Material|Missing /Game/Surfaces", log
+        ):
             raise ValueError(f"Check Unreal session in {path}")
         if label == "tour":
             for state in ("menu", "live", "pause"):
                 if set(re.findall(r"Uninsurable \d+ map (\d) " + state, log)) != set("0123456"):
                     raise ValueError(f"Missing room in {state}")
             ids = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
+        elif label == "column":
+            ids = ["pillar", "chips", "steel"]
+            phases = re.findall(r"Column fixture (\d+) bends (\d+) deposits (\d+)", log)
+            displacement = re.search(r"Column displacement ([0-9.]+)", log)
+            if not displacement or not .1 < float(displacement[1]) < .15:
+                raise ValueError(f"Unbounded or missing deformation in {path}")
+            if ([frame for frame, _, _ in phases] != ["143", "310"]
+                    or any(int(bends) < 150 or int(chips) < 1000 for _, bends, chips in phases)
+                    or int(phases[-1][2]) <= int(phases[0][2])):
+                raise ValueError(f"Incomplete pillar stress scenario: {phases}")
         else:
             ids = ["menu", "fracture", "live", "photo"]
             if not re.search(r"moved [1-9]\d{2,}", log) or "map 0 photo" not in log:

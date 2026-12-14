@@ -11,6 +11,7 @@
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
 #include "RenderUtils.h"
+#include "RHIStats.h"
 #include "DataDrivenShaderPlatformInfo.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/Paths.h"
@@ -50,7 +51,8 @@ struct FInsuranceSession
     float Scale = 0.f;
     float FrameMs = 16.67f;
     bool IsTour = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"));
-    bool IsTest = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
+    const bool IsColumn = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
+    bool IsTest = IsColumn || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
     bool Captured = false;
     bool UsingPaths = false;
     bool PathsUnavailable = false;
@@ -116,6 +118,15 @@ struct FInsuranceSession
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                 FPaths::ScreenShotDir()/ (TEXT("Review-")+Id+TEXT(".png"))), false, false);
         };
+        if (IsColumn)
+        {
+            if (Frames == 28) Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n"));
+            if (Frames == 60) Capture(TEXT("pillar"));
+            if (Frames == 143) Capture(TEXT("chips"));
+            if (Frames == 310) Capture(TEXT("steel"));
+            if (Frames == 322) Quit();
+            return;
+        }
         if (IsTour)
         {
             if (RoomFrames == 28) Capture(FString::Printf(TEXT("map-%d"), Map));
@@ -166,7 +177,7 @@ struct FInsuranceSession
             if (Op>32) return false;
             Counts[Op]++;
             const bool Ok = Op<=7 ? Geometry->Read(Op,Reader) :
-                Op==20 ? Lights->Read(Reader) : Overlay.Read(Op,Reader);
+                Op==20 ? Lights->Read(Reader) : Op==21 ? Lights->Environment(Reader) : Overlay.Read(Op,Reader);
             if (!Ok)
             {
                 UE_LOG(LogTemp,Error,TEXT("Invalid scene command %d at frame %d, %d bytes left"),Op,Frames,Reader.Remaining());
@@ -230,6 +241,14 @@ struct FInsuranceSession
     void Tick(float Dt)
     {
         if (Done) return;
+        // Sample actual viewport ticks, including repeats while a new scene
+        // packet is on its way. Omit the synchronous PNG readbacks.
+        if (IsColumn && ((Frames >= 65 && Frames < 142) || (Frames >= 265 && Frames < 307)))
+        {
+            const int32 Draws = GNumDrawCallsRHI[0];
+            UE_LOG(LogTemp, Display, TEXT("Uninsurable column %d %.3f ms RHI draws %s"),
+                Frames, Dt * 1000.f, Draws > 0 ? *FString::FromInt(Draws) : TEXT("unavailable"));
+        }
         FrameMs = FMath::Lerp(FrameMs,FMath::Clamp(Dt*1000.f,.5f,999.f),.1f);
         float X=0,Y=0;
         if (!Captured && Player.GetMousePosition(X,Y))

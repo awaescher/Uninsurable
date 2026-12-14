@@ -24,7 +24,7 @@ namespace UninsurableGeometry
 
     enum EDrawFlags : uint32
     {
-        FirstPerson = 1, Transparent = 2, NoShadow = 16
+        FirstPerson = 1, Transparent = 2, NoShadow = 16, StoneOrigin = 32, ShadowOnly = 64
     };
 
     // Conjugate the Godot basis directly for ISM buffers and skin palettes.
@@ -340,6 +340,9 @@ bool FSceneGeometry::FImpl::Spawn(uint32 ID, FSceneReader& R)
     const FLinearColor Base = FLinearColor::FromSRGBColor(Tint.ToFColor(false));
     const float Roughness = R.F32(), Metallic = R.F32(), Emission = R.F32();
     const uint32 Flags = R.U32();
+    // Keep material coordinates in metres, independent of world movement.
+    const FVector Origin = (Flags & UninsurableGeometry::StoneOrigin)
+        ? FSceneReader::Direction(R.Vec()) : FVector::ZeroVector;
     const FTransform World = R.Transform();
     const uint32 Count = R.U32();
     if (!R.Good() || Count > 1000000 || R.Remaining() < int32(Count * 48) || !Owner.IsValid()) return false;
@@ -358,7 +361,8 @@ bool FSceneGeometry::FImpl::Spawn(uint32 ID, FSceneReader& R)
             if (auto* Active = Cast<UInstancedStaticMeshComponent>(Existing->Component.Get()))
             {
                 Active->SetWorldTransform(World);
-                Active->SetMaterial(0, Materials.Resolve(Key, Base, Roughness, Metallic, Emission, Flags));
+                if (!(Flags & UninsurableGeometry::ShadowOnly))
+                    Active->SetMaterial(0, Materials.Resolve(Key, Base, Roughness, Metallic, Emission, Flags));
                 return FillBatch(Active);
             }
         }
@@ -405,10 +409,22 @@ bool FSceneGeometry::FImpl::Spawn(uint32 ID, FSceneReader& R)
         Draw->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
         Draw->SetVisibleInRayTracing(false);
     }
-    Draw->SetMaterial(0, Materials.Resolve(Key, Base, Roughness, Metallic, Emission, Flags));
+    if (Flags & UninsurableGeometry::ShadowOnly)
+    {
+        // Box and reinforcement proxies follow the source slots and holes.
+        // Keep them out of the color pass, reflections and photo camera.
+        Draw->SetCastHiddenShadow(true);
+        Draw->SetHiddenInGame(true);
+    }
+    else
+    {
+        Draw->SetMaterial(0, Materials.Resolve(Key, Base, Roughness, Metallic, Emission, Flags));
+    }
     Draw->SetupAttachment(Owner->GetRootComponent());
     Draw->SetAbsolute(true, true, true);
     Draw->SetWorldTransform(World);
+    if (Flags & UninsurableGeometry::StoneOrigin)
+        Draw->SetCustomPrimitiveDataVector4(0, FVector4(Origin, 1.));
     FInstance& Instance = Instances.FindOrAdd(ID);
     Instance.Release();
     Instance.Component = Draw;

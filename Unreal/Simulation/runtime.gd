@@ -8,6 +8,9 @@ var active=false
 var session=""
 var line=""
 var waiting=false
+var column_review=false
+var review_frame=0
+var posts=[]
 var last_room=0
 var cursor=Vector2.ZERO
 var resolution=Vector2i(1600,900)
@@ -17,6 +20,7 @@ var toggle_window=false
 var photo=false
 var open_folder=false
 var lights={}
+var ambient_energy=-1.
 var buf=StreamPeerBuffer.new()
 
 func _ready():
@@ -26,6 +30,7 @@ func _ready():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--link="): port=int(arg.substr(7))
 		if arg.begins_with("--session="): session=arg.substr(10)
+	column_review="--ue-column" in OS.get_cmdline_user_args()
 	active=port>0 and session.length()==32
 	if not active:
 		set_process(false)
@@ -95,6 +100,14 @@ func stop(game):
 	lights.clear()
 	game.shutdown()
 
+func read_input(game):
+	if peer.get_available_bytes()>0:
+		line+=peer.get_string(peer.get_available_bytes())
+		var rows=line.split("\n")
+		line=rows[rows.size()-1]
+		for i in rows.size()-1: input_row(rows[i],game)
+		Input.flush_buffered_events()
+
 func _process(_dt):
 	peer.poll()
 	if peer.get_status()==StreamPeerTCP.STATUS_CONNECTING: return
@@ -107,13 +120,11 @@ func _process(_dt):
 		session=""
 	var game=get_tree().current_scene
 	if not is_instance_valid(game) or not is_instance_valid(game.hall): return
-	if peer.get_available_bytes()>0:
-		line+=peer.get_string(peer.get_available_bytes())
-		var rows=line.split("\n")
-		line=rows[rows.size()-1]
-		for i in rows.size()-1: input_row(rows[i],game)
-		Input.flush_buffered_events()
+	read_input(game)
 	if not is_processing() or waiting or not is_instance_valid(game.hall): return
+	if column_review:
+		review_frame+=1
+		if game.state=="live": review_column(game)
 	var reset=last_room!=game.hall.get_instance_id()
 	last_room=game.hall.get_instance_id()
 	buf.clear()
@@ -132,6 +143,17 @@ func _process(_dt):
 	buf.put_float(game.player.hurt_time if game.state=="live" else 0.)
 	buf.put_float(Engine.time_scale)
 	geo.append_frame(game,buf,reset)
+	# The room and time of day are rebuilt together. A quality change
+	# can also rebalance the indirect component without rebuilding the room.
+	var env=game.env
+	if reset or ambient_energy!=env.ambient_light_energy:
+		ambient_energy=env.ambient_light_energy
+		buf.put_u8(21)
+		buf.put_u32(env.ambient_light_color.to_rgba32())
+		buf.put_float(ambient_energy)
+		buf.put_u32(env.fog_light_color.to_rgba32())
+		buf.put_u32(env.volumetric_fog_albedo.to_rgba32())
+		buf.put_float(game.mirror_cam.environment.volumetric_fog_density)
 	for l in lights.values():
 		if not l.is_visible_in_tree() or l.light_energy<=.001 or l.light_cull_mask==8: continue
 		buf.put_u8(20)
@@ -143,13 +165,75 @@ func _process(_dt):
 		buf.put_float(l.spot_range if l is SpotLight3D else l.omni_range if l is OmniLight3D else 0.)
 		buf.put_float(l.spot_angle if l is SpotLight3D else 0.)
 		buf.put_float(l.light_size)
-		buf.put_u8(int(l.shadow_enabled))
+		# Preserve the authorship of key lights, reflected fill and the two
+		# projector masks in hall.transom without transporting texture data.
+		var window=l.light_projector!=null
+		var profile=(1 if game.layout==0 else 2) if window else 0
+		buf.put_u8(int(l.shadow_enabled) | (profile<<1))
+		buf.put_float(l.light_specular)
+		buf.put_float(l.light_volumetric_fog_energy)
 	game.overlay.emit_hud()
 	buf.put_u8(0)
 	buf.seek(0)
 	buf.put_u32(buf.get_size()-4)
 	if peer.put_data(buf.data_array)!=OK: stop(game)
 	waiting=true
+	if column_review:
+		# Keep exactly one simulation step per packet for this fixture.
+		# Input rows can precede the ACK or cross TCP packet boundaries.
+		var limit=Time.get_ticks_msec()+60000
+		while waiting and is_processing():
+			peer.poll()
+			if peer.get_status()!=StreamPeerTCP.STATUS_CONNECTED or Time.get_ticks_msec()>limit:
+				stop(game)
+				return
+			if peer.get_available_bytes()==0:
+				OS.delay_msec(1)
+				continue
+			read_input(game)
+
+# Exercise many independent deformations before the closest pillar opens.
+# Synthetic contacts use the real cladding, steel, debris and support code.
+func review_column(game):
+	var hall=game.hall
+	if posts.is_empty():
+		seed(7023)
+		game.effects.gravel.seed=718
+		game.shake=0.
+		game.player.position=Vector3(3.76,.04,9.68)
+		game.player.yaw=-.58
+		game.player.pitch=.26
+		for s in hall.sections.values():
+			if s.kind=="pillar" and s.p.x>5. and s.p.z<=7.3 and s.p.z>=-7.3: posts.append(s)
+	var i=review_frame-85
+	if i>=0 and i%3==0 and i/3<posts.size():
+		var post=posts[i/3]
+		if not hall.sections.has(post.id): return
+		for n in [Vector3.BACK,Vector3.LEFT]:
+			var side=Vector3.UP.cross(n)
+			for x in [-.48,.48]:
+				var center=post.p+n*.914+side*x
+				hall.hit(post.id,center,n,5.25,false,"cleave",n)
+				if not hall.sections.has(post.id): return
+				hall.expose_core(post)
+				hall.rebar.reveal(post,center,n)
+				hall.rebar.reveal(post,post.p+n*.83+Vector3.UP*x,n)
+		hall.structure_model.faces.flush()
+	if review_frame in [143,310]:
+		print("Column fixture ",review_frame," bends ",hall.rebar.bends," deposits ",game.effects.deposits.count)
+	if review_frame==310:
+		# Outside the timed interval. Check the actual meshes passed to Unreal.
+		var limit=0.
+		var rest=hall.rebar.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for section in posts:
+			if not is_instance_valid(section.get("steel")): continue
+			for bar in section.steel.get_children():
+				if not bar is MeshInstance3D: continue
+				var deformed=bar.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				var basis=bar.global_basis
+				for j in deformed.size():
+					limit=maxf(limit,(basis*(deformed[j]-rest[j])).length())
+		print("Column displacement ",limit)
 
 func point(v):
 	buf.put_float(v.x)

@@ -11,7 +11,13 @@ python3 Unreal/Tools/check_mac.py
 
 The build produces two independently launchable local apps and archives under `builds/<version>/macOS`. Supply `--output <fresh-directory>` to repeat a build without replacing it. Pass the same directory as the sole positional argument to the verification script. The Mac packages use local signatures and the Unreal Development configuration. This process does not publish anything.
 
-The verifier uses the packaged binaries with isolated test profiles. It runs the Godot map suite, selected simulation fixtures, a scripted room tour and a staged support failure. Screenshots and logs go under `captures/dual-<version>`. Review lighting, debris and the frozen photo manually. A nonempty image check cannot judge image quality.
+The verifier uses the packaged binaries with isolated test profiles. It runs the Godot map suite, selected simulation fixtures, a scripted room tour and a staged support failure. Screenshots and logs go under `captures/dual-<version>`. Review lighting, debris, the exposed steel and the frozen photo manually. A nonempty image check cannot judge image quality.
+
+## Comparing column damage
+
+Launch the Development game or editor game with `-UninsurableColumn -Unattended -NoSound -Windowed -ResX=1280 -ResY=720 -NoScreenMessages -RenderOffscreen`. The fixture selects an isolated profile, places the camera next to the right row of Lobby columns and stages the same 160 bends on 20 sections. It saves `Review-pillar.png`, `Review-chips.png` and `Review-steel.png`. The last frame checks the maximum displacement from the unmodified rod. A separate Godot test in `tests/columns.gd` checks end rings and template independence on walls and columns.
+
+The fixture advances the simulation at a fixed timestep per acknowledged scene update. Viewport delta times in the log include repeated frames. Sample frames 65–84 for the intact room, 85–141 during damage and 265–306 after settling. Check that the viewport, quality and logged debris counts match before comparing two runs. Keep other GPU workloads idle and alternate run order. On Metal, a zero RHI counter is recorded as unavailable. The measurements describe a staged renderer workload, not ordinary play.
 
 ## Editing the project
 

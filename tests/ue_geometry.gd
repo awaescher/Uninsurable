@@ -10,6 +10,7 @@ var flags={}
 var names={}
 var ops={}
 var world={}
+var anchors={}
 var slots={}
 var poses={}
 
@@ -29,6 +30,7 @@ func frame(reset=false):
 		flags.clear()
 		names.clear()
 		world.clear()
+		anchors.clear()
 		slots.clear()
 		poses.clear()
 	var b=StreamPeerBuffer.new()
@@ -57,6 +59,9 @@ func frame(reset=false):
 				names[id]=b.get_string(b.get_u32())
 				b.seek(b.get_position()+28)
 				flags[id]=b.get_u32()
+				if flags[id]&32:
+					anchors[id]=Vector3(b.get_float(),b.get_float(),b.get_float())
+				else: anchors.erase(id)
 				world[id]=b.get_data(48)[1]
 				slots[id]=b.get_u32()
 				b.seek(b.get_position()+48*slots[id])
@@ -77,6 +82,7 @@ func frame(reset=false):
 				slots.erase(id)
 				flags.erase(id)
 				world.erase(id)
+				anchors.erase(id)
 				poses.erase(id)
 			7:
 				check(defs.erase(id) and id not in active.values(),"removed live mesh")
@@ -85,6 +91,24 @@ func frame(reset=false):
 				break
 	print("layout ",game.layout," bytes ",b.get_size()," export us ",duration," ops ",ops)
 	return b.get_size()
+
+func shadow_slots():
+	var total=0
+	for id in flags:
+		if flags[id]&64:
+			check(flags[id]==64 and slots[id]>0,"opaque shadow proxy with no visible pass")
+			total+=slots[id]
+	return total
+
+func check_anchors():
+	check(not anchors.is_empty(),"released pieces retain rest coordinates")
+	for source in geometry.instances:
+		for binding in geometry.instances[source].values():
+			if not anchors.has(binding.id): continue
+			var owner=geometry.tracked.get(source)
+			var value=owner.get_instance_shader_parameter("stone_origin") if owner else null
+			check(value is Vector4 and anchors[binding.id]==Vector3(value.x,value.y,value.z),
+				"rest coordinates survive serialization in metres")
 
 func stage():
 	game=load("res://scenes/atrium.tscn").instantiate()
@@ -101,6 +125,8 @@ func stage():
 	for i in poses:
 		check(defs[active[i]]==31,"the skin needs normals, UVs, per-vertex color and UV2")
 	check(flags.values().any(func(f):return f&1),"first person mesh missing")
+	var intact_shadows=shadow_slots()
+	check(intact_shadows>0,"shared architecture casts shadows")
 	check(frame()==0,"stationary frame should be empty")
 	game.photo.begin()
 	frame()
@@ -115,6 +141,7 @@ func stage():
 	var selected
 	for n in game.find_children("*","MultiMeshInstance3D",true,false):
 		if not geometry.instances.has(n.get_instance_id()): continue
+		if n.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
 		var m=n.multimesh
 		if m and m.visible_instance_count>2:
 			selected=n
@@ -148,6 +175,8 @@ func stage():
 		game.effects.render_flakes()
 		frame()
 	check("spark" in names.values() and "mineral" in names.values() and "contact" in names.values(),"airborne particles")
+	check(shadow_slots()<intact_shadows,"lost architecture retires its shared shadow casters")
+	check_anchors()
 	for key in ["mark","red_mark","dust_sprite"]:
 		var id=names.find_key(key)
 		check(id!=null and (defs[active[id]]&2)!=0 and (flags[id]&2)!=0,key+" with UV and alpha")

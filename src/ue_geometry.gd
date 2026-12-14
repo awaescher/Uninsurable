@@ -84,7 +84,6 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		var node:GeometryInstance3D=tracked[source_id]
 		if not (node.layers & mask) or not node.is_visible_in_tree() or node.is_queued_for_deletion():
 			continue
-		if node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
 		var mesh:Mesh
 		var batch:MultiMesh
 		var count=0
@@ -103,6 +102,9 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		if not mesh: continue
 		var flags=1 if node.layers&8 else 0
 		if node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: flags|=16
+		# Opaque architecture shares inexpensive box casters across materials.
+		# The visible meshes have shadow casting off whenever a proxy exists.
+		if node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: flags|=64
 		var parts:Dictionary=instances.get(source_id,{})
 		var keep={}
 		for i in mesh.get_surface_count():
@@ -165,7 +167,7 @@ func write_surface(buf:StreamPeerBuffer,used:Dictionary,parts:Dictionary,keep:Di
 		buf.put_u8(2)
 		buf.put_u32(state.id)
 		buf.put_u32(state.shape)
-		Surface.describe(buf,mesh,mat,tags.get(mat,""),flags)
+		Surface.describe(buf,mesh,mat,tags.get(mat,""),flags,node)
 		write_transform(buf,state.world)
 		buf.put_u32(count)
 		for index in count:

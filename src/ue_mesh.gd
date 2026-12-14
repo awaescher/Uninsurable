@@ -47,13 +47,15 @@ static func define(buf:StreamPeerBuffer,id:int,mesh:Mesh,i:int)->bool:
 		buf.put_data(arrays[field].to_byte_array())
 	return true
 
-static func describe(buf:StreamPeerBuffer,mesh:Mesh,mat:Material,key:String,flags:int):
+static func describe(buf:StreamPeerBuffer,mesh:Mesh,mat:Material,key:String,flags:int,node=null):
 	var tint=Color.WHITE
 	var roughness=.56
 	var metallic=0.
 	var emission=0.
+	var stone_origin=Vector4.ZERO
 	if mat is BaseMaterial3D:
 		if key.is_empty(): key=mat.resource_name
+		if mat.vertex_color_use_as_albedo and mat.metallic>.45: key="painted_metal"
 		tint=mat.albedo_color
 		roughness=mat.roughness
 		metallic=mat.metallic
@@ -76,21 +78,36 @@ static func describe(buf:StreamPeerBuffer,mesh:Mesh,mat:Material,key:String,flag
 				tint=parameter(mat,"tint")
 				roughness=mat.get_shader_parameter("polish")
 				metallic=mat.get_shader_parameter("metal")
+				# A promoted tile and its loose pieces retain the same texture
+				# origin as the original instance, even as the bodies move.
+				if node is MeshInstance3D:
+					var anchor=node.get_instance_shader_parameter("stone_origin")
+					if anchor is Vector4 and anchor.w>.5:
+						stone_origin=anchor
+						flags|=32
 			"mark":
 				key="red_mark" if mat.get_shader_parameter("red") else "mark"
 				tint=Color("430610") if key=="red_mark" else Color("767871")
 				flags|=2|8|16
 			"pane","canopy":
+				if shader=="canopy": key="glass"
+				elif mat.get_shader_parameter("studio"): key="studio_pane"
 				tint=Color(.74,.9,.95,.18)
 				roughness=.08
 				flags|=2|8
+			"rubble":
+				key="gravel"
+				tint=Color("aba9a0")
+				roughness=.88
 			"bath_water":
 				tint=Color(.07,.49,.59,.65)
 				roughness=.09
 				flags|=2|8
 			"bent":
 				tint=parameter(mat,"paint")
-				metallic=.75
+				var ribbed=mat.get_shader_parameter("ribbed")
+				metallic=.74 if ribbed else .43
+				roughness=.285 if ribbed else .43
 			"folio_fabric":
 				tint=parameter(mat,"dye")
 			"finish":
@@ -105,7 +122,9 @@ static func describe(buf:StreamPeerBuffer,mesh:Mesh,mat:Material,key:String,flag
 				key="walnut"
 				tint=Color("854724")
 			"glove":
-				tint=Color("202126")
+				var weave=mat.get_shader_parameter("weave")
+				tint=Color("161920") if weave else Color("191b1e")
+				roughness=.76 if weave else .58
 			"disco","mirror_tiles":
 				key=shader
 				metallic=.95
@@ -121,6 +140,10 @@ static func describe(buf:StreamPeerBuffer,mesh:Mesh,mat:Material,key:String,flag
 	buf.put_float(metallic)
 	buf.put_float(emission)
 	buf.put_u32(flags)
+	if flags&32:
+		buf.put_float(stone_origin.x)
+		buf.put_float(stone_origin.y)
+		buf.put_float(stone_origin.z)
 
 static func parameter(mat:ShaderMaterial,name:String)->Color:
 	var value=mat.get_shader_parameter(name)

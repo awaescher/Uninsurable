@@ -100,7 +100,7 @@ class Surface:
             LIB.delete_all_material_expressions(self.material)
         else:
             self.material = TOOLS.create_asset(name, DEST, ue.Material, ue.MaterialFactoryNew())
-        self.translucent = family in ("Glass", "Water", "Glow", "Mark", "Blood", "Dust")
+        self.translucent = family in ("Glass", "Pane", "Water", "Glow", "Mark", "Blood", "Dust")
         self.unlit = family in ("Glow", "Dust")
         configure(self.material, two_sided=True, used_with_instanced_static_meshes=True)
         if self.translucent:
@@ -135,19 +135,80 @@ class Surface:
             LIB.add_custom_output(expr, key, kind)
         return expr, ""
 
-    def local(self):
-        # A metre-scaled chart in rest space follows tumbling debris. Use a
-        # vertex interpolator so both instanced and regular transforms work.
-        chart = self.custom("Rest space", 4, """
-float3x3 basis = DFToFloat3x3(GetLocalToWorldDF(Parameters));
-float3 p = pos * float3(length(basis[0]),length(basis[1]),length(basis[2])) * .01;
+    def local(self, masonry=False, granite=False):
+        # Match shaders/onyx.gdshader. Intact instances supply their pivot.
+        # Promoted and detached pieces keep the original anchor in primitive
+        # data so changing the pose never moves the pattern across the stone.
+        inputs = {"pos": self.node("PreSkinnedPosition", 5, "RGB"),
+                  "face": self.node("PreSkinnedNormal", 5, "RGB")}
+        code = """
+FDFMatrix world = GetLocalToWorldDF(Parameters);
+float3x3 basis = DFToFloat3x3(world);
+float3 size = float3(length(basis[0]),length(basis[1]),length(basis[2]));
 float3 axis = abs(face);
-return axis.z >= max(axis.x,axis.y) ? p.xy : float2(axis.y > axis.x ? p.x : p.y, -p.z);
-""", {"pos": self.node("PreSkinnedPosition", 5, "RGB"),
-      "face": self.node("PreSkinnedNormal", 5, "RGB")})
+bool top = axis.z > .68;
+bool side = !top && axis.y > axis.x;
+float3 p = pos * size * .01;
+"""
+        if masonry:
+            inputs["anchor"] = self.node("VectorParameter", 5, "RGBA", parameter_name="StoneOrigin",
+                                         use_custom_primitive_data=True, primitive_data_index=0,
+                                         default_value=ue.LinearColor(0, 0, 0, 0))
+            code += """
+float3 origin = anchor.w > .5 ? anchor.xyz : (world.PostTranslation + world.M[3].xyz) * .01;
+"""
+            if granite:
+                # This scan contains six tiles. Crossing cell borders adds
+                # false grout lines, particularly visible on broken columns.
+                code += """
+float3 source = float3(origin.y,origin.z,-origin.x);
+float2 sheet = float2(3.,2.);
+float2 cell = floor(float2(dot(source,float3(3.,7.,2.)),dot(source,float3(8.,3.,5.))));
+cell -= floor(cell / sheet) * sheet;
+float2 ext = float2(side ? size.x : size.y, top ? size.x : size.z);
+float2 fit = float2(.301,.465) / max(ext,.001);
+float2 tile = float2(side ? -p.x : p.y, top ? p.x : -p.z);
+return (cell + .5) / sheet + tile * min(fit.x,fit.y) * .63;
+"""
+            else:
+                code += "p += origin;\n"
+        if not granite:
+            code += "return float2(side ? -p.x : p.y, top ? -p.x : p.z);"
+        chart = self.custom("Rest space", 4, code, inputs)
         interp = self.node("VertexInterpolator", 3, "PS")
         connect(chart, interp[0], "VS")
         return interp
+
+    def fracture(self, grain="sGrain"):
+        # The source mesh stores exposed depth in inverse alpha and the
+        # pale broken lip in red. Reuse its grain sample on the unpolished cut.
+        paint, _ = self.node("VertexColor", 1)
+        self.args.update(sLip=(paint, "R"), sCover=(paint, "A"),
+                         sPosition=self.node("WorldPosition", 1, "XYZ"))
+        return """
+float chip = saturate(1. - sCover);
+float rim = smoothstep(.002,.15,chip);
+float lip = 1. - smoothstep(.12,.34,sLip);
+float3 grit = """ + grain + """;
+float3 raw = lerp(float3(.38,.37,.33),float3(.112,.107,.094),smoothstep(.2,.8,chip));
+raw = (raw + float3(.108,.105,.094)*lip) * (.44+.76*grit.b+.38*grit.r);
+col = lerp(col,raw,rim);
+rough = lerp(rough,.84+.13*grit.g,rim);
+metallic *= 1.-rim;
+ao *= 1.-.54*chip;
+glow *= 1.-rim;
+float3 cut = float3((grit.rg-.5)*.37,1.);
+#if PIXELSHADER
+// The crater mesh retains the uncut face normals for UV projection.
+// Only its exposed interior should be lit along the actual cut slope.
+float3 slope = cross(ddx(sPosition),ddy(sPosition));
+slope = mul(Parameters.TangentToWorld, slope);
+slope *= rsqrt(max(dot(slope,slope),1.e-10));
+cut.xy += slope.xy * sign(slope.z);
+cut.z = max(abs(slope.z),.14);
+#endif
+n = lerp(n,cut,rim);
+"""
 
     def floor(self):
         # Unreal +X is Godot -Z. Architectural inlays span multiple tiles.
@@ -217,7 +278,40 @@ float ao = 1.;
 def standard_surfaces():
     Surface("Finish").finish("")
     Surface("Glow").finish("")
+    # The simulation's frosted panels use a generated soft edge and two
+    # tubes. Evaluate the same pattern analytically and retain surface light.
+    s = Surface("Diffuser")
+    s.args["sUV"] = s.uv()
+    s.finish("""
+float2 p = abs(sUV*2. - 1.);
+float d = max(p.x,p.y);
+float tube = exp(-4.3*(p.x-.48)*(p.x-.48));
+float profile = (.77+.23*tube)*(.99-.29*d*d*d-.16*smoothstep(.88,1.,d));
+col *= .36 * profile * profile;
+rough = .44;
+""")
     Surface("Glass").finish("rough = min(rough,.17);")
+    # Etched glass follows the original pane UVs through every new opening.
+    # The unmarked faces remain transparent. Preserve separate canopy glass.
+    s = Surface("Pane")
+    s.args.update(sUV=s.uv(), sView=s.node("CameraVectorWS", 1))
+    s.finish("""
+float2 border = min(sUV,1.-sUV);
+float edge = 1.-smoothstep(.002,.004,min(border.x,border.y));
+float stripe = 1.-smoothstep(.012,.017,abs(abs(sUV.y-.47)-.031));
+float etch = step(.51,frac(sUV.x*18.))*(1.-smoothstep(.002,.006,abs(sUV.y-.386)));
+float mark = max(edge,max(etch,stripe));
+if(opacity<.1) {
+    float film = 1.-smoothstep(.036,.04,abs(sUV.y-.525));
+    float fin = 1.-smoothstep(.001,.002,abs(sUV.y-.578));
+    mark = max(edge,max(fin,film*step(.32,frac((sUV.x+.43*sUV.y)*63.))*.52));
+}
+float grazing = 1.-saturate(abs(dot(Parameters.TangentToWorld[2],sView)));
+col = lerp(col,float3(.69,.86,.81),mark);
+rough = .071+.32*mark;
+metallic = .09;
+opacity += .43*grazing*grazing*grazing+.38*mark;
+""")
     for family, fragment in {
         "Mark": """
 col = lerp(float3(.31,.32,.28)*(.3+sMap.r),float3(.003,.004,.004),sMap.b);
@@ -326,6 +420,49 @@ metallic = .63*foil;
 
 
 def solids():
+    # Reinforcement has painted ribs in the vertex stream. Feeding its blank
+    # base colour into the polished alloy shader made exposed rods shine white.
+    s = Surface("PaintedMetal")
+    s.args["sPaint"] = s.node("VertexColor", 1, "RGB")
+    s.pbr("Alloy", s.uv())
+    s.finish("""
+col *= sPaint * (.64+sColor.r*3.2);
+n = float3(.36*sNormal.xy,sNormal.z);
+ao = sARM.r;
+rough += .23*(sARM.g-.5);
+""")
+    s = Surface("Bent")
+    s.args["sWear"] = s.node("VertexColor", 1, "RGB")
+    s.pbr("Alloy", s.uv())
+    s.finish("""
+float wear = smoothstep(.03,.91,sWear.r);
+col = lerp(col*(.34+dot(sColor,float3(2.916,6.912,.972))),float3(.39,.396,.351),wear);
+col *= 1.-.72*sWear.g;
+ao = sARM.r*(1.-.58*sWear.g);
+n = float3(.26*sNormal.xy,sNormal.z);
+rough += .24*(sARM.g-.5);
+if(metallic>.7) {
+    float x = (sWear.b-.5)*1.6;
+    float rib = (1.-smoothstep(.035,.073,abs(frac(x/.157)-.5)))*(1.-smoothstep(.74,.76,abs(x)));
+    col = lerp(col,float3(.008,.015,.015),rib);
+    rough += .075*rib;
+} else {
+    metallic = lerp(metallic,.7,wear);
+    rough = lerp(rough,.32,wear);
+}
+""")
+    # Chips need fine aggregate at centimetre scale, not a metre-wide repeat
+    # of the wall finish. Keep their rest chart local while they tumble.
+    s = Surface("Gravel")
+    p = s.local()
+    s.sample("sStone", "concrete_wall_006_Diffuse", s.scale(p, "st*2.4"))
+    s.sample("sGrain", "mineral", s.scale(p, "st*6.48"))
+    s.finish("""
+col *= clamp(.19+sStone.r*2.42+sGrain.g*.51,.32,1.66);
+n = float3((sGrain.rg-.5)*.28,1.);
+ao = .67+.28*sGrain.b;
+rough = .78+.18*sGrain.r;
+""")
     # Physical repeat length, albedo response and normal strength.
     for family, (span, strength, relief) in {
         "Aggregate": (2.3, 4.6, .72), "Stone": (4.8, 1.43, .31),
@@ -333,9 +470,11 @@ def solids():
         "Bath": (4.8, 1.66, .32), "Wool": (.58, 2.71, .72), "Leather": (.41, 2.56, .64),
     }.items():
         s = Surface(family)
-        p = s.local()
-        s.pbr(family, s.scale(p, f"st/{span}"))
-        s.sample("sGrain", "mineral", s.scale(p, "st*.922"))
+        stone = family in ("Aggregate", "Stone", "Granite", "Bath")
+        granite = family == "Granite"
+        p = s.local(masonry=stone, granite=granite)
+        s.pbr(family, p if granite else s.scale(p, f"st/{span}"))
+        s.sample("sGrain", "mineral", s.scale(p, "st*12.82" if granite else "st*1.94" if stone else "st*.922"))
         s.finish(f"""
 float luma = dot(sColor,float3(.27,.64,.09));
 col *= (.34+luma*{strength})*(.77+.22*sGrain.r+.06*sGrain.g);
@@ -343,11 +482,11 @@ n = float3(sNormal.xy*{relief},sNormal.z);
 ao = sARM.r;
 rough += (sARM.g-.5)*.24 + (sGrain.b-.5)*.105;
 metallic = max(metallic, sARM.b*.5);
-""")
+""" + (s.fracture() if stone else ""))
     for family in ("Lobby", "Nero"):
         s = Surface(family)
         lobby = family == "Lobby"
-        p = s.floor() if lobby else s.local()
+        p = s.local(masonry=True)
         s.args["sPlan"] = p
         uv = s.scale(p, "st/6.6" if lobby else "st/4.3")
         for suffix in ("Color", "NormalGL", "Roughness", "Displacement"):
@@ -359,6 +498,8 @@ ao = .48 + .52*sDisplacement.r;
 rough = clamp(.085+.71*sRoughness.r+.037*(sGrain.g-.5),.084,.61);
 """ + ("""
 n = float3(.81*sNormalGL.xy,sNormalGL.z);
+rough = clamp(.092+.281*sRoughness.r+.07*(sGrain.g-.5)+.52*(1.-sDisplacement.r),.09,.48);
+metallic = .065;
 float runner = 1.-smoothstep(.765,.78,abs(abs(sPlan.x)-2.4));
 col = sColor*float3(.415,.705,.542)*1.32*(.89+.39*sGrain.g) + sRock*float3(.07,.112,.085);
 col *= lerp(float3(.94,1.02,1.14),float3(.22,.26,.34),runner);
@@ -366,13 +507,13 @@ col *= lerp(float3(.94,1.02,1.14),float3(.22,.26,.34),runner);
 n = float3(1.35*sNormalGL.xy,sNormalGL.z);
 float3 jade = lerp(float3(.39,.75,.49),float3(.92,1.15,.84),saturate(sRock.g*3.1));
 col = sColor*jade*2.86*(.89+.39*sGrain.g);
-"""))
+""") + s.fracture())
 
 
 def architecture():
     for family in ("Oak", "Archive", "Office"):
         s = Surface(family)
-        p = s.local() if family == "Oak" else s.floor()
+        p = s.local(masonry=family != "Oak")
         s.args["sPlan"] = p
         s.sample("sFine", "mineral", s.scale(p, "st*float2(6.7,.37)"))
         s.sample("sKnot", "mineral", s.scale(p, "st*float2(1.43,.101)"))
@@ -404,10 +545,10 @@ if (hem>0. && abs(sPlan.y)<14.9) {
     col = lerp(float3(.029,.039,.043),float3(.092,.102,.107),smoothstep(.03,.065,hem))*(.42+.81*sFine.r+.31*sKnot.g);
     rough = .81;
 }
-""")))
+""")) + s.fracture("sFine"))
     for family in ("Garden", "Club"):
         s = Surface(family)
-        p = s.floor()
+        p = s.local(masonry=True)
         s.args["sPlan"] = p
         s.sample("sGrain", "mineral", s.scale(p, "st*.97"))
         if family == "Club":
@@ -432,7 +573,7 @@ col = float3(.029,.02,.052)*(.55+.7*sGrain.g);
 float pulse = .5+.5*cos(sClock*1.52+floor(sPlan.x/.8)*.72+floor(sPlan.y/.8)*.61);
 glow = lerp(float3(.08,.14,.53),float3(.5,.04,.22),pulse)*seam*(.31+1.23*pulse);
 rough = .16+.06*sGrain.g;
-"""))
+""") + s.fracture())
 
 
 def character():
@@ -494,6 +635,40 @@ if(part==1.) {
 """)
 
 
+def transoms():
+    # Project the two window patterns from hall.gd into the light cone,
+    # including fog and receivers that move or break during play.
+    for family, bars in (
+        ("Mullions", """
+transmission *= lerp(.18, 1., smoothstep(.009, .058, p.x));
+transmission *= lerp(.27, 1., smoothstep(.007, .062, abs(p.y-.284)));
+"""),
+        ("Louvers", """
+transmission *= lerp(.25, 1., smoothstep(.04, .87, abs(sin(p.x*23.56))));
+"""),
+    ):
+        name = "M_" + family
+        path = DEST + "/" + name
+        if ASSETS.does_asset_exist(path):
+            material = ASSETS.load_asset(path)
+            LIB.delete_all_material_expressions(material)
+        else:
+            material = TOOLS.create_asset(name, DEST, ue.Material, ue.MaterialFactoryNew())
+        configure(material, material_domain=ue.MaterialDomain.MD_LIGHT_FUNCTION)
+        uv = LIB.create_material_expression(material, ue.MaterialExpressionTextureCoordinate, -640, 0)
+        mask = LIB.create_material_expression(material, ue.MaterialExpressionCustom, -360, 0)
+        configure(mask, description=family, inputs=[], output_type=TYPE.CMOT_FLOAT1, code="""
+float2 p = abs(windowUV*2. - 1.);
+float transmission = (1.-smoothstep(.59,.93,p.x))*(1.-smoothstep(.67,.96,p.y));
+""" + bars + "return transmission;")
+        LIB.add_custom_input(mask, "windowUV")
+        connect((uv, ""), mask, "windowUV")
+        if not LIB.connect_material_property(mask, "", PROP.MP_EMISSIVE_COLOR):
+            raise RuntimeError(f"Failed to bind {family}")
+        save(material)
+
+
+transoms()
 standard_surfaces()
 solids()
 architecture()

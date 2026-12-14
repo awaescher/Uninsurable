@@ -23,13 +23,20 @@ namespace
             Roughness = .068f;
             return TEXT("Finish");
         }
-        if (Key == TEXT("pane") || Key == TEXT("glass") || Key == TEXT("crystal"))
+        if (Key == TEXT("pane") || Key == TEXT("studio_pane"))
         {
-            if (Key == TEXT("pane")) Base = FLinearColor(.23f, .41f, .38f, .045f);
+            Base = Key == TEXT("studio_pane") ? FLinearColor(.113f,.24f,.286f,.066f)
+                                               : FLinearColor(.085f,.35f,.32f,.145f);
+            return TEXT("Pane");
+        }
+        if (Key == TEXT("glass") || Key == TEXT("crystal"))
+        {
             Roughness = .055f;
             Metallic = .03f;
             return TEXT("Glass");
         }
+        if (Key == TEXT("frost") || Key == TEXT("opal") || Key == TEXT("window"))
+            return TEXT("Diffuser");
         if (Key == TEXT("spines")) return TEXT("Bindings");
         if (Key == TEXT("black_3")) return TEXT("Office");
         if (Key == TEXT("black_4")) return TEXT("Garden");
@@ -51,7 +58,10 @@ namespace
         if (Key == TEXT("travertine") || Key == TEXT("soffit") || Key == TEXT("ring_base") || Key == TEXT("ring_cap")) return TEXT("Bath");
         if (Key == TEXT("granite") || Key == TEXT("grey")) return TEXT("Granite");
         if (Key == TEXT("limestone") || Key == TEXT("paperwall") || Key == TEXT("night") || Key == TEXT("clay") || Key == TEXT("sand")) return TEXT("Stone");
-        if (Key == TEXT("concrete") || Key == TEXT("rubble") || Key == TEXT("concrete_side")) return TEXT("Aggregate");
+        if (Key == TEXT("concrete") || Key == TEXT("concrete_side")) return TEXT("Aggregate");
+        if (Key == TEXT("rubble") || Key == TEXT("gravel")) return TEXT("Gravel");
+        if (Key == TEXT("painted_metal")) return TEXT("PaintedMetal");
+        if (Key == TEXT("bent")) return TEXT("Bent");
         if (Key == TEXT("wood") || Key == TEXT("walnut") || Key == TEXT("ash") || Key == TEXT("veneer") || Key == TEXT("bark"))
         {
             // The procedural joinery and teak shaders have no albedo uniform.
