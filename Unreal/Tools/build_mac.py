@@ -54,6 +54,8 @@ def unreal(work, version, engine):
     if (info["CFBundleShortVersionString"] != version or
             info["CFBundleIdentifier"] != "com.awaescher.uninsurable.unreal"):
         raise ValueError("Check the Unreal app's Xcode metadata")
+    if info.get("LSEnvironment", {}).get("UE4_FORCE_MALLOC_ANSI") != "1":
+        raise ValueError("Check the Unreal Mac launch environment")
     assets = app / "Contents/UE/Uninsurable/Content/Simulation"
     for filename in ["Simulation", "Simulation.pck", "UninsurableUI.otf"]:
         if export.sha(assets / filename) != export.sha(UE / "Content/Simulation" / filename):

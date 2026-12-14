@@ -19,6 +19,7 @@
 - The staged Unreal Lobby comparison uses a fixed camera, 160 bends, 1,434 deposits during damage and 9,760 after settling. The Mac package check also verifies the transmitted geometry, debris growth and the three capture stages.
 - Unreal 5.9 Editor, M4 Max, Metal, 1280 × 720 offscreen, Ultra, old/new then new/old. Median viewport tick times in ms for 0.9.11 → 0.9.12 were 58.6 → 59.8 intact, 62.6 → 61.4 during destruction and 70.8 → 58.3 settled. Worst ticks were 61.9 → 62.2, 132.7 → 63.6 and 74.8 → 60.5 respectively. Metal reported no usable draw counts. These short tests do not establish packaged frame rates.
 - Before preloading, two packaged test runs stalled for 1.22 s and 1.35 s on the first break. The new package check rejects late loads of metal, gravel and dust. The two editor runs with preloading showed no such stall. The simulation passed 4,807 geometry checks. Package validation includes the 1,287 Godot map checks and 248 simulation checks, menu, play and pause on all seven maps, plus the staged photo and fracture tests.
+- Three automated Mac launches stopped in Unreal's Binned3 memory tracker during AppKit startup. This build selects the engine's ANSI allocator for the Unreal app through Launch Services and the Mac test harness. A direct executable launch needs `-ansimalloc`. In a separate packaged column run with that option the first break took 58 ms.
 - Both apps still share Godot gameplay and Jolt physics. The Unreal version renders the scene in Unreal. Windows and Linux remain untested.
 
 ## 0.9.11 · Two views of the same collapse

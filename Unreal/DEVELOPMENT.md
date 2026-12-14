@@ -13,6 +13,10 @@ The build produces two independently launchable local apps and archives under `b
 
 The verifier uses the packaged binaries with isolated test profiles. It runs the Godot map suite, selected simulation fixtures, a scripted room tour and a staged support failure. Screenshots and logs go under `captures/dual-<version>`. Review lighting, debris, the exposed steel and the frozen photo manually. A nonempty image check cannot judge image quality.
 
+## Mac startup
+
+The Unreal 5.9 Mac Development game uses the engine's ANSI allocator. The default Binned3 allocator intermittently stopped in the memory tracker's PopTag during AppKit startup, before the game module loaded. The Xcode template sets `UE4_FORCE_MALLOC_ANSI=1` for this bundle in Launch Services. The check script mirrors this for direct launches. If starting the game executable directly in a terminal, pass `-ansimalloc`. The editor and standalone Godot game keep their usual allocators.
+
 ## Comparing column damage
 
 Launch the Development game or editor game with `-UninsurableColumn -Unattended -NoSound -Windowed -ResX=1280 -ResY=720 -NoScreenMessages -RenderOffscreen`. The fixture selects an isolated profile, places the camera next to the right row of Lobby columns and stages the same 160 bends on 20 sections. It saves `Review-pillar.png`, `Review-chips.png` and `Review-steel.png`. The last frame checks the maximum displacement from the unmodified rod. The packaged test also traces material loads. The metal, gravel and dust parents must be ready before the first fracture to avoid a late ray tracing pipeline change. A separate Godot test in `tests/columns.gd` checks end rings and template independence on walls and columns.

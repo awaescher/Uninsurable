@@ -95,6 +95,7 @@ func input_row(row,game):
 
 func stop(game):
 	set_process(false)
+	posts.clear()
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	geo=null
 	lights.clear()

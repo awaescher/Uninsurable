@@ -71,7 +71,13 @@ def test_simulation():
 
 def render():
     app = BASE / "Unreal/Uninsurable.app"
-    bundle = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    bundle = info["CFBundleIdentifier"]
+    # Direct execution bypasses Launch Services. Apply the same app-local
+    # allocator selection as a Finder launch, without changing the host.
+    if info.get("LSEnvironment", {}).get("UE4_FORCE_MALLOC_ANSI") != "1":
+        raise ValueError("Missing Mac allocator setting")
+    environment = dict(os.environ, UE4_FORCE_MALLOC_ANSI="1")
     root = Path.home() / "Library/Containers" / bundle / "Data"
     source = root / "Library/Application Support/Epic/Uninsurable/Saved/Screenshots/Mac"
     for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
@@ -82,8 +88,10 @@ def render():
             subprocess.run([app / "Contents/MacOS/Uninsurable", "-Unattended", "-NoSound", "-NoSplash",
                             "-Windowed", "-ResX=1280", "-ResY=720", "-NoScreenMessages", "-stdout",
                             "-FullStdOutLogOutput", "-RenderOffscreen", *flags],
-                           stdout=out, stderr=subprocess.STDOUT, check=True, timeout=600)
+                           stdout=out, stderr=subprocess.STDOUT, check=True, timeout=600, env=environment)
         log = path.read_text(errors="replace")
+        if "LogInit: Allocator: ANSI" not in log:
+            raise ValueError(f"Unreal did not select the Mac allocator in {path}")
         if "session finished" not in log or re.search(
             "SCRIPT ERROR|Fatal error|: Error:|Invalid scene|Failed to compile Material|Missing /Game/Surfaces", log
         ):
