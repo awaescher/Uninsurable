@@ -92,3 +92,23 @@ __pycache__/
 .venv/
 .pytest_cache/
 node_modules/
+
+# Unreal outputs, generated assets, local IDE and compiler state
+/Unreal/Binaries/
+/Unreal/DerivedDataCache/
+/Unreal/Intermediate/
+/Unreal/Saved/
+/Unreal/Content/Simulation/
+/Unreal/Content/Surfaces/
+/Unreal/Content/Developers/
+/Unreal/Content/Collections/
+/Unreal/Platforms/*/Build/
+/Unreal/Build/
+/Unreal/Plugins/*/Binaries/
+/Unreal/Plugins/*/Intermediate/
+*.xcodeproj/
+*.xcworkspace/
+*.sln
+*.slnx
+*.VC.db
+.vs/
