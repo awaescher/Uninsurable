@@ -24,13 +24,15 @@ var next_shape=1
 var next_instance=1
 var scene:Node
 var tracked:Dictionary[int,GeometryInstance3D]={}
+var signs={}
 
 func track(node:Node):
-	if (node is MeshInstance3D or node is MultiMeshInstance3D) and is_instance_valid(scene) and scene.is_ancestor_of(node):
+	if (node is MeshInstance3D or node is MultiMeshInstance3D or node is Label3D) and is_instance_valid(scene) and scene.is_ancestor_of(node):
 		tracked[node.get_instance_id()]=node
 
 func untrack(node:Node):
 	if node is GeometryInstance3D: tracked.erase(node.get_instance_id())
+	if node is Label3D: signs.erase(node.get_instance_id())
 
 # Rooms such as Archive have tens of thousands of physics and support
 # nodes, but only a few hundred draws. Visit the latter on each tick.
@@ -42,6 +44,23 @@ func observe(game:Node):
 		tree.node_added.connect(track)
 		tree.node_removed.connect(untrack)
 	for node in scene.find_children("*","GeometryInstance3D",true,false): track(node)
+
+# Label3D rasterizes into atlas quads that do not exist on a headless GPU.
+# Bake local glyph contours only when the text changes, e.g. on locale swaps.
+func sign_mesh(label:Label3D):
+	var old=signs.get(label.get_instance_id())
+	if old and old.text==label.text and old.pixel_size==label.pixel_size: return old
+	var text=TextMesh.new()
+	text.text=label.text
+	text.font=preload("res://i18n/UninsurableUI.otf")
+	text.font_size=label.font_size
+	text.pixel_size=label.pixel_size
+	text.depth=.001
+	text.material=StandardMaterial3D.new()
+	text.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	text.material.albedo_color=label.modulate
+	signs[label.get_instance_id()]=text
+	return text
 
 func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 	if scene!=game: observe(game)
@@ -69,7 +88,9 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		var mesh:Mesh
 		var batch:MultiMesh
 		var count=0
-		if node is MeshInstance3D:
+		if node is Label3D:
+			mesh=sign_mesh(node)
+		elif node is MeshInstance3D:
 			mesh=node.mesh
 		elif node is MultiMeshInstance3D:
 			batch=node.multimesh
@@ -87,7 +108,7 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		for i in mesh.get_surface_count():
 			var mat:Material=node.material_override
 			if not mat:
-				mat=mesh.surface_get_material(i) if batch else node.get_active_material(i)
+				mat=node.get_active_material(i) if node is MeshInstance3D else mesh.surface_get_material(i)
 			if Surface.omit(mat):
 				particles.emit(node,Surface.shader_name(mat))
 				continue

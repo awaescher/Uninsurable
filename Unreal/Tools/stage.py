@@ -42,8 +42,16 @@ def adapt(project):
     ui = src / "ui.gd"
     replace(ui, [
         ("func _draw():", "func emit_hud():"),
-        ("draw_set_transform(shift,0.,Vector2.ONE*viewport_scale)", "pass"),
+        ("viewport_scale=min(size.x/1440.,size.y/900.)", "viewport_scale=1."),
+        ("screen_size=Vector2(size.x/viewport_scale,900)", "screen_size=Vector2(1600,900)"),
+        ("shift=Vector2(0,(size.y-900.*viewport_scale)*.5)", "shift=Vector2.ZERO"),
+        ("draw_set_transform(shift,0.,Vector2.ONE*viewport_scale)", ""),
         ("get_local_mouse_position()", "Uplink.cursor"),
+        ('tr("TIP_FSR")', 'tr("OPT_AUTO")+"   /   TSR"'),
+        ('tr("TIP_PATHS")', 'tr("ACT_PHOTO")+"   /   "+tr("OPT_PATHS")+"   ·   "+tr("OPT_YES" if g.hw_pipeline else "OPT_NO")'),
+        ('tr("OPT_MIRROR")+"     %d × %d"%[g.mirror.size.x,g.mirror.size.y]',
+         'tr("OPT_MIRROR")+"   /   "+("Lumen" if g.indirect>=2 or (g.indirect==0 and g.quality>=2) else "SSR")'),
+        ('"GPU  /  Ray Query %s    RT-Pipeline %s"', '"GPU  /  RT %s    PT %s"'),
         ("Engine.get_frames_per_second()", "roundi(1000./Uplink.frame_ms)"),
         ("get_window().mode==Window.MODE_FULLSCREEN", "Uplink.fullscreen"),
         ("get_window().size.x,get_window().size.y","Uplink.resolution.x,Uplink.resolution.y"),
@@ -51,6 +59,7 @@ def adapt(project):
          "Uplink.word(Vector2(x,y),s,fs,col,font==heavy or font==display,font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x)")])
     ui.write_text(ui.read_text().replace("draw_", "Uplink.draw_"))
     photo = src / "photo.gd"
+    replace(photo, [('OS.shell_open(ProjectSettings.globalize_path(directory))', 'Uplink.open_folder=true')])
     text = photo.read_text()
     photo.write_text(text[:text.index("func capture():")] +
                      "func capture():\n\twriting=true\n\tUplink.photo=true\n\n" +

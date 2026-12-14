@@ -1,6 +1,311 @@
 #include "InsuranceGameMode.h"
+#include "SceneGeometry.h"
+#include "SceneHUD.h"
+#include "SceneLights.h"
+#include "SceneReader.h"
+#include "SimulationLink.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "InputKeyEventArgs.h"
+#include "UnrealClient.h"
+#include "RenderUtils.h"
+#include "DataDrivenShaderPlatformInfo.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/Paths.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+FString KeyName(FKey Key)
+{
+    static const TMap<FKey, FString> Special{
+        {EKeys::LeftShift,TEXT("Shift")}, {EKeys::RightShift,TEXT("Shift")},
+        {EKeys::LeftControl,TEXT("Ctrl")}, {EKeys::RightControl,TEXT("Ctrl")},
+        {EKeys::LeftAlt,TEXT("Alt")}, {EKeys::RightAlt,TEXT("Alt")},
+        {EKeys::BackSpace,TEXT("Backspace")}, {EKeys::SpaceBar,TEXT("Space")},
+        {EKeys::PageUp,TEXT("PageUp")}, {EKeys::PageDown,TEXT("PageDown")},
+        {EKeys::Zero,TEXT("0")}, {EKeys::One,TEXT("1")}, {EKeys::Two,TEXT("2")},
+        {EKeys::Three,TEXT("3")}, {EKeys::Four,TEXT("4")}, {EKeys::Five,TEXT("5")},
+        {EKeys::Six,TEXT("6")}, {EKeys::Seven,TEXT("7")}, {EKeys::Eight,TEXT("8")},
+        {EKeys::Nine,TEXT("9")}
+    };
+    if (const FString* Found = Special.Find(Key)) return *Found;
+    return Key.ToString();
+}
+}
+
+struct FInsuranceSession
+{
+    AInsuranceController& Player;
+    ACameraActor* Eye;
+    AActor* Room;
+    FSimulationLink Link;
+    FSceneHUD Overlay;
+    TUniquePtr<FSceneGeometry> Geometry;
+    TUniquePtr<FSceneLights> Lights;
+    FString State;
+    float DeltaX = 0.f, DeltaY = 0.f;
+    float Scale = 0.f;
+    float FrameMs = 16.67f;
+    bool IsTour = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"));
+    bool IsTest = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
+    bool Captured = false;
+    bool UsingPaths = false;
+    const bool CanTrace = IsRayTracingEnabled() && CanUseRayTracingShaders(GMaxRHIShaderPlatform);
+    const bool CanTracePaths = CanTrace && FDataDrivenShaderPlatformInfo::GetSupportsPathTracing(GMaxRHIShaderPlatform);
+    bool Done = false;
+    double IgnoreMouseUntil = 0.;
+    int32 Frames = 0, RoomFrames = 0;
+    uint8 PreviousMap = 255;
+    FString PendingPhoto;
+
+    explicit FInsuranceSession(AInsuranceController& Controller) : Player(Controller)
+    {
+        UWorld* World = Player.GetWorld();
+        Eye = World->SpawnActor<ACameraActor>();
+        UCameraComponent* Camera = Eye->GetCameraComponent();
+        Camera->SetConstraintAspectRatio(false);
+        Camera->SetEnableFirstPersonScale(true);
+        Camera->SetFirstPersonScale(.44f);
+        Player.SetViewTarget(Eye);
+        Room = World->SpawnActor<AActor>();
+        auto* Root = NewObject<USceneComponent>(Room);
+        Room->SetRootComponent(Root);
+        Root->RegisterComponent();
+        Lights = MakeUnique<FSceneLights>(Room);
+        UE_LOG(LogTemp, Display, TEXT("Uninsurable native ray shaders %d, path tracing supported %d"),
+            int32(CanTrace), int32(CanTracePaths));
+        if (!Link.Launch()) Quit();
+    }
+
+    void Quit()
+    {
+        if (Done) return;
+        Done = true;
+        UE_LOG(LogTemp, Display, TEXT("Uninsurable session finished after %d frames"), Frames);
+        if (Player.GetWorld()->WorldType != EWorldType::PIE)
+            FPlatformMisc::RequestExit(false);
+    }
+
+    void PointerMode(const FString& NewState)
+    {
+        const bool Grab = NewState==TEXT("live") || NewState==TEXT("photo");
+        if (State.IsEmpty() || Captured!=Grab)
+        {
+            Captured = Grab;
+            IgnoreMouseUntil = FPlatformTime::Seconds()+.12;
+            Player.SetShowMouseCursor(!Grab);
+            if (Grab)
+                Player.SetInputMode(FInputModeGameOnly().SetConsumeCaptureMouseDown(false));
+            else
+                Player.SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)
+                    .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+            DeltaX = DeltaY = 0;
+        }
+        State = NewState;
+    }
+
+    void Review(uint8 Map)
+    {
+        if (!IsTest && !IsTour) return;
+        const auto Capture = [](const FString& Id)
+        {
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                FPaths::ScreenShotDir()/ (TEXT("Review-")+Id+TEXT(".png"))), false, false);
+        };
+        if (IsTour)
+        {
+            if (RoomFrames == 28) Capture(FString::Printf(TEXT("map-%d"), Map));
+            if (RoomFrames == 33) Link.Send(TEXT("K 1 Enter\nK 0 Enter\n"));
+            if (RoomFrames == 61) Capture(FString::Printf(TEXT("game-%d"), Map));
+            if (RoomFrames == 65) Link.Send(TEXT("K 1 Escape\nK 0 Escape\n"));
+            if (RoomFrames == 69) Link.Send(TEXT("H\n"));
+            if (RoomFrames == 74)
+            {
+                if (Map == 6) Quit();
+                else Link.Send(TEXT("K 1 Right\nK 0 Right\n"));
+            }
+            if (RoomFrames > 120) Quit();
+            return;
+        }
+        switch (Frames)
+        {
+            case 32: Capture(TEXT("menu")); break;
+            case 37: Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n")); break;
+            case 65: Capture(TEXT("live")); break;
+            case 70: Link.Send(TEXT("D\n")); break;
+            case 90: Capture(TEXT("fracture")); break;
+            case 98: Link.Send(TEXT("K 1 P\nK 0 P\n")); break;
+            case 112: Capture(TEXT("photo")); break;
+            case 120: if (!UsingPaths) Quit(); break;
+            case 228: Capture(TEXT("paths")); break;
+            case 237: Link.Send(TEXT("K 1 P\nK 0 P\n")); break;
+            case 245: Quit(); break;
+        }
+    }
+
+    bool Receive(FSceneReader& Reader)
+    {
+        const uint8 Flags=Reader.U8(), Map=Reader.U8(), Quality=Reader.U8(), Indirect=Reader.U8();
+        const float Percentage = Reader.F32();
+        const FString NewState = Reader.Str();
+        const FTransform Pose = Reader.Transform();
+        const float Fov=Reader.F32(), Hurt=Reader.F32(), Speed=Reader.F32();
+        if (!Reader.Good() || Map>6 || Fov<=0 || Fov>170) return false;
+        if ((Flags & 1) || !Geometry) Geometry = MakeUnique<FSceneGeometry>(Room);
+        Overlay.Reset();
+        Overlay.SetOverlay(NewState!=TEXT("live") && NewState!=TEXT("photo"), (Flags&8)!=0);
+        int32 Counts[33]{};
+        while (Reader.Good())
+        {
+            const uint8 Op=Reader.U8();
+            if (Op==0) break;
+            if (Op>32) return false;
+            Counts[Op]++;
+            const bool Ok = Op<=7 ? Geometry->Read(Op,Reader) :
+                Op==20 ? Lights->Read(Reader) : Overlay.Read(Op,Reader);
+            if (!Ok)
+            {
+                UE_LOG(LogTemp,Error,TEXT("Invalid scene command %d at frame %d, %d bytes left"),Op,Frames,Reader.Remaining());
+                return false;
+            }
+        }
+        if (!Reader.Good()) return false;
+        Lights->FinishFrame();
+        ++Frames;
+        RoomFrames = (Map==PreviousMap) ? RoomFrames+1 : 1;
+        PreviousMap = Map;
+        if (RoomFrames==1 || State!=NewState || (IsTest && Frames>=70 && Frames<=75))
+            UE_LOG(LogTemp,Display,TEXT("Uninsurable %d map %d %s, meshes %d new %d moved %d batches %d removed %d lights %d texts %d"),
+                Frames,Map,*NewState,Counts[1],Counts[2],Counts[3],Counts[4],Counts[6],Counts[20],Counts[30]);
+        PointerMode(NewState);
+        int32 W,H;
+        Player.GetViewportSize(W,H);
+        const float Aspect = H ? float(W)/H : 16.f/9.f;
+        Eye->SetActorLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
+        UCameraComponent* Camera = Eye->GetCameraComponent();
+        Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
+            FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*Aspect)));
+        FSceneLights::Grade(Camera, Map, Quality, Indirect, Hurt, Speed);
+        if (Percentage != Scale)
+        {
+            Scale = Percentage;
+            if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+                CVar->Set(FMath::Clamp(Scale, .5f, 1.f)*100.f, ECVF_SetByCode);
+        }
+        // Interactive play stays in deferred mode. Path tracing accumulates
+        // samples only on a frozen photo. Never force it on an unsupported RHI.
+        auto* Viewport = Player.GetWorld()->GetGameViewport();
+        const bool RequestPaths = CanTracePaths && NewState==TEXT("photo") &&
+            (Indirect==3 || FParse::Param(FCommandLine::Get(),TEXT("UninsurablePath")));
+        if (UsingPaths != RequestPaths)
+        {
+            Viewport->SetViewMode(RequestPaths ? VMI_PathTracing : VMI_Lit, GLog);
+            UsingPaths = RequestPaths;
+            UE_LOG(LogTemp, Display, TEXT("Uninsurable photo paths %d"), int32(Viewport->EngineShowFlags.PathTracing));
+        }
+        if ((Flags & 16)!=0)
+        {
+            const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir());
+            IFileManager::Get().MakeDirectory(*Dir,true);
+            FPlatformProcess::ExploreFolder(*Dir);
+        }
+        if ((Flags & 2)!=0) Player.ConsoleCommand(TEXT("fullscreen"));
+        if ((Flags & 4)!=0)
+        {
+            PendingPhoto = FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir() /
+                (TEXT("Uninsurable-")+FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT(".png")));
+            FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
+        }
+        const bool Fullscreen = Player.GetWorld()->GetGameViewport()->IsFullScreenViewport();
+        Review(Map);
+        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen), int32(CanTrace), int32(CanTracePaths)));
+        return true;
+    }
+
+    void Tick(float Dt)
+    {
+        if (Done) return;
+        FrameMs = FMath::Lerp(FrameMs,FMath::Clamp(Dt*1000.f,.5f,999.f),.1f);
+        float X=0,Y=0;
+        if (!Captured && Player.GetMousePosition(X,Y))
+        {
+            int32 W,H;
+            Player.GetViewportSize(W,H);
+            const float S = FMath::Max(.01f,FMath::Min(W/1600.f,H/900.f));
+            X = (X-W*.5f)/S+800.f;
+            Y = (Y-H*.5f)/S+450.f;
+        }
+        if ((!Captured || DeltaX!=0 || DeltaY!=0) && !IsTest && !IsTour)
+            Link.Send(FString::Printf(TEXT("M %.2f %.2f %.3f %.3f\n"),X,Y,DeltaX,-DeltaY));
+        DeltaX=DeltaY=0;
+        if (!PendingPhoto.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+        {
+            Link.Send(FPaths::FileExists(PendingPhoto) ? TEXT("P 1\n") : TEXT("P 0\n"));
+            PendingPhoto.Empty();
+        }
+        if (!Link.Pump([this](FSceneReader& Frame){ return Receive(Frame); })) Quit();
+    }
+};
 
 AInsuranceGameMode::AInsuranceGameMode()
 {
     DefaultPawnClass = nullptr;
+    PlayerControllerClass = AInsuranceController::StaticClass();
+    HUDClass = AInsuranceHUD::StaticClass();
+}
+
+AInsuranceController::AInsuranceController()
+{
+    bAutoManageActiveCameraTarget = false;
+}
+
+void AInsuranceController::BeginPlay()
+{
+    Super::BeginPlay();
+    if (IsLocalPlayerController()) Session = new FInsuranceSession(*this);
+}
+
+void AInsuranceController::EndPlay(const EEndPlayReason::Type Reason)
+{
+    delete Session;
+    Session = nullptr;
+    Super::EndPlay(Reason);
+}
+
+void AInsuranceController::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (Session) Session->Tick(DeltaSeconds);
+}
+
+bool AInsuranceController::InputKey(const FInputKeyEventArgs& Params)
+{
+    if (!Session) return Super::InputKey(Params);
+    FKey Key=Params.Key;
+    if (Key==EKeys::MouseX || Key==EKeys::MouseY)
+    {
+        if (!Session->Captured || Session->IsTest || Session->IsTour ||
+            FPlatformTime::Seconds() < Session->IgnoreMouseUntil) return true;
+        (Key==EKeys::MouseX ? Session->DeltaX : Session->DeltaY) += Params.AmountDepressed;
+        return true;
+    }
+    if (Params.Event!=IE_Pressed && Params.Event!=IE_Released && Params.Event!=IE_DoubleClick)
+        return Super::InputKey(Params);
+    const int32 Pressed = Params.Event!=IE_Released;
+    const int32 Button = Key==EKeys::LeftMouseButton ? 1 : Key==EKeys::RightMouseButton ? 2 :
+        Key==EKeys::MiddleMouseButton ? 3 : Key==EKeys::MouseScrollUp ? 4 : Key==EKeys::MouseScrollDown ? 5 : 0;
+    if (Button) Session->Link.Send(FString::Printf(TEXT("B %d %d\n"),Pressed,Button));
+    else if (!Key.IsGamepadKey()) Session->Link.Send(FString::Printf(TEXT("K %d %s\n"),Pressed,*KeyName(Key)));
+    else return Super::InputKey(Params);
+    return true;
+}
+
+void AInsuranceHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    auto* PC = Cast<AInsuranceController>(GetOwningPlayerController());
+    if (Canvas && PC && PC->Session) PC->Session->Overlay.Draw(this, Canvas);
 }

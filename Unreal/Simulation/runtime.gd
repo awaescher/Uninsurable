@@ -15,6 +15,7 @@ var frame_ms=16.67
 var fullscreen=false
 var toggle_window=false
 var photo=false
+var open_folder=false
 var lights={}
 var buf=StreamPeerBuffer.new()
 
@@ -47,6 +48,11 @@ func input_row(row,game):
 			frame_ms=clampf(float(s[1]),.5,999.)
 			resolution=Vector2i(int(s[2]),int(s[3]))
 			fullscreen=s[4]=="1"
+			if s.size()>=7:
+				game.hw_query=s[5]=="1"
+				game.hw_pipeline=s[6]=="1"
+		"H":
+			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="pause": game.go_menu()
 		"D":
 			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="live": game.demo_break()
 		"Q":
@@ -71,7 +77,12 @@ func input_row(row,game):
 			b.global_position=cursor
 			b.pressed=s[1]=="1"
 			b.button_index=int(s[2])
-			Input.parse_input_event(b)
+			# Headless display drivers can rescale or discard absolute input.
+			# Keep release events flowing if a held button opens a menu.
+			if b.pressed and game.state not in ["live","photo"]:
+				game.overlay.click(cursor,b.button_index)
+			else:
+				Input.parse_input_event(b)
 		"P":
 			game.photo.writing=false
 			game.photo.notice=tr("PHOTO_SAVED") if s[1]=="1" else tr("PHOTO_FAILED")
@@ -107,7 +118,8 @@ func _process(_dt):
 	last_room=game.hall.get_instance_id()
 	buf.clear()
 	buf.put_u32(0)
-	buf.put_u8(int(reset) | int(toggle_window)<<1 | int(photo)<<2 | int(game.overlay.page!="home")<<3)
+	buf.put_u8(int(reset) | int(toggle_window)<<1 | int(photo)<<2 | int(game.overlay.page!="home")<<3 | int(open_folder)<<4)
+	open_folder=false
 	toggle_window=false
 	photo=false
 	buf.put_u8(game.layout)
@@ -121,7 +133,7 @@ func _process(_dt):
 	buf.put_float(Engine.time_scale)
 	geo.append_frame(game,buf,reset)
 	for l in lights.values():
-		if not l.is_visible_in_tree() or l.light_energy<=.001: continue
+		if not l.is_visible_in_tree() or l.light_energy<=.001 or l.light_cull_mask==8: continue
 		buf.put_u8(20)
 		buf.put_u32(l.get_instance_id() & 0xffffffff)
 		buf.put_u8(1 if l is SpotLight3D else 2 if l is DirectionalLight3D else 0)

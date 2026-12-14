@@ -3,7 +3,7 @@ extends RefCounted
 ## These shaders generate their shape from shader time or sample the screen.
 ## Their unshaded proxy geometry is not the visible effect.
 const PROXIES=["arc","bath_fall","bath_sheet","bath_spray","contact_drops","contact_mist",
-	"downpour","finish","flare","fog","grit","lens","motes","powder",
+	"downpour","flare","fog","grit","lens","motes","powder",
 	"powder_grains","probe_trace","rolling_dust","silt","slivers","stage_haze",
 	"stone_haze","vent","wake"]
 
@@ -93,6 +93,17 @@ static func describe(buf:StreamPeerBuffer,mesh:Mesh,mat:Material,key:String,flag
 				metallic=.75
 			"folio_fabric":
 				tint=parameter(mat,"dye")
+			"finish":
+				tint=parameter(mat,"pigment")
+				metallic=mat.get_shader_parameter("metal")
+				roughness=.32
+				if mat.get_shader_parameter("chrome"):
+					tint=Color("ccd2d8")
+					metallic=.87
+					roughness=.23
+			"rosewood":
+				key="walnut"
+				tint=Color("854724")
 			"glove":
 				tint=Color("202126")
 			"disco","mirror_tiles":
