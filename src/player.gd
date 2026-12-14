@@ -87,6 +87,8 @@ var shots=0
 var ammo=CAP.duplicate()
 var lift_key=false
 var queued_jump=false
+var jump_buffer=.0
+var vault=preload("res://src/vault.gd").new()
 var queued_dive=false
 var queued_slide=false
 var queued_fire=false
@@ -331,7 +333,7 @@ func step(dt):
 	last_ground=.085 if grounded else max(0.,last_ground-move_dt)
 	lean=move_toward(lean,float(down(KEY_E))-float(down(KEY_Q)),dt*6.6)
 	aim=move_toward(aim,float(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and reload_time<=0 and not holding and not cooking),real*7.9)
-	if queued_dive and dash<=0. and last_ground>0. and dive_recovery<=0.:
+	if queued_dive and not vault.active and dash<=0. and last_ground>0. and dive_recovery<=0.:
 		dash_dir=wish if moving else -look_basis.z
 		dash=.64
 		dive_focus=.53
@@ -348,7 +350,7 @@ func step(dt):
 	queued_slide=false
 	wall=0.
 	if grounded: wall_time=0.
-	if not grounded and run and dash<=0. and wall_time<1.38 and axis.y<0:
+	if not grounded and not vault.active and run and dash<=0. and wall_time<1.38 and axis.y<0:
 		for side in [-1,1]:
 			var start=position+Vector3.UP
 			var h=game.ray(start,start+look_basis.x*side*.73,1)
@@ -358,22 +360,29 @@ func step(dt):
 				wall_time+=move_dt
 				game.stat("wall",move_dt)
 				break
-	if queued_jump:
-		if wall!=0.:
+	# Coyote time runs on the world clock. A short pre-landing key press
+	# uses real input time, so slow motion cannot queue a jump for seconds.
+	jump_buffer=maxf(.0,jump_buffer-raw)
+	if queued_jump and velocity.y<=.0 and dash<=.0: jump_buffer=.12
+	if queued_jump or jump_buffer>.0:
+		if queued_jump and wall!=0.:
 			velocity=wall_normal*4.8+Vector3.UP*6.-look_basis.z*6.
 			wall_time=1.5
 			wall=0.
-		elif last_ground>0. and dash<=0.:
-			velocity.y=6.7
+			jump_buffer=.0
+		elif last_ground>0. and dash<=0. and not vault.active:
+			if not (grounded and run and axis.y<0. and slide<=.0 and not down(KEY_C) and vault.begin(self,wish)):
+				velocity.y=6.7
 			slide=0.
 			last_ground=0.
+			jump_buffer=.0
 		queued_jump=false
 	if dash>0.:
 		dash=max(0.,dash-move_dt)
 		if dash==0.: dive_recovery=.35
 	slide=max(0.,slide-move_dt)
 	var fast=dash>0. or slide>0.
-	crouch=fast or down(KEY_C)
+	crouch=fast or (down(KEY_C) and not vault.active)
 	if not crouch and shape.shape.height<1.8:
 		crouch=not game.ray(position+Vector3.UP*.88,position+Vector3.UP*1.83,1).is_empty()
 	var target=1. if crouch else 1.8
@@ -390,28 +399,36 @@ func step(dt):
 	velocity.z=move_toward(velocity.z,target_vel.z,move_dt*accel)
 	velocity.y-=move_dt*(15.7 if dash>0. else 19.8)
 	if wall!=0.: velocity.y=max(-.78,velocity.y)
-	speed=Vector2(velocity.x,velocity.z).length()
+	if vault.active: vault.guide(self,move_dt)
+	var before=position
+	var requested=Vector2(velocity.x,velocity.z).length()
+	if not grounded: falling=maxf(falling,-velocity.y)
 	velocity*=move_dt/dt
 	stair_offset=minf(.42,stair_offset+preload("res://src/footing.gd").move(self,dt))
 	velocity*=dt/move_dt
-	rig.travel_step(move_dt,velocity,1.)
-	running=move_toward(running,clampf(speed*.156,0.,1.) if grounded or wall!=0. else 0.,move_dt*5.)
-	high_speed=move_toward(high_speed,float(run and not fast and aim<.1),move_dt*6.)
-	if not grounded: falling=max(falling,-velocity.y)
-	if grounded or wall!=0.:
+	# Count metres actually travelled after sliding and stair correction.
+	# Depenetration, dives and air time cannot generate walking cadence.
+	var motion=((position-before)*Vector3(1.,.0,1.)/move_dt).limit_length(requested)
+	speed=motion.length()
+	var walking=grounded and is_on_floor() and not fast
+	rig.travel_step(move_dt,(motion if walking else Vector3.ZERO)+Vector3.UP*velocity.y,1.)
+	running=move_toward(running,clampf(speed*.156,0.,1.) if walking or wall!=0. else 0.,move_dt*5.)
+	high_speed=move_toward(high_speed,float(run and not fast and aim<.1)*smoothstep(1.,6.,speed),move_dt*6.)
+	if walking or wall!=0.:
 		bob+=speed*move_dt*lerpf(2.59,1.64,high_speed)
-		if bob-last_step>PI and not fast:
-			last_step=bob
+		if bob-last_step>PI:
+			last_step+=PI
 			foot_force=.75
 			noise(12. if run else 6.)
 			game.sound.foot(game,self,-9.8 if run else -12.,1.075 if run else .965)
 	if not grounded and is_on_floor():
-		impulse.x-=.024*game.shake
-		if falling>1.3: noise(11.)
-		game.thump(clampf(falling*.048,.09,.55),.21,.109)
+		if falling>1.3:
+			noise(11.)
+			game.thump(clampf(falling*.048,.09,.55),.21,.109)
+			foot_force=.45
+			last_step=bob
+			game.sound.foot(game,self,-6.8,.81)
 		falling=0.
-		foot_force=1.5
-		game.sound.foot(game,self,-6.8,.81)
 	if position.y< -2.35 or abs(position.x)>10.25 or abs(position.z)>20.65:
 		game.finish(false,"END_ABYSS")
 		return
@@ -457,7 +474,7 @@ func camera_step(dt,handling=-1.):
 	height=lerp(height,eye_target,min(dt*12.5,1.))
 	roll=lerp(roll,-lean*.19+wall*.23+dash_dir.dot(horizontal.x)*dash*.52,min(dt*11.,1.))
 	view.fov=lerp(72.,51.,aim)+min(1.,speed/10.)*4.+dash*8.
-	var p=position+Vector3.UP*(height-stair_offset+(.029*sin(2*bob)*running-.023*foot_force)*game.shake)
+	var p=position+Vector3.UP*(height-stair_offset+(.029*sin(2*bob)*running-.023*foot_force-.102*rig.compression)*game.shake)
 	var offset=horizontal.x*lean*.51
 	if abs(lean)>.01:
 		var h=game.ray(p,p+offset,1)
