@@ -75,7 +75,7 @@ def render():
     root = Path.home() / "Library/Containers" / bundle / "Data"
     source = root / "Library/Application Support/Epic/Uninsurable/Saved/Screenshots/Mac"
     for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
-                         ("column", ["-UninsurableColumn"])]:
+                         ("column", ["-UninsurableColumn", "-LogCmds=LogStreaming Verbose"])]:
         path = LOGS / (label + ".log")
         start = time.time()
         with path.open("w") as out:
@@ -95,6 +95,15 @@ def render():
             ids = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
         elif label == "column":
             ids = ["pillar", "chips", "steel"]
+            # On Metal a new hit shader can stall the entire first break.
+            # Check resource ordering, independent of GPU speed or the driver cache.
+            early, marker, late = log.partition("Uninsurable column 84 ")
+            if not marker:
+                raise ValueError(f"No intact column interval in {path}")
+            for family in ("PaintedMetal", "Gravel", "Dust"):
+                resource = f"GameThread: LoadCompleted: /Game/Surfaces/M_{family} "
+                if resource not in early or resource in late:
+                    raise ValueError(f"Check preload of {family} in {path}")
             phases = re.findall(r"Column fixture (\d+) bends (\d+) deposits (\d+)", log)
             displacement = re.search(r"Column displacement ([0-9.]+)", log)
             if not displacement or not .1 < float(displacement[1]) < .15:

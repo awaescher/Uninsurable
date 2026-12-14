@@ -81,16 +81,18 @@ namespace
     }
 }
 
-UMaterialInterface* FSurfaceLibrary::Resolve(const FString& Key, FLinearColor Base, float Roughness,
-    float Metallic, float Emission, uint32 Flags)
+FSurfaceLibrary::FSurfaceLibrary()
+{
+    // Register the shared hit shaders with the initial room. Loading these
+    // parents on the first break can stall Metal while it links a new RT pipeline.
+    for (const TCHAR* Name : {TEXT("PaintedMetal"), TEXT("Gravel"), TEXT("Dust"),
+                              TEXT("Bent"), TEXT("Mark"), TEXT("Blood")})
+        LoadParent(FName(Name));
+}
+
+UMaterialInterface* FSurfaceLibrary::LoadParent(FName Family)
 {
     check(IsInGameThread());
-    const FName Family = SurfaceFamily(Key, Base, Roughness, Metallic, Flags);
-    Emission = FMath::Max((Flags & 4u) ? 1.f : 0.f, Emission);
-    const FString Id = FString::Printf(TEXT("%s/%08x/%g/%g/%g"), *Family.ToString(),
-        Base.ToFColorSRGB().ToPackedRGBA(), Roughness, Metallic, Emission);
-    if (const auto* Found = Instances.Find(Id)) return Found->Get();
-
     if (!Templates.Contains(Family))
     {
         const FString Path = FString::Printf(TEXT("/Game/Surfaces/M_%s.M_%s"), *Family.ToString(), *Family.ToString());
@@ -102,7 +104,20 @@ UMaterialInterface* FSurfaceLibrary::Resolve(const FString& Key, FLinearColor Ba
         }
         Templates.Add(Family, TStrongObjectPtr<UMaterialInterface>(Loaded));
     }
-    UMaterialInterface* Parent = Templates.FindChecked(Family).Get();
+    return Templates.FindChecked(Family).Get();
+}
+
+UMaterialInterface* FSurfaceLibrary::Resolve(const FString& Key, FLinearColor Base, float Roughness,
+    float Metallic, float Emission, uint32 Flags)
+{
+    check(IsInGameThread());
+    const FName Family = SurfaceFamily(Key, Base, Roughness, Metallic, Flags);
+    Emission = FMath::Max((Flags & 4u) ? 1.f : 0.f, Emission);
+    const FString Id = FString::Printf(TEXT("%s/%08x/%g/%g/%g"), *Family.ToString(),
+        Base.ToFColorSRGB().ToPackedRGBA(), Roughness, Metallic, Emission);
+    if (const auto* Found = Instances.Find(Id)) return Found->Get();
+
+    UMaterialInterface* Parent = LoadParent(Family);
     if (!Parent) return UMaterial::GetDefaultMaterial(MD_Surface);
     auto* Surface = UMaterialInstanceDynamic::Create(Parent, GetTransientPackage());
     Surface->SetVectorParameterValue(TEXT("Color"), Base);
