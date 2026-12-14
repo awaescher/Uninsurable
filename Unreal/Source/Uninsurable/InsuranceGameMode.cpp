@@ -53,6 +53,7 @@ struct FInsuranceSession
     bool IsTest = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
     bool Captured = false;
     bool UsingPaths = false;
+    bool PathsUnavailable = false;
     const bool CanTrace = IsRayTracingEnabled() && CanUseRayTracingShaders(GMaxRHIShaderPlatform);
     const bool CanTracePaths = CanTrace && FDataDrivenShaderPlatformInfo::GetSupportsPathTracing(GMaxRHIShaderPlatform);
     bool Done = false;
@@ -198,12 +199,13 @@ struct FInsuranceSession
         // Interactive play stays in deferred mode. Path tracing accumulates
         // samples only on a frozen photo. Never force it on an unsupported RHI.
         auto* Viewport = Player.GetWorld()->GetGameViewport();
-        const bool RequestPaths = CanTracePaths && NewState==TEXT("photo") &&
+        const bool RequestPaths = CanTracePaths && !PathsUnavailable && NewState==TEXT("photo") &&
             (Indirect==3 || FParse::Param(FCommandLine::Get(),TEXT("UninsurablePath")));
         if (UsingPaths != RequestPaths)
         {
             Viewport->SetViewMode(RequestPaths ? VMI_PathTracing : VMI_Lit, GLog);
-            UsingPaths = RequestPaths;
+            UsingPaths = Viewport->EngineShowFlags.PathTracing;
+            if (RequestPaths && !UsingPaths) PathsUnavailable = true;
             UE_LOG(LogTemp, Display, TEXT("Uninsurable photo paths %d"), int32(Viewport->EngineShowFlags.PathTracing));
         }
         if ((Flags & 16)!=0)
@@ -221,7 +223,7 @@ struct FInsuranceSession
         }
         const bool Fullscreen = Player.GetWorld()->GetGameViewport()->IsFullScreenViewport();
         Review(Map);
-        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen), int32(CanTrace), int32(CanTracePaths)));
+        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen), int32(CanTrace), int32(CanTracePaths && !PathsUnavailable)));
         return true;
     }
 
