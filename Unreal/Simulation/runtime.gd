@@ -183,8 +183,16 @@ func _process(_dt):
 		if not l.is_visible_in_tree() or l.light_energy<=.001 or l.light_cull_mask==8: continue
 		buf.put_u8(20)
 		buf.put_u32(l.get_instance_id() & 0xffffffff)
-		buf.put_u8(1 if l is SpotLight3D else 2 if l is DirectionalLight3D else 0)
-		Scene.write_transform(buf,l.global_transform)
+		var area:Vector2=l.get_meta("luminous_area",Vector2.ZERO)
+		var panel=area.x>0. and game.quality>=2
+		buf.put_u8(3 if panel else 1 if l is SpotLight3D else 2 if l is DirectionalLight3D else 0)
+		var pose=l.global_transform
+		# The original Lobby spots toe inward. The rectangular diffuser
+		# itself stays parallel to its housing, even when the roof falls.
+		if panel and game.layout==0:
+			pose=l.get_parent().global_transform*Transform3D(Basis(Vector3.RIGHT,-PI*.5),
+				Vector3(sign(l.position.x)*.784,-.42,0.))
+		Scene.write_transform(buf,pose)
 		buf.put_u32(l.light_color.to_rgba32())
 		buf.put_float(l.light_energy)
 		buf.put_float(l.spot_range if l is SpotLight3D else l.omni_range if l is OmniLight3D else 0.)
@@ -197,6 +205,9 @@ func _process(_dt):
 		buf.put_u8(int(l.shadow_enabled) | (profile<<1))
 		buf.put_float(l.light_specular)
 		buf.put_float(l.light_volumetric_fog_energy)
+		if panel:
+			buf.put_float(area.x)
+			buf.put_float(area.y)
 	game.overlay.emit_hud()
 	buf.put_u8(0)
 	buf.seek(0)

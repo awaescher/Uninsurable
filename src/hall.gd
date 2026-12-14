@@ -595,6 +595,7 @@ func roof():
 					part(s,Vector3(0,-.326,1.28*k),Vector3(2.6,.14,.12),"bronze")
 				if i in [2,3] and j%2==i-2:
 					lamp(s,Vector3(0,-.83,0),high_color,theme_energy()*(19.5 if j%3!=1 else 11.),11.25,true,38.)
+					fixtures.back()[0].set_meta("luminous_area",Vector2(2.52,2.57))
 			else:
 				for k in range(-5,6): part(s,Vector3(k*.24,-.35,0),Vector3(.112,.19,3.2),"iron")
 				for k in [-1,1]: part(s,Vector3(1.25*k,-.48,0),Vector3(.058,.034,3.2),"amber")
@@ -1125,6 +1126,7 @@ func lobby():
 				if j%2==i-2:
 					lamp(s,Vector3(sx*.93,-.9,0),high_color,theme_energy()*(18. if j%3!=1 else 7.6),11.2,true,36.)
 					var light=s.body.get_child(-1)
+					light.set_meta("luminous_area",Vector2(1.326,2.84))
 					light.rotation=Vector3(-1.48,.67*sign(p.x),0)
 					light.light_volumetric_fog_energy=.21
 					lamp(s,Vector3(sx*.784,-.68,0),high_color,theme_energy()*.86,3.8)

@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/TextureCube.h"
@@ -80,20 +81,43 @@ bool FSceneLights::Read(FSceneReader& Reader)
     const bool Shadow = (Flags & 1) != 0;
     const uint8 Window = Flags >> 1;
     const float Specular = Reader.F32(), Scattering = Reader.F32();
-    if (!Reader.Good() || Type>2 || Window>3 || (Window==3 && Type!=0) || Active.Num()>=4096) return false;
+    const float Width = Type==3 ? Reader.F32()*100.f : 0.f;
+    const float Height = Type==3 ? Reader.F32()*100.f : 0.f;
+    if (Type==3 && (Width<=0.f || Height<=0.f || Width>500.f || Height>500.f)) return false;
+    if (!Reader.Good() || Type>3 || Window>3 || (Window==3 && Type!=0) || Active.Num()>=4096) return false;
 
     Active.Add(Id);
     ULightComponent*& Light = Sources.FindOrAdd(Id);
+    // A detail-level change can swap the fixture type without a room reset.
+    if (Light && (Light->IsA<URectLightComponent>() != (Type==3)))
+    {
+        Light->DestroyComponent();
+        Light = nullptr;
+    }
     const bool IsNew = !Light;
     if (IsNew)
     {
-        if (Type == 2) Light = NewObject<UDirectionalLightComponent>(Owner);
+        if (Type == 3) Light = NewObject<URectLightComponent>(Owner);
+        else if (Type == 2) Light = NewObject<UDirectionalLightComponent>(Owner);
         else if (Type == 1) Light = NewObject<USpotLightComponent>(Owner);
         else Light = NewObject<UPointLightComponent>(Owner);
         Light->SetMobility(EComponentMobility::Movable);
         Light->SetupAttachment(Owner->GetRootComponent());
         if (auto* Local = Cast<ULocalLightComponent>(Light))
             Local->SetIntensityUnits(ELightUnits::Candelas);
+        // Restrict contact rays to the last few centimetres around small
+        // details, supplementing full-length shadows on structural lights.
+        Light->ContactShadowLengthInWS = true;
+        Light->ContactShadowLength = (Type==2 || Window==1 || Window==2) ? 9.f : 0.f;
+        Light->ContactShadowCastingIntensity = .76f;
+        Light->ContactShadowNonCastingIntensity = .43f;
+        if (auto* Area = Cast<URectLightComponent>(Light))
+        {
+            Area->SetSourceWidth(Width);
+            Area->SetSourceHeight(Height);
+            Area->SetBarnDoorAngle(FMath::Clamp(Angle, 20.f, 80.f));
+            Area->SetBarnDoorLength(Height < 50.f ? 6.f : 26.f);
+        }
         if (Window == 3)
         {
             // A real projection on every receiver. Occlusion, a falling
@@ -125,10 +149,16 @@ bool FSceneLights::Read(FSceneReader& Reader)
                                     : FMath::Sqrt(FMath::Clamp(Specular, 0.f, 1.f)));
     Light->SetVolumetricScatteringIntensity(FMath::Clamp(Scattering, 0.f, 2.f));
     Light->SetIndirectLightingIntensity(Shadow ? 1.28f : 1.f);
-    Light->SetIntensity(Power*(Type==2 ? 3.f : Window==3 ? 26.f : Window ? 18.f : Type==1 ? 14.f : 12.f));
+    // Wide ceiling diffusers overlap across the centre aisle. Preserve
+    // shadow detail inside a fracture and the colder pools at the sides.
+    float Scale = Type==2 ? 3.f : Type==1 ? 14.f : 12.f;
+    if (Window) Scale = Window==3 ? 26.f : 18.f;
+    if (Type==3) Scale = Height<50.f ? 10.f : Width<180.f ? 5.85f : 7.5f;
+    Light->SetIntensity(Power*Scale);
+    if (auto* Local = Cast<ULocalLightComponent>(Light))
+        Local->SetAttenuationRadius(FMath::Max(1.f,Range));
     if (auto* Bulb = Cast<UPointLightComponent>(Light))
     {
-        Bulb->SetAttenuationRadius(FMath::Max(1.f,Range));
         Bulb->SetSourceRadius(FMath::Clamp(Radius, 3.f, 44.f));
         Bulb->SetSoftSourceRadius(Type == 0 && Specular < .1f ? 18.f : 0.f);
         if (auto* Spot = Cast<USpotLightComponent>(Bulb))

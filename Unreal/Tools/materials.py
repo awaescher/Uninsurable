@@ -183,6 +183,11 @@ return (cell + .5) / sheet + tile * min(fit.x,fit.y) * .63;
         # The source mesh stores exposed depth in inverse alpha and the
         # pale broken lip in red. Reuse its grain sample on the unpolished cut.
         paint, _ = self.node("VertexColor", 1)
+        # Reuse a single physical chart for the interior. This also keeps
+        # crushed stone the same scale under marble, timber and granite.
+        bed = self.scale(self.local(masonry=True), "st*1.73")
+        self.sample("sCut", "concrete_wall_006_Diffuse", bed)
+        self.sample("sPores", "concrete_wall_006_nor_gl", bed)
         self.args.update(sLip=(paint, "R"), sCover=(paint, "A"),
                          sPosition=self.node("WorldPosition", 1, "XYZ"))
         return """
@@ -191,13 +196,17 @@ float rim = smoothstep(.002,.15,chip);
 float lip = 1. - smoothstep(.12,.34,sLip);
 float3 grit = """ + grain + """;
 float3 raw = lerp(float3(.38,.37,.33),float3(.112,.107,.094),smoothstep(.2,.8,chip));
-raw = (raw + float3(.108,.105,.094)*lip) * (.44+.76*grit.b+.38*grit.r);
+raw = (raw + float3(.063,.06,.054)*lip) * (.44+.76*grit.b+.38*grit.r);
+float pebble = smoothstep(.34,.59,sCut.r+.22*grit.b);
+float grainAO = clamp(.53+sCut.g*1.82+grit.r*.22,.38,1.34);
+raw = lerp(raw,float3(.34,.32,.282),.41*pebble)*grainAO;
+raw *= lerp(.84,.59,smoothstep(.22,.96,chip)*(1.-pebble));
 col = lerp(col,raw,rim);
 rough = lerp(rough,.84+.13*grit.g,rim);
 metallic *= 1.-rim;
 ao *= 1.-.54*chip;
 glow *= 1.-rim;
-float3 cut = float3((grit.rg-.5)*.37,1.);
+float3 cut = float3((grit.rg-.5)*.31+sPores.xy*.53,1.);
 #if PIXELSHADER
 // The crater mesh retains the uncut face normals for UV projection.
 // Only its exposed interior should be lit along the actual cut slope.
@@ -359,6 +368,7 @@ rough = .44;
     # The unmarked faces remain transparent. Preserve separate canopy glass.
     s = Surface("Pane")
     s.args.update(sUV=s.uv(), sView=s.node("CameraVectorWS", 1))
+    s.sample("sWipe", "mineral", s.scale(s.uv(), "st*float2(2.4,.51)"))
     s.finish("""
 float2 border = min(sUV,1.-sUV);
 float edge = 1.-smoothstep(.002,.004,min(border.x,border.y));
@@ -372,9 +382,13 @@ if(opacity<.1) {
 }
 float grazing = 1.-saturate(abs(dot(Parameters.TangentToWorld[2],sView)));
 col = lerp(col,float3(.69,.86,.81),mark);
-rough = .071+.32*mark;
-metallic = .09;
-opacity += .43*grazing*grazing*grazing+.38*mark;
+float smudge = smoothstep(.41,.78,sWipe.b)*(.21+.79*sWipe.g);
+float polish = smoothstep(.04,.18,min(border.x,border.y));
+rough = .039+.32*mark+smudge*(.066-.044*polish);
+n.xy = .009*(sWipe.gr-.5);
+metallic = .045;
+opacity = opacity*.68 + .52*pow(grazing,4.) + .42*mark + smudge*.023;
+col *= lerp(float3(.45,.74,.72),float3(1.,1.,1.),mark);
 """)
     for family, fragment in {
         "Mark": """
@@ -464,11 +478,29 @@ glow = (1.-edge)*(.025+flash*4.25)*dye;
 n.xy = d*.18;
 """)
     s = Surface("Bindings")
-    s.args.update(sUV=s.uv(), sIndex=s.uv(1))
+    # Each authored group has its own height. Quantise that rest dimension
+    # to seed all seven covers without changing editions when a shelf moves.
+    order, _ = s.custom("Book profiles", 4, """
+float3x3 basis = DFToFloat3x3(GetLocalToWorldDF(Parameters));
+float shelf = round(length(basis[2])*10000.);
+float seed = shelf+indexUV.x*17.;
+float3 dye = frac(sin(seed*float3(.311,.197,.643))*float3(945.1,1724.3,739.4));
+profile = dye;
+return basis[2]*(-.17*dye.r*(pos.z+50.)) - basis[0]*pos.x*.105*dye.b;
+""", {"pos": s.node("PreSkinnedPosition", 5, "RGB"), "indexUV": s.uv(1)},
+                        {"profile": (TYPE.CMOT_FLOAT3, None)})
+    if not LIB.connect_material_property(order, "", PROP.MP_WORLD_POSITION_OFFSET):
+        raise RuntimeError("Missing bindings relief")
+    interp = s.node("VertexInterpolator", 3, "PS")
+    connect((order, "profile"), interp[0], "VS")
+    face = s.node("VertexInterpolator", 3, "PS")
+    connect(s.node("PreSkinnedNormal", 4, "RGB"), face[0], "VS")
+    s.args.update(sUV=s.uv(), sDye=interp, sFace=face)
+    s.sample("sHand", "mineral", s.scale(s.uv(), "st*float2(.35,2.1)"))
     s.finish("""
-float seed = sIndex.x;
-float k = frac(sin(seed*13.97)*19542.71);
-float j = frac(sin((seed+12.)*13.97)*19542.71);
+float seed = sDye.b*59.;
+float k = sDye.r;
+float j = sDye.g;
 float rim = smoothstep(.01,.08,min(sUV.x,1.-sUV.x));
 col = lerp(lerp(float3(.051,.013,.008),float3(.17,.032,.011),k),
            lerp(float3(.006,.057,.044),float3(.039,.017,.041),k),step(.51,j));
@@ -476,10 +508,18 @@ if(j>.9) col = float3(.21,.125,.061);
 float band = 1.-smoothstep(.006,.012,min(abs(abs(sUV.y-.51)-.376),abs(abs(sUV.y-.51)-.328)));
 float title = step(.51,frac(sin((floor(sUV.y*68.)+seed)*13.97)*19542.71))
             * step(abs(sUV.y-.64),.122)*step(abs(sUV.x-.5),.33);
-float foil = max(band,title*.78);
+float foil = max(band,title*.78)*smoothstep(.06,.27,sHand.g);
 col = lerp(col*(.65+k),float3(.72,.422,.106),foil)*(.74+.25*sin(sUV.x*3.14159))*(.18+.82*rim);
 rough = .57-foil*.32;
 metallic = .63*foil;
+n.xy = float2((sUV.x-.5)*.44,0.)+(sHand.rg-.5)*.12;
+col *= .82+.35*sHand.r;
+if(abs(sFace.z)>.9 || abs(sFace.y)>.9) {
+    col = lerp(col,float3(.52,.39,.23)*(.56+.44*k),rim);
+    rough = .81;
+    metallic = 0.;
+    n = float3(0.,0.,1.);
+}
 """)
 
 
@@ -557,16 +597,23 @@ metallic = max(metallic, sARM.b*.5);
             s.sample("s" + suffix, MARBLE + "_" + suffix, uv)
         s.sample("sGrain", "mineral", s.scale(p, "st*.97"))
         s.sample("sRock", "verde", s.scale(p, "st*.157"))
+        s.sample("sBuff", "mineral", s.scale(p, "float2(st.x+.11*st.y,st.y)*float2(4.3,.48)"))
         s.finish("""
 ao = .48 + .52*sDisplacement.r;
 rough = clamp(.085+.71*sRoughness.r+.037*(sGrain.g-.5),.084,.61);
 """ + ("""
-n = float3(.81*sNormalGL.xy,sNormalGL.z);
-rough = clamp(.092+.281*sRoughness.r+.07*(sGrain.g-.5)+.52*(1.-sDisplacement.r),.09,.48);
+n = float3(.72*sNormalGL.xy,sNormalGL.z);
+float worn = smoothstep(.48,.82,sBuff.b*.65+sGrain.g*.35);
+rough = clamp(.064+.201*sRoughness.r+.061*worn+.31*(1.-sDisplacement.r),.065,.42);
+n.xy += (sBuff.gr-.5)*.022;
 metallic = .065;
 float runner = 1.-smoothstep(.765,.78,abs(abs(sPlan.x)-2.4));
 col = sColor*float3(.415,.705,.542)*1.32*(.89+.39*sGrain.g) + sRock*float3(.07,.112,.085);
 col *= lerp(float3(.94,1.02,1.14),float3(.22,.26,.34),runner);
+float edge = abs(abs(abs(sPlan.x)-2.4)-.77);
+float inlay = 1.-smoothstep(.004,.012,edge);
+col = lerp(col,float3(.216,.24,.212)*(.54+.83*sBuff.r),inlay);
+metallic += .58*inlay;
 """ if lobby else """
 n = float3(1.35*sNormalGL.xy,sNormalGL.z);
 float3 jade = lerp(float3(.39,.75,.49),float3(.92,1.15,.84),saturate(sRock.g*3.1));
@@ -581,14 +628,24 @@ def architecture():
         s.args["sPlan"] = p
         s.sample("sFine", "mineral", s.scale(p, "st*float2(6.7,.37)"))
         s.sample("sKnot", "mineral", s.scale(p, "st*float2(1.43,.101)"))
+        if family != "Oak":
+            mat = s.scale(p, "st*1.42")
+            s.sample("sNap", "poly_wool_herringbone_nor_gl", mat)
+            s.sample("sWeave", "poly_wool_herringbone_Diffuse", mat)
         s.finish("""
-float grain = .43*sKnot.r+.59*sFine.g;
-n = float3(.086*(sFine.g-.5),.041*(sKnot.r-.5),1.);
+float2 fibres = sPlan + float2(.012*(sKnot.g-.5)+.004*(sFine.r-.5),.0);
+float ring = sin(fibres.x*423.+1.78*sKnot.b);
+#if PIXELSHADER
+ring *= 1.-smoothstep(.002,.012,fwidth(fibres.x));
+#endif
+float grain = .48*sKnot.r+.56*sFine.g+.072*ring;
+n = float3(.11*(sFine.g-.5)+.018*ring,.041*(sKnot.r-.5),1.);
 """ + ("col *= .5+grain;" if family == "Oak" else """
 float2 board = sPlan/float2(.184,2.56);
 board.y += .372*floor(board.x);
 float2 gap = min(frac(board),1.-frac(board))*float2(.184,2.56);
 float join = 1.-smoothstep(.0,.003,min(gap.x,gap.y));
+n.xy += sign(frac(board)-.5)*(1.-smoothstep(.0,.005,gap))*.19;
 float shade = frac(sin(dot(floor(board),float2(3.21,6.37)))*154.91);
 col = lerp(float3(.168,.063,.029),float3(.39,.187,.095),.28+.5*shade)*(.5+grain)*(1.-.6*join);
 ao = 1.-.4*join;
@@ -599,6 +656,8 @@ float edge = abs(sPlan.x)-1.38;
 if (edge < 0.) {
     col = float3(.234,.021,.015)*(.56+sFine.r);
     rough = .76;
+    n = float3(sNap.xy*.75,sNap.z);
+    col *= .65+sWeave.r*1.68;
     float lace = abs(abs(sPlan.x)-1.226);
     if(lace<.016 || abs(lace-.086)<.012 || (lace<.075 && cos(sPlan.y*27.)+.9*sin(lace*80.)>.91))
         col = float3(.48,.239,.045);
@@ -607,6 +666,8 @@ if (edge < 0.) {
 float hem = min(2.42-abs(sPlan.x),1.97-abs(frac(sPlan.y/6.4)-.5)*6.4);
 if (hem>0. && abs(sPlan.y)<14.9) {
     col = lerp(float3(.029,.039,.043),float3(.092,.102,.107),smoothstep(.03,.065,hem))*(.42+.81*sFine.r+.31*sKnot.g);
+    n = float3(sNap.xy*.74,sNap.z);
+    col *= .69+sWeave.r*1.57;
     rough = .81;
 }
 """)) + s.fracture("sFine"))

@@ -248,6 +248,7 @@ func strip(h,host,p):
 		wire.suspended=s.id
 	for i in 13: h.part(s,X*(i-6)*.198-UP*.077,Vector3(.011,.027,.328),"pewter")
 	h.lamp(s,-UP*.143,h.high_color,2.26*h.theme_energy(),5.46,false,65.)
+	h.fixtures.back()[0].set_meta("luminous_area",Vector2(2.49,.27))
 
 func workstation(h,p,yaw,divider,side):
 	var b=Basis(UP,yaw)
