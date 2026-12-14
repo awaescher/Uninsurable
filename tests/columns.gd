@@ -55,6 +55,39 @@ func passage(game,pose):
 	var reach=pose.basis.z*.505
 	return game.ray(point+reach,point-reach,1).is_empty() and game.ray(point-reach,point+reach,1).is_empty()
 
+# All cages share a straight template. Bending every bar in several
+# courses and walls must never transfer damage between instances.
+func reinforcement(h):
+	var rest=h.rebar.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var normals=h.rebar.steel_source[Mesh.ARRAY_NORMAL].duplicate()
+	var remaining={"pillar":10,"wall":2}
+	var anchored=true
+	var moved=0.
+	var tilt=0.
+	var count_before=h.rebar.bends
+	for s in h.sections.values():
+		if not remaining.get(s.kind,0) or s.has("cage"): continue
+		remaining[s.kind]-=1
+		h.expose_core(s)
+		for local in s.steel_rest:
+			var pose=s.steel.global_transform*local
+			h.rebar.reveal(s,pose.origin,pose.basis.z.normalized())
+		for bar in s.steel.get_children():
+			if not bar is MeshInstance3D: continue
+			var data=bar.mesh.surface_get_arrays(0)
+			var bent:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+			var shading:PackedVector3Array=data[Mesh.ARRAY_NORMAL]
+			var basis=bar.global_transform.basis
+			for i in bent.size():
+				if absf(rest[i].y)>.799 and bent[i]!=rest[i]: anchored=false
+				moved=maxf(moved,(basis*(bent[i]-rest[i])).length())
+				tilt=maxf(tilt,shading[i].distance_to(normals[i]))
+	print("Steel bends ",h.rebar.bends-count_before," max displacement ",moved," m")
+	expect(h.rebar.bends-count_before==174,"ten pillar cages and two wall grids")
+	expect(h.rebar.steel_source[Mesh.ARRAY_VERTEX]==rest and h.rebar.steel_source[Mesh.ARRAY_NORMAL]==normals,"straight steel template stays intact")
+	expect(anchored and moved>.1 and moved<.149,"bar ends stay fixed and local bends remain bounded (%f m)"%moved)
+	expect(tilt>.1 and tilt<1.,"lighting normals follow the bend")
+
 func fall(h,low):
 	var above=h.sections.values().filter(func(s):return s.kind=="pillar" and s.p.distance_to(low.p+Vector3.UP*1.6)<.01)[0]
 	core_hit(h,above,false)
@@ -142,7 +175,9 @@ func run():
 		core_hit(h,low,false)
 		core_hit(h,h.sections[posts[1]],true)
 		if layout==2: await pool(h)
-		if layout==0: await fall(h,low)
+		if layout==0:
+			await fall(h,low)
+			reinforcement(h)
 	game.exit_code=1 if failed else 0
 	if not failed: print("COLUMNS OK ",count," checks")
 	game.shutdown()

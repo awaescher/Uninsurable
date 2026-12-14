@@ -190,6 +190,9 @@ func add_wall(h,s):
 	s.body.add_child(aggregate)
 	s.aggregate=aggregate
 
+func bend_profile(y:float,center:float)->float:
+	return (1.-smoothstep(.0,.44,absf(y-center)))*(1.-smoothstep(.57,.8,absf(y)))
+
 # Bend a touched bar once. Unaffected steel remains in the same GPU batch.
 var bends=0
 func reveal(s,point,n):
@@ -218,14 +221,30 @@ func reveal(s,point,n):
 			transform=candidate
 	if target<0: return
 	var center=(transform.affine_inverse()*point).y
-	var offset=transform.basis.inverse()*(-n*.122+Vector3.DOWN*.026)
+	var offset:Vector3=transform.basis.inverse()*(-n.normalized()*.122+Vector3.DOWN*.026)
+	offset.y=0. # Deflect across the bar without stretching the ribs along its axis.
+	# The outer array's duplicate still shares every packed channel with
+	# the straight template used by all other rods in this room.
 	var data=steel_source.duplicate()
-	var positions=data[Mesh.ARRAY_VERTEX]
+	var positions:PackedVector3Array=data[Mesh.ARRAY_VERTEX].duplicate()
+	var normals:PackedVector3Array=data[Mesh.ARRAY_NORMAL].duplicate()
+	var y=INF
+	var inward=0.
+	var slope=0.
 	for i in positions.size():
 		var v=positions[i]
-		var inward=(1.-smoothstep(.0,.44,absf(v.y-center)))*(1.-smoothstep(.57,.8,absf(v.y)))
+		if v.y!=y:
+			y=v.y
+			inward=bend_profile(y,center)
+			if inward>0.: slope=(bend_profile(y+.001,center)-bend_profile(y-.001,center))/.002
+		if inward<=0.: continue
 		positions[i]=v+offset*inward
+		# Inverse transpose of the local shear keeps the highlights on the bend.
+		var normal=normals[i]
+		normal.y-=normal.dot(offset)*slope
+		normals[i]=normal.normalized()
 	data[Mesh.ARRAY_VERTEX]=positions
+	data[Mesh.ARRAY_NORMAL]=normals
 	var bent=MeshInstance3D.new()
 	bent.mesh=ArrayMesh.new()
 	bent.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
