@@ -25,7 +25,7 @@ func block(host):
 	supported_by.erase(host)
 
 func lane(v,a,b):
-	var steps=ceili(a.distance_to(b)/.74)
+	var steps=ceili(a.distance_to(b)/(.6 if absf(a.y-b.y)>.01 else .74))
 	var prev=sample(v,a)
 	for k in range(1,steps+1):
 		var pos=a.lerp(b,k/float(steps)) if k<steps else b

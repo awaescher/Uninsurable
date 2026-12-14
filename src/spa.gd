@@ -103,7 +103,8 @@ func monolith(h,s):
 	masonry.split(s)
 	piers.append(s.id)
 
-func stairs(h,side,end,upper):
+func stairs(h,side,end,landing=-1):
+	var upper=landing>=0
 	var width=2.27 if upper else 1.58
 	var x=side*(7.34 if upper else 2.4)
 	var start=16. if upper else 9.6
@@ -117,13 +118,12 @@ func stairs(h,side,end,upper):
 		var mid=Vector3(x,bottom+rise*(i+.5),end*start+1.6*dz*(i+.5))
 		var size=Vector3(width,.196,Vector2(1.6,rise).length())
 		var s=h.section("roof",mid-Basis.from_euler(rot).y*.098,size,3.8,rot)
-		h.depend(s,[h.floor_below(mid)])
 		flight.append(s.id)
 		h.part(s,Vector3.ZERO,size,"onyx")
 		var n=5 if upper else 4
 		for k in n:
 			var p=mid+Vector3(0,rise,1.6*dz)*((k+.5)/n-.5)
-			h.part(s,s.body.to_local(p),Vector3(width,rise/n-.004,1.6/n-.003),"marble",-rot)
+			h.tread(s,p,Vector3(width,rise/n-.004,1.6/n-.003),"marble")
 			h.part(s,s.body.to_local(p+Vector3(0,rise/n*.5,-dz*.68/n)),Vector3(width-.031,.009,.039),"bronze",-rot)
 		for edge in [-1,1]:
 			var rail=mid+Vector3(edge*(width*.5-.057),.87,0)
@@ -134,9 +134,18 @@ func stairs(h,side,end,upper):
 		if not upper and i==1:
 			h.part(s,s.body.to_local(mid+Vector3(0,-.081,-dz*.37)),Vector3(.91,.028,.052),"opal",-rot)
 			h.lamp(s,s.body.to_local(mid+Vector3(0,.229,-dz*.34)),Color("88fffa"),.62,2.4)
+	# Each half is carried from the nearest physical end. The void under
+	# the upper steps cannot support them after the gallery edge fails.
+	if not upper: landing=h.floor_below(Vector3(x,0.,end*(start+count*1.6+.8)))
+	h.depend(h.sections[flight.front()],[h.floor_below(h.sections[flight.front()].p)])
+	h.depend(h.sections[flight.back()],[landing])
+	if upper:
+		h.depend(h.sections[flight[1]],[flight.front()])
+		h.depend(h.sections[flight[2]],[flight.back()])
 	flights.append(flight)
 
 func gallery(h,side):
+	var landings={}
 	for i in 12:
 		var z=(i-5.5)*1.6
 		var row=roundi(z/4.8)+3
@@ -144,6 +153,8 @@ func gallery(h,side):
 		h.depend(s,[piers[(row+(7 if side>0 else 0))*3+1]])
 		h.part(s,Vector3.ZERO,s.size,"marble")
 		galleries.append(s.id)
+		if i==0: landings[-1]=s.id
+		if i==11: landings[1]=s.id
 		var a=Vector3(-1.83*side,0,0.)
 		for j in 3:
 			h.part(s,a-Vector3.UP*(.132+j*.093),Vector3(.33-j*.042,.088,1.599),"onyx" if j!=1 else "bronze")
@@ -168,6 +179,7 @@ func gallery(h,side):
 		if i%3==2:
 			h.part(s,Vector3(.0,-.161,0.),Vector3(1.89,.038,.103),"amber")
 			h.lamp(s,Vector3(.0,-.423,0.),Color("ffc781"),.97*h.theme_energy(),4.3)
+	return landings
 
 func fern_mesh():
 	var st=SurfaceTool.new()
@@ -278,10 +290,10 @@ func build(h):
 			crowns.append(s.id)
 	enclose(h)
 	for side in [-1,1]:
-		gallery(h,side)
+		var landings=gallery(h,side)
 		for end in [-1,1]:
-			stairs(h,side,end,false)
-			stairs(h,side,end,true)
+			stairs(h,side,end)
+			stairs(h,side,end,landings[end])
 			spring(h,side,end)
 
 func arch(h,base,r,count,width,depth,yaw,pair,main):
@@ -386,6 +398,7 @@ func spring(h,side,end):
 	var cascade=MeshInstance3D.new()
 	cascade.mesh=water.fall_mesh
 	cascade.material_override=water.fall_mat
+	cascade.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	cascade.position=Vector3(-.461*side,.528,0.)
 	cascade.rotation.y=-PI*.5*side
 	cascade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

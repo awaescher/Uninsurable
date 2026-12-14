@@ -38,7 +38,7 @@ func make_jet(parent):
 	box.custom_aabb=AABB(Vector3(-.41,-.41,-.02),volume_box.size)
 	box.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	box.material_override=volume_material
-	box.layers=2
+	box.layers=preload("res://src/render_layers.gd").MIST
 	parent.add_child(box)
 	var grit=MultiMeshInstance3D.new()
 	grit.multimesh=grains
@@ -81,7 +81,7 @@ func impact(p,n,source,strength):
 func make_roll(parent):
 	var box=MeshInstance3D.new()
 	box.mesh=unit_box
-	box.layers=2
+	box.layers=preload("res://src/render_layers.gd").MIST
 	box.material_override=roll_material
 	box.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(box)

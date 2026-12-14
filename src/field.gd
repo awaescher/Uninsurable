@@ -125,6 +125,7 @@ func visuals(shot):
 	var trail=MeshInstance3D.new()
 	trail.mesh=trail_mesh
 	trail.material_override=trail_material
+	trail.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	trail.visible=false
 	trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(trail)

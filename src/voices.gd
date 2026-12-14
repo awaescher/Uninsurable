@@ -1,6 +1,7 @@
 extends RefCounted
 ## Speech has its own emitters, independent of the debris and impact pool.
 ## The exchange clock measures real seconds even while actors move in slow motion.
+const Motion=preload("res://src/vocal_motion.gd")
 const LINES={
 	"arrival":["go_go_go","call_for_backup","watch_my_back"],
 	"cover":["cover_me","watch_my_back"],
@@ -56,11 +57,15 @@ func setup(sound):
 		snd.max_distance=53.
 		snd.attenuation_filter_cutoff_hz=7500.
 		sound.add_child(snd)
-		sources.append({"node":snd,"actor":null,"until":0.,"pitch":1.})
+		sources.append({"node":snd,"actor":null,"until":0.,"pitch":1.,"curve":[],"cursor":0.})
 	reset()
 
 func register(key):
 	if not clips.has(key): clips[key]=load("res://art/voices/"+key+".wav")
+
+func clear_speech(src):
+	if is_instance_valid(src.actor): src.actor.rig.speech=0.
+	src.actor=null
 
 func reset():
 	time=0.
@@ -77,7 +82,7 @@ func reset():
 	heard.clear()
 	for src in sources:
 		src.node.stop()
-		src.actor=null
+		clear_speech(src)
 		src.until=0.
 	set_paused(false)
 
@@ -92,13 +97,25 @@ func level(value):
 	AudioServer.set_bus_volume_db(bus,linear_to_db(maxf(.0001,gain)))
 
 func tick(dt,slow):
+	if paused: return
 	time+=dt
 	for src in sources:
-		if src.until<=time or not is_instance_valid(src.actor): continue
+		if not is_instance_valid(src.actor): continue
 		var a=src.actor
-		src.node.position=a.rig.dynamics.Head[0].position if a.inactive() and a.rig.dynamics.has("Head") else a.position+Vector3.UP*(1.55-a.crouch*.6)
-		var pitch=src.pitch*((.68 if a.monster else .88) if slow else 1.)
-		src.node.pitch_scale=move_toward(src.node.pitch_scale,pitch,dt*1.6)
+		if src.until>time:
+			src.node.position=a.rig.dynamics.Head[0].position if a.inactive() and a.rig.dynamics.has("Head") else a.position+Vector3.UP*(1.55-a.crouch*.6)
+			var pitch=src.pitch*((.68 if a.monster else .88) if slow else 1.)
+			src.node.pitch_scale=move_toward(src.node.pitch_scale,pitch,dt*1.6)
+		# Follow the pitched clip, even in silent captures. Keep the callout clock independent.
+		src.cursor+=dt*src.node.pitch_scale
+		var frame=src.cursor*Motion.HZ
+		var i=int(frame)
+		var stopped=not src.node.stream or (not muted and not src.node.playing)
+		if stopped or src.cursor>=src.node.stream.get_length() or i+1>=src.curve.size():
+			a.rig.speech=0.
+			if src.until<=time: src.actor=null
+		else:
+			a.rig.speech=lerpf(src.curve[i],src.curve[i+1],frame-i)*.01
 	if not reply.is_empty() and time>=reply.at:
 		var a=reply.actor
 		reply.clear()
@@ -120,12 +137,17 @@ func play_voice(a,key,category,db,pitch,priority=false):
 			src.until=time
 		if category!="command" and src!=sources[0] and src.until<slot.until: slot=src
 	if slot.until>time and not priority: return false
+	# Slow playback may still have a tail on an expired slot owned by this actor.
+	for src in sources:
+		if src.actor==a or src==slot: clear_speech(src)
 	var node=slot.node
 	node.stream=clips[key]
 	node.position=a.position+Vector3.UP*(1.45-a.crouch*.6)
 	node.volume_db=db
 	node.pitch_scale=pitch
 	slot.actor=a
+	slot.curve=Motion.TRACKS[key]
+	slot.cursor=0.
 	slot.pitch=pitch
 	slot.until=time+node.stream.get_length()/pitch
 	if not muted: node.play()

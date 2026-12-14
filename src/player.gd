@@ -258,6 +258,11 @@ func look(mouse):
 	pitch=clamp(pitch-d.y,-1.47,1.47)
 	sway=(sway+d*.13).limit_length(.055)
 
+func noise(radius):
+	for actor in game.enemies:
+		if is_instance_valid(actor) and not actor.inactive():
+			actor.attention.listen(actor,position,radius)
+
 func step(dt):
 	var raw=dt/Engine.time_scale
 	var real=min(raw,.056)
@@ -398,9 +403,11 @@ func step(dt):
 		if bob-last_step>PI and not fast:
 			last_step=bob
 			foot_force=.75
+			noise(12. if run else 6.)
 			game.sound.foot(game,self,-9.8 if run else -12.,1.075 if run else .965)
 	if not grounded and is_on_floor():
 		impulse.x-=.024*game.shake
+		if falling>1.3: noise(11.)
 		game.thump(clampf(falling*.048,.09,.55),.21,.109)
 		falling=0.
 		foot_force=1.5
@@ -568,6 +575,7 @@ func fire():
 	ammo[equip]-=1
 	var hand=hands[shots%hands.size()]
 	shots+=1
+	noise(22.)
 	cooldown+=CADENCE[equip]
 	match equip:
 		DONNER:

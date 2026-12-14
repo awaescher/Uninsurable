@@ -10,6 +10,7 @@ var flashes=0
 var remaining=0
 var cooldown=0.
 var reacted=false
+var last_view=Vector3.ZERO
 var rng=RandomNumberGenerator.new()
 
 func eligible(a,power):
@@ -82,8 +83,14 @@ func tick(a,dt):
 	if center.position.y>.94 or center.linear_velocity.length()>2.2: return
 	if not reacted:
 		reacted=true
-	var target=g.camera.position
-	var clear=g.ray(center.position+Vector3.UP*.16,target,1|32).is_empty()
+	var clear=g.hall.window_view(center.position+Vector3.UP*.16,g.camera.position)
+	if clear: last_view=g.camera.position
+	if not clear and ready<=0.:
+		a.warn.light_energy=0.
+		a.props_glow.visible=false
+		a.rig.prop.visible=false
+		return
+	var target=last_view
 	ready=move_toward(ready,1. if clear else 0.,dt*1.72)
 	recoil*=exp(-dt*10.)
 	cooldown-=g.field.action_delta(dt)

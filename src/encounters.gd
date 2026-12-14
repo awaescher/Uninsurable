@@ -12,8 +12,14 @@ var visits=0
 var peeks=0
 var retreats=0
 var changes=0
+var clearance=PhysicsShapeQueryParameters3D.new()
 
 func build(h):
+	var capsule=CapsuleShape3D.new()
+	capsule.radius=.37
+	capsule.height=1.69
+	clearance.shape=capsule
+	clearance.collision_mask=1|64
 	for s in h.sections.values():
 		if s.kind=="pillar" and s.p.y<1.6: posts.append(s.id)
 		if s.get("finish","")=="rack": movable_posts.append(s.id)
@@ -63,34 +69,81 @@ func wave(g):
 		if g.mode==2: k=3 if i%3==1 else 2
 		g.spawn(k,point,role)
 
+# Score where neighbours are going, as well as where they stand now.
+# A crouching actor still needs room to step out of a recess.
+func crowding(g,a,q):
+	var cost=0.
+	for other in g.enemies:
+		if other==a or not is_instance_valid(other) or other.inactive(): continue
+		var plan=other.behaviour
+		cost+=maxf(0.,2.55-q.distance_to(other.position))
+		if plan.post>=0:
+			cost+=maxf(0.,2.25-minf(q.distance_to(plan.home),q.distance_to(plan.exit_point)))
+		elif plan.lead_time>0.:
+			cost+=maxf(0.,2.1-q.distance_to(plan.destination))
+	return cost
+
+func available(h,id):
+	return h.sections.has(id) and not h.pending.has(id) and not (h.venue and h.venue.falling.has(id))
+
+# A ray from the feet can start *inside* a desk. Test the actual space
+# needed to stand here. Leave room for a low lip or grit underfoot.
+func can_stand(g,point):
+	if g.hall.floor_below(point)<0: return false
+	clearance.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP)
+	return g.get_world_3d().direct_space_state.intersect_shape(clearance,1).is_empty()
+
+# Racks can be turned across a passage. Measure in the post's own frame.
+func shelter(g,post,point):
+	var facing=post.body.basis.inverse()*(point-post.p)
+	var axis=Vector3.BACK*signf(facing.z) if absf(facing.z)>absf(facing.x) else Vector3.RIGHT*signf(facing.x)
+	var tangent=Vector3.UP.cross(axis)
+	var center=post.p*Vector3(1.,0.,1.)
+	var home=center-post.body.basis*(axis*(absf(axis.dot(post.size))*.5+.63))
+	var width=absf(tangent.dot(post.size))*.5
+	var frame={"id":post.id,"home":home,"tangent":post.body.basis*tangent,"width":width}
+	if can_stand(g,home) and shields(g,post.id,home,point): return frame
+	# A partition can run up to the middle of a pier. Try tucking closer
+	# on either side while the remaining material still hides the actor.
+	var offset=minf(width*.69,.39)*(-1. if facing.dot(tangent)<0. else 1.)
+	for shift in [offset,-offset]:
+		var q=home+post.body.basis*(axis*.18+tangent*shift)
+		if can_stand(g,q) and shields(g,post.id,q,point):
+			frame.home=q
+			return frame
+	return {}
+
+func shields(g,id,home,point):
+	if g.hall.floor_below(home)<0: return false
+	var hit=g.ray(home+Vector3.UP*1.1,point+Vector3.UP*1.55,1|32)
+	if hit.is_empty(): return false
+	# A wall behind a broken column does not restore this hiding place.
+	var found=hit.collider.get_meta("section",-1)
+	return found==id or g.hall.sections.get(found,{}).get("owner_case",-1)==id
+
 func choose(g,a,skip,player):
 	var nearest=INF
-	var found=-1
+	var found={}
 	for id in posts+movable_posts:
-		if g.hall.venue and g.hall.venue.falling.has(id): continue
-		if id==skip or not g.hall.sections.has(id) or g.hall.pending.has(id): continue
+		if id==skip or not available(g.hall,id): continue
 		var post=g.hall.sections[id]
 		var dist=post.p.distance_to(player)
 		if dist<3. or absf(post.p.z-player.z)>absf(a.position.z-player.z)+2.: continue
 		var taken=false
 		for other in g.enemies:
-			if other!=a and not other.dead and other.behaviour.post==id:
+			if other!=a and is_instance_valid(other) and not other.inactive() and other.behaviour.post==id:
 				taken=true
 				break
 		if taken: continue
-		# Reject a ruined shelter if its open core no longer occludes the actor.
-		var away=(post.p-player)*Vector3(1.,0.,1.)
-		var front=Vector3.BACK*signf(away.z) if absf(away.z)>absf(away.x) else Vector3.RIGHT*signf(away.x)
-		var center=post.p*Vector3(1.,0.,1.)
-		var place=center+front*(absf(front.dot(post.size))*.5+.63)
-		if g.hall.floor_below(place)<0: continue
-		var occlusion=g.ray(place+Vector3.UP*1.1,player+Vector3.UP*1.55,1|32)
-		if occlusion.is_empty() or occlusion.position.distance_to(post.p)>2.25: continue
 		var cost=post.p.distance_to(a.position)+dist*.47
 		if post.get("finish","")=="rack": cost-=2.38
 		if signf(post.p.x)!=signf(a.position.x): cost+=4.
 		if a.behaviour.role==ROAM and absf(post.p.z)>9.: cost+=4.
+		if cost>=nearest: continue
+		var frame=shelter(g,post,player)
+		if frame.is_empty(): continue
+		cost+=crowding(g,a,frame.home)*1.5
 		if cost<nearest:
 			nearest=cost
-			found=id
+			found=frame
 	return found

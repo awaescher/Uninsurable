@@ -3,7 +3,6 @@ extends RefCounted
 # then hand the individual courses back to the same material damage system.
 var carrier
 var pieces=[]
-var start
 var length
 var radius
 var bottom
@@ -16,7 +15,17 @@ var age=0.
 var landing=[]
 var original
 
-func prepare(fx,stack,bias):
+var settle_first=false
+var settled=false
+var stump=0.
+var bounce_time=0.
+var slide_time=0.
+var surface_y=0.
+var offset=0.
+var wet_time=0.
+var moving_shapes=[]
+
+func prepare(fx,stack,bias,settle=false):
 	var h=fx.game.hall
 	pieces=stack
 	original=(stack.front().p+stack.back().p)*.5
@@ -24,6 +33,9 @@ func prepare(fx,stack,bias):
 	radius=stack.front().size.x*.5
 	base=Vector3(original.x,0.,original.z)
 	bottom=original.y-length*.5
+	settle_first=settle
+	stump=maxf(.0,bottom-1.6) if settle else .0
+	surface_y=bottom
 	var inward=Vector3.LEFT*signf(original.x)
 	var preferred=(inward*.74+bias.limit_length(.36)).normalized()
 	var best=-INF
@@ -32,7 +44,7 @@ func prepare(fx,stack,bias):
 		var candidate=Vector3.RIGHT.rotated(Vector3.UP,TAU*index/24.)
 		var score=candidate.dot(preferred)
 		for j in stack.size():
-			var center=base+candidate*(.8+1.6*j)
+			var center=base+candidate*(.8+1.6*j+(radius*2.15 if stump>.01 else 0.))
 			if absf(center.x)>8.4 or absf(center.z)>18.2 or h.floor_below(center)<0: score-=10.
 			for previous in fx.shafts:
 				var end=previous.base+previous.direction*previous.length
@@ -54,16 +66,18 @@ func prepare(fx,stack,bias):
 	carrier.collision_mask=0
 	carrier.position=original
 	carrier.set_meta("shaft",true)
-	var box=CollisionShape3D.new()
-	box.shape=BoxShape3D.new()
-	box.shape.size=Vector3(2.*radius,length,2.*radius)*.983
-	carrier.add_child(box)
 	fx.add_child(carrier)
 	for section in stack:
 		var visuals=Node3D.new()
 		carrier.add_child(visuals)
 		visuals.position=section.p-original
+		# Transfer the actual damaged surfaces along with the render meshes.
+		# An opening must stay open in motion as well as after landing.
+		var shapes=[]
 		for child in section.body.get_children():
+			if child is CollisionShape3D and not child.disabled:
+				child.reparent(carrier,true)
+				shapes.append([child,child.position])
 			if child is MultiMeshInstance3D or child is MeshInstance3D:
 				child.reparent(visuals,true)
 		for a in section.parts:
@@ -75,26 +89,67 @@ func prepare(fx,stack,bias):
 			mesh.transform=a[2].translated(-section.p)
 			visuals.add_child(mesh)
 		landing.append(visuals)
+		moving_shapes.append(shapes)
 	fx.game.sound.at("bisect",base+Vector3.UP*1.6,.6,.54,true)
 
 func tick(fx,dt):
 	age+=dt
-	# Tip increasingly fast as the centre of mass moves off the foot.
+	if settle_first and not settled:
+		# Lose the missing course vertically. Keep the shaft upright until
+		# it strikes the surviving stump or floor, then let it overbalance.
+		surface_y=maxf(stump,bottom-4.905*age*age)
+		carrier.position=base+Vector3.UP*(surface_y+length*.5)
+		if surface_y<=stump:
+			settled=true
+			var site=base+Vector3.UP*stump
+			fx.game.sound.at("impact_low",site,.2,.65,true)
+			fx.game.sound.at("bisect",site,-2.,.83,true)
+			fx.game.thump(.38,.47,.16)
+			fx.powder.impact(site,Vector3.UP,Vector3.UP,1.5)
+			fx.splinter(site,Vector3.UP,26,false,false)
+			speed=.21
+		return false
+	if settle_first and bounce_time<.085:
+		bounce_time+=dt
+		return false
 	speed+=dt*(.40+5.12/maxf(length,2.4)*sin(angle))
 	angle=minf(PI*.5,angle+dt*speed)
-	var y=maxf(0.,bottom-4.905*age*age)
+	if stump>.01:
+		offset=radius*2.15*smoothstep(.04,1.05,angle)
+		if offset>radius*(1.+cos(angle)):
+			slide_time+=dt
+		surface_y=maxf(0.,stump-4.905*slide_time*slide_time)
+	elif not settle_first:
+		surface_y=maxf(0.,bottom-4.905*age*age)
 	carrier.basis=Basis(axis,angle)
-	carrier.position=base+carrier.basis.y*(length*.5)+Vector3.UP*(y+radius*sin(angle))
-	if angle<PI*.5 or y>.01: return false
-	carrier.collision_layer=0
+	carrier.position=base+direction*offset+carrier.basis.y*(length*.5)+Vector3.UP*(surface_y+radius*sin(angle))
+	if angle<PI*.5 or surface_y>.01: return false
 	var h=fx.game.hall
+	if h.spa:
+		# A broken course over the pool settles to the bed. Its neighbours
+		# on dry stone keep their own contact height.
+		var sinking=false
+		for i in landing.size():
+			var point=landing[i].global_position
+			var tile=h.floor_below(point)
+			if not h.sections.has(tile) or not h.sections[tile].get("wet",false): continue
+			if wet_time==0.: h.spa.water.impact(h,point,1.8,"debris")
+			var bed=h.paving_height(point,tile)
+			var depth=maxf(bed,-4.905*wet_time*wet_time)
+			var down=carrier.basis.transposed()*Vector3.UP*depth
+			landing[i].position=pieces[i].p-original+down
+			for pair in moving_shapes[i]: pair[0].position=pair[1]+down
+			if depth>bed: sinking=true
+		wet_time+=dt
+		if sinking: return false
+	carrier.collision_layer=0
 	for j in pieces.size():
 		var old=pieces[j]
 		var pose=landing[j].global_transform
 		var point=pose.origin
 		var id=h.floor_below(point)
 		var wreck=h.section("wreck",point,old.size,10.,pose.basis.get_euler())
-		for key in ["cage","steel","aggregate","bent","steel_rest","grain_pos"]:
+		for key in ["natural","cage","steel","aggregate","bent","steel_rest","grain_pos","trim_start","anchors"]:
 			if old.has(key): wreck[key]=old[key]
 		wreck.core_loss=old.get("core_loss",0.)
 		var transform=pose.translated_local(-old.p)
@@ -123,7 +178,7 @@ func tick(fx,dt):
 			var n=-carrier.basis.x if carrier.basis.x.y<-.65 else carrier.basis.x if carrier.basis.x.y>.65 else carrier.basis.z*signf(carrier.basis.z.y)
 			fx.aftershocks.append([wreck.id,point+n*radius+carrier.basis.y*.27,n])
 		if id>=0:
-			var c=Vector3(point.x,.0,point.z)
+			var c=Vector3(point.x,h.paving_height(point,id),point.z)
 			# Damage is distributed along the contact line. A second load can
 			# take out an already weakened span.
 			for i in 18:
@@ -133,5 +188,6 @@ func tick(fx,dt):
 		fx.shower(point,Vector3.UP,false)
 		fx.splinter(point,Vector3.UP,31,false,false)
 	carrier.queue_free()
-	fx.slam(base,base+direction*length,radius)
+	var contact=base+direction*offset
+	fx.slam(contact,contact+direction*length,radius)
 	return true

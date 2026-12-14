@@ -212,10 +212,14 @@ func rooms_and_deck(h):
 					if right<=at+.7 and right>at-.5: right=at-.51
 				if right-left>.25:
 					partition(h,Vector3(side*4.8,0.,(left+right)*.5),right-left,PI*.5)
-			var support=roofs[Vector2i(1 if side<0 else 4,floori((z+19.2)/3.2))]
-			var sign_panel=item(h,Vector3(4.8*side,3.055,z),Vector3(7.19,.32,.115),"steel","frame",PI*.5,support,2.8)
+			var sign_center=Vector3(4.8*side,3.055,z)
+			var hangers=[]
 			for k in [-1,1]:
-				item(h,sign_panel.p+D*2.82*k+UP*.89,Vector3(.028,1.49,.028),"steel","frame",0.,support)
+				var rod=sign_center+D*2.82*k+UP*.95
+				var support=roofs[Vector2i(1 if side<0 else 4,floori((rod.z+19.2)/3.2))]
+				hangers.append(item(h,rod,Vector3(.028,1.58,.028),"steel","frame",0.,support).id)
+			var sign_panel=item(h,sign_center,Vector3(7.19,.32,.115),"steel","frame",PI*.5,hangers[0],2.8)
+			h.depend(sign_panel,hangers)
 			h.sign_at(sign_panel,["MAP_ARCHIVE","SIGN_FORM","SIGN_TYPE","SIGN_PRINT"][j],Vector3(0.,0.,-.066*side),.116,Color("f6e5c4"),PI if side>0 else 0.,"F  /  "+str(j+1)+"       ")
 		for j in range(-2,3):
 			for i in 3:
@@ -462,6 +466,7 @@ func crush(h,contact):
 	# A broad ceiling fragment can hit a partition even if its centre misses.
 	for s in h.sections.values():
 		if s.kind!="fitout" and not s.has("pane"): continue
+		if s.parts.is_empty(): continue
 		var gap=(s.body.to_local(contact).abs()-s.size*.5).max(Z)
 		if gap.length()<.37: h.remove_section(s.id,contact,Vector3.DOWN,true)
 
@@ -536,17 +541,6 @@ func tick(h,dt):
 			rot=UP*a[5]
 			spray.remove_at(i)
 		mm.set_instance_transform(a[1],Transform3D(Basis.from_euler(rot).scaled_local(a[4]),a[2]))
-
-func window_view(g,eye,target):
-	var ignore=[]
-	var space=g.get_world_3d().direct_space_state
-	while true:
-		var ray=space.intersect_ray(PhysicsRayQueryParameters3D.create(eye,target,1|32,ignore))
-		if ray.is_empty(): return true
-		var section=g.hall.sections.get(ray.collider.get_meta("section",-1))
-		if not section or not section.has("pane") or section.get("opaque",false): return false
-		ignore.append(ray.rid)
-	return false
 
 func test_layers(h):
 	for j in 16:

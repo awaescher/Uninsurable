@@ -68,6 +68,7 @@ func ripple(_h,_p,_force,_source): pass
 func lost_section(_h,s):
 	falling.erase(s.id)
 func blast(_h,_p): pass
+func protect_blast(_s): return false
 
 func tick(h,dt):
 	clock+=dt
@@ -184,6 +185,47 @@ func lantern(h,p,host,tint,power):
 	lamps.append(s.id)
 	return s
 
+# Split a directly hit board across its broad face. The two sides of each
+# break share a slanted cut, with small notches in the exposed end grain.
+# Retain the wood coordinates of the parent even as the bodies spin apart.
+func split_wood(h,s,p,n):
+	var fx=h.game.effects
+	var axis=s.size.min_axis_index()
+	var u=(axis+1)%3
+	var v=(axis+2)%3
+	var dim=Vector2(s.size[u],s.size[v])
+	var along=dim.max_axis_index()
+	var at=s.body.to_local(p)
+	var uv=Vector2(at[u],at[v])/dim+Vector2.ONE*.5
+	var cross=1-along
+	var strips=2 if dim[cross]>.35 else 1
+	var rect=fx.cutting.perimeter(dim)
+	var count=3 if dim[along]>1.35 or rng.randf()<.28 else 2
+	var seam=rng.randf_range(.41,.59)*dim[cross]
+	var across=Vector2.RIGHT if cross==0 else Vector2.DOWN
+	for lane in strips:
+		var rest=rect
+		if strips==2:
+			var side=1. if lane==0 else -1.
+			rest=fx.cutting.clip(rect,across*side,seam*side)
+		for j in count:
+			var piece=rest
+			if j<count-1:
+				var edge=Vector2.ZERO
+				edge[along]=1.
+				edge[cross]=rng.randf_range(-.24,.24)*dim[along]/dim[cross]
+				var cut=(j+1.)/count+clampf(uv[along]-.5,-.31,.31)*.34+rng.randf_range(-.055,.055)
+				var d=cut*dim[along]+edge[cross]*dim[cross]*.5
+				piece=fx.cutting.clip(rest,edge,d)
+				rest=fx.cutting.clip(rest,-edge,-d)
+			var part=fx.cutting.piece(piece,s.size,axis*2+1,s.size[axis],{},true)
+			if part.is_empty(): continue
+			var rb=fx.piece_body(part,s.body.transform,s.size,h.materials.wood,s.parts[0][2].origin,s.size[axis])
+			rb.set_meta("trim",true)
+			rb.linear_velocity=n*rng.randf_range(.43,1.04)+p.direction_to(rb.position)*1.32-UP*.41
+			rb.angular_velocity=Vector3(rng.randfn(),rng.randfn(),rng.randfn())*2.7
+			fx.keep_fragment(rb)
+
 func begin_fall(h,s,travel,clumps):
 	if falling.has(s.id): return
 	tipped+=1
@@ -240,6 +282,11 @@ func fall_axis(s,n):
 func strike(h,s,p,n,energy):
 	if s.has("contents"):
 		if falling.has(s.id): return
+		# Shelving has local joints. Only the Archive blast handler starts
+		# a tilt, whereas a tree trunk can still break under direct damage.
+		if s.finish=="rack":
+			tear(h,s,p,n)
+			return
 		s.hp-=sqrt(energy)
 		if s.hp<=0.: begin_fall(h,s,fall_axis(s,n),s.contents)
 		else: tear(h,s,p,n)

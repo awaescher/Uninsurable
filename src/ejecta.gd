@@ -46,7 +46,7 @@ func setup():
 func volume(parent):
 	var cloud=MeshInstance3D.new()
 	cloud.mesh=shell
-	cloud.layers=2
+	cloud.layers=preload("res://src/render_layers.gd").MIST
 	cloud.material_override=mist
 	cloud.custom_aabb=AABB(Vector3(-2,-2,-.25),Vector3(4,4,4.7))
 	cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

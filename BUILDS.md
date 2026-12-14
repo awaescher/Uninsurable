@@ -1,5 +1,88 @@
 # Uninsurable · Build log
 
+## 0.9.10 · Out of sight
+
+### New
+
+- Dust no longer carries a floating copy of the mark on a wall. Surface marks and transparent effects use separate render layers. Ten damage variants retain their original mesh at a distance to keep separated parts from stretching thin triangles across the room.
+- Guards take a moment to recognise movement in their field of view. A sound draws attention to an approximate location. Once a player is out of sight, guards search the last confirmed area, look around and eventually resume patrol. They check the space available at cover and reconsider it when another actor arrives or the cover breaks.
+- The eyes and head lead a turn. Shoulders and hips follow, and the feet take short steps to catch up. Stride follows actual travel, including slides and stops. Each foot samples steps and rubble independently. On stairs in Eden, Therma and Archive the soles follow the visible steps above the smooth collision ramp. Hollow and Feral approach at different rhythms and check contact again at the end of a reach.
+
+### Try it
+
+1. In Lobby, watch the edge of a column through the dust and again as the dust clears. Move the photo camera sideways. The mark should stay on the stone.
+2. Move out of view, change direction quietly and watch the search. Land on the upper terrace in Eden and watch the route up both flights. In Folio, compare a clear glass wall with an opaque partition.
+3. In Horde, step out of reach while an infected character winds up. Use **P** to inspect the planted foot during a turn or a step over debris.
+
+### Review
+
+All eight recent requests were available. This local build covers the rendering report, behaviour and movement. It extends the previous character work, exercises the revised map destruction and keeps all ten languages. The release permission applied to 0.9.7. The English README, corrected repository address and rename remain in place.
+
+| Check | Result on macOS, Apple M4 Max |
+| --- | --- |
+| Rendering | Staged Metal captures used the same camera, column, dust and mark in 0.9.9 and 0.9.10. The extra projection disappeared. A separate mesh check found 74 faulty levels before the change and none among the 172 retained levels across 28 skins. |
+| Movement and behaviour | 54 gait, 19 awareness and 20 perception checks cover planting, turns, uneven ground, lost support, interrupted sight, sound, broken cover, passing and reach. Eden uses an audible landing to start the terrace test. |
+| Stairs | Sixteen checks compare bone positions with the tops of the rendered steps. All 519 planted samples on ascent and 367 on descent in Eden and Therma measured within 5 mm of the target. Archive uses the same sampling code but lacks an equivalent measurement. |
+| Regression | 1,287 checks in 42 scenarios across all seven rooms, plus 123 column, 79 support and 145 character checks passed in the project. |
+| Visual review | Staged Godot images cover all maps. The 15-second local preview and the separate Eden ascent use live AI with arranged starting positions, cameras and lighting. Both clips are silent. |
+
+Sound uses distance and a position estimate. Motion remains procedural and crowded passages can still produce contact. The two reproduced defects do not account for every possible thin line. The ten full meshes can cost more triangles at a distance. Metal reported seven texture resources at capture shutdown. The macOS build uses ad hoc signing. Native Windows and Linux execution, RTX 4090 performance, extended destruction benchmarks, linguistic review and earlier rendering work remain open.
+
+## 0.9.9 · Faces in the crowd
+
+### New
+
+- Five individual faces rotate across both guard uniforms. The visitor has a sixth identity. Different skulls, ears, profiles, hairlines, eyes and stubble stay with the same character when their pose or costume mesh changes. Coats, collars, ties, gloves, boots and sleeve folds have been rebuilt.
+- Hollow has a damaged cheek, a cloudy eye, a loose tie and an uneven gait. Feral crouches lower, with a heavier upper body, a distinct jaw and a two-handed reach. Both have modelled eyelids, gums, teeth and torn clothes.
+- A 25 Hz track derived from each of the 63 existing recordings controls jaw movement. A change of speaker releases the preceding expression. Eyes blink, brows tighten and the head turns independently of the stride. The 21-joint rig solves hand and foot placement and transfers the pose to 17 physics bodies.
+
+### Try it
+
+1. Start in the Lobby. Press **P** and move around the visitor to inspect the profile, glasses and coat. Compare two guards in the same uniform. Resume and watch for a blink or a spoken call.
+2. In Horde, compare Hollow and Feral as they approach and reach forward. Switch from the cool Lobby to Archive for a different view of the fabric and skin. Freeze mid-stride to check the arms, tilted heads and jaw.
+
+### Review
+
+All eight recent messages were available. The character request covers the visitor, guards and infected. The other seven messages cover the previous map work, localization, the 0.9.7 release authorization, README changes, corrected address, rename and name choice. The preceding two entries cover those changes. The new build is local. It keeps the existing first-person hands, menus, ten languages, README and map behaviour.
+
+| Check | Result on macOS, Apple M4 Max |
+| --- | --- |
+| Models | Blender checked weights and separation boundaries for 29 body variants. Six heads passed mesh validation with finite coordinates and no zero-area triangles. |
+| Faces and motion | 145 checks cover identity selection, eyelids, voice curves, pauses, photo mode and ragdoll transitions. A separate run covered all 63 clips at normal and slowed playback. Ankle heights were checked during the support phase on flat ground. |
+| Gameplay | All 1,283 checks across 42 map scenarios passed in the project, plus 123 column checks and 79 support checks. |
+| Visual review | Staged Godot captures cover all seven rooms. Close-ups and the local 14-second reel use controlled poses, camera moves and additional lighting. The reel mixes the existing pulse track with voice clips. The still comparison uses the same camera setup in both versions. |
+
+Motion is procedural. Speech follows loudness and timing. It does not distinguish phonemes. The feet do not yet adapt independently to steps and rubble. Hair, shoulder folds and the neck seam can still look stylized in close-up. The Mac app is ad hoc signed. Metal reports seven texture resources at shutdown during capture. Native Windows and Linux execution, high-density performance on the RTX 4090, extended destruction benchmarks, full linguistic review and earlier rendering work remain open.
+
+## 0.9.8 · A hole through a column, a gap in a bookshelf
+
+### New
+
+- All seven rooms share a directional cut through the exposed column core. An ordinary central impact removes three consecutive intact cells. Stronger impacts take up to five and chip the sides. A narrow core can have only four cells across. The outer finish keeps its own wear. The existing special deep cut still makes a continuous opening.
+- Isolated pieces of the core fall out. A column with a connected path from bottom to top can carry a large opening. A nearby blast can tip it directly. Sever the last connection in a course and the upper shaft drops onto the stump or floor before tipping. Openings travel with the falling geometry.
+- Eden has separately supported planks, narrow stair sections, rails, glazing and roof members. Gaps affect movement, routes and the landing height of rain. Archive has 20 freestanding bookcases, up from 12, plus 104 wall cases. Each frame has 35 wooden parts. Books move in groups of seven, with loose volumes and paper on impact. A blast can start a domino fall.
+- Direct hits split timber along uneven edges. Neighbours that lose support use simpler fragments. Atrium trim follows its facing. Therma stairs rest on the pool bed, rim or gallery. Folio signs hang from two roof points. Neon counters have three separate bays with local bottles, shelves and light strips.
+
+### Try it
+
+1. In Archive, break both ends of a shelf on the left of the central aisle. Watch the middle and its books drop while the rest stays upright. Compare with a blast beside the row.
+2. On the upper walkways in Eden, isolate a group of boards. Watch the rail and any plants attached to it. Check the glass bridge and the path of rain through a damaged roof.
+3. In the Lobby, compare a small opening with a cut across an entire course. Inspect it from both sides in photo mode. In Therma, watch the pieces settle at different heights near the water.
+
+### Review
+
+All eight recent messages were available. The earlier name discussion, corrected repository address, English release documents, staged README media, v0.9.7 publication and language selection are covered by the previous entry. This build is local. No new external assets were added.
+
+| Request | Verification on macOS, Apple M4 Max |
+| --- | --- |
+| Local destruction across all maps | 42 source suites passed, with 1,283 checks. They cover movement, mixed materials, map interactions, encounters, slow motion and photo mode. The support fixture passed 79 additional checks, including loose stairs, lamps, signs, trim and counters. |
+| Slower, finer breaks in Eden | A timber section survives partial damage. Removing the four neighbours of an isolated board opens a gap in both directions. The adjacent gallery remains. The winter test also checks the bridge, handrails, paths and falling water. |
+| Denser, breakable shelves | Check row openings in both directions, loose book groups, fragment volume, both feet, wall fixings and a chain of toppling cases triggered by a blast. Inspect the stairs, beams and floor in side light. |
+| Deeper column damage without early collapse | The column fixture passed 123 checks. It covers both widths in each room, an isolated corner, staggered cuts, vertical movement, moving and landed openings and pool entry. With identical Lobby contacts, the first visible core cut reached 43% depth versus 15.5% in 0.9.7. The 56 frozen surfaces and 129,060 collision triangles in the geometry comparison matched the prior build. |
+| Preserve existing features | Startup checks cover 262 messages in each of ten languages, the Lobby and single Argos defaults, map cycling and restart. A redirected profile check confirms migration and saved settings. The README and its nine media files remain unchanged. |
+
+Godot captures of the seven rooms and the destruction sequences were staged. This is a grid and support model with guided collapse motion. It does not solve continuous loads. A lost floor can still remove a support. Individual volumes within a group do not each have a separate collider. Performance under prolonged destruction has not been benchmarked. Native Windows and Linux runs, full translation review and the earlier rendering items below remain open. The Mac app is ad hoc signed. Metal still reports seven texture resources at shutdown during capture.
+
 ## 0.9.7 · Ten languages and a new name
 
 ### New

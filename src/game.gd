@@ -33,8 +33,8 @@ func _ready():
 	mirror.gui_disable_input=true
 	add_child(mirror)
 	mirror_cam=Camera3D.new()
-	camera.cull_mask=1|2|8|16
-	mirror_cam.cull_mask=1|4|16
+	camera.cull_mask=preload("res://src/render_layers.gd").EYE
+	mirror_cam.cull_mask=preload("res://src/render_layers.gd").MIRROR
 	mirror_cam.near=.075
 	mirror_cam.far=85.
 	mirror.add_child(mirror_cam)

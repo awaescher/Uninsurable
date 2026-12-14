@@ -139,7 +139,7 @@ func leaf_mesh(kind):
 func palm(h,p,host,tall,radius,tilt):
 	var spin=Basis(D,tilt)
 	var top=p+spin.y*tall
-	var stem=bar(h,p,top,.326,"stem",host,2.77)
+	var stem=bar(h,p,top,.326,"stem",host,3.8)
 	stem.finish="trunk"
 	stem.contents=[]
 	stem.direction=(-X*signf(p.x)+D*signf(p.z)*.35).normalized()
@@ -167,11 +167,14 @@ func palm(h,p,host,tall,radius,tilt):
 	return stem
 
 func cluster(h,p,scale,host,species,flower=false):
-	var s=h.section("fitout",p+UP*scale*.37,Vector3(1.09,.91,1.09)*scale,1.)
-	s.finish="leaves"
-	s.body.collision_layer=32
-	h.depend(s,[host])
-	botany.append(s.id)
+	var bundles=[]
+	for side in [-1,1]:
+		var tuft=h.section("fitout",p+Vector3(side*.2725,.37,0.)*scale,Vector3(.545,.91,1.09)*scale,1.)
+		tuft.finish="leaves"
+		tuft.body.collision_layer=32
+		h.depend(tuft,[host])
+		botany.append(tuft.id)
+		bundles.append(tuft)
 	var count=[10,9,15,12][species]
 	var phase=rng.randf()*TAU
 	for j in count:
@@ -182,24 +185,28 @@ func cluster(h,p,scale,host,species,flower=false):
 		var rot=Basis(UP,yaw)*Basis(D,tilt)*Basis(X,rng.randf_range(-.49,.49))
 		var key=["fan","spear","fernleaf","frond"][species]
 		var size=Vector3(length,length*.59,length*[.44,.22,.46,.47][species])
+		var s=bundles[0 if rot.x.x<0. else 1]
 		h.part(s,p+rot.x*length*.5-s.p,size,key,rot.get_euler())
 	if flower:
 		for i in 3:
 			var b=Basis(UP,phase+i*TAU/3.)
+			var s=bundles[0 if b.x.x<0. else 1]
 			var q=p+(UP*(.67+.12*i)+b.x*.286)*scale
 			rod(h,s,p,q,.012,"fern")
 			for k in 6:
 				var rot=b*Basis(UP,PI*k)*Basis(D,.61)
 				h.part(s,q+rot.x*.054+UP*.039*k-s.p,Vector3(.178,.045,.066)*scale,"petal" if k<4 else "pollen",rot.get_euler())
-	return s
 
 func creeper(h,p,host,length,width):
-	var s=h.section("fitout",p-UP*length*.39,Vector3(width,length*.94,.46),1.)
-	s.finish="leaves"
-	s.body.collision_layer=32
-	h.depend(s,[host])
-	hanging.append(s.id)
+	var s
 	for branch in 6:
+		if branch%3==0:
+			var offset=Vector3((-.25 if branch==0 else .25)*width,-length*.39,0.)
+			s=h.section("fitout",p+offset,Vector3(width*.5,length*.94,.46),1.)
+			s.finish="leaves"
+			s.body.collision_layer=32
+			h.depend(s,[host])
+			hanging.append(s.id)
 		var point=p+X*(branch-2.5)*width*.165
 		var n=ceili(length*rng.randf_range(.29,1.12)/.158)
 		for j in n:
@@ -226,19 +233,20 @@ func garden(h):
 			var ground=absf(z)<9.6
 			for floor_y in ([0.,3.2] if ground else [0.] if absf(z)>16. else []):
 				var center=Vector3(x,floor_y,z)
-				var anchor=h.floor_below(center) if floor_y==0. else deck_at(center+UP*.2)
-				var box=item(h,center+UP*.256,Vector3(1.,.51,3.05),"wood","timber",0.,anchor,2.4)
-				h.part(box,UP*.246,Vector3(1.05,.05,3.11),"brass")
-				h.part(box,UP*.263,Vector3(.961,.046,3.05),"bark")
 				for k in 4:
-					var root=center+D*(k-1.5)*.697+UP*.53
+					var base=center+D*(k-1.5)*.765
+					var anchor=h.floor_below(base) if floor_y==0. else deck_at(base+UP*.2)
+					var box=item(h,base+UP*.256,Vector3(1.,.51,.76),"wood","timber",0.,anchor,4.2)
+					h.part(box,UP*.246,Vector3(1.05,.05,.764),"brass")
+					h.part(box,UP*.263,Vector3(.961,.046,.761),"bark")
+					var root=base+UP*.53
 					cluster(h,root,1.12+rng.randf()*1.14,box.id,(i+k)%4,k==2 and i%2==1)
 		for j in 4:
 			var z=(j-1.5)*6.4
 			var root=Vector3(side*(3.25 if j!=0 else 3.04),0.,z if j!=0 else -6.86)
 			if side==1 and j==2: root.x+=.035
 			if j==3: root=Vector3(4.56*side,3.2,11.38)
-			var plinth=item(h,root+UP*.316,Vector3(1.21,.632,1.74),"wood","timber",0.,deck_at(root+UP*.16) if j==3 else -1,2.84)
+			var plinth=item(h,root+UP*.316,Vector3(1.21,.632,1.74),"wood","timber",0.,deck_at(root+UP*.16) if j==3 else -1,5.08)
 			for k in [-1,1]:
 				h.part(plinth,UP*k*.238,Vector3(1.277,.081,1.798),"burnished")
 				h.part(plinth,X*k*.613,Vector3(.028,.48,1.71),"rib")
@@ -270,7 +278,7 @@ func garden(h):
 		cluster(h,terrace_pot.p+UP*.38,1.44,terrace_pot.id,0,true)
 	for i in [0,3,6,9,12,15]:
 		var deck=h.sections[bridges[i]]
-		creeper(h,deck.p+signf(deck.p.z+9.6)*D*.41,deck.id,rng.randf_range(.62,1.17),.83)
+		creeper(h,deck.p+signf(deck.p.z+9.6)*D*.215,deck.id,rng.randf_range(.62,1.17),.83)
 
 func build(h):
 	arcade(h)
@@ -280,6 +288,11 @@ func build(h):
 	lattice(h)
 	ironwork(h)
 	index_walkways()
+	for post in terrace_posts:
+		var support=deck_at(post.foot)
+		h.depend(post,[support])
+		join(post.id,support)
+	join_decks(h)
 	routes.setup(self)
 	garden(h)
 	for side in [-1,1]: downpour(h,Vector3(side*10.1,10.1,0.),Vector2(.6,38.),610)
@@ -300,6 +313,7 @@ func downpour(h,p,extent,count,bottom=0.):
 	var mi=MultiMeshInstance3D.new()
 	mi.multimesh=drops
 	mi.material_override=rain
+	mi.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	mi.position=p
 	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb=AABB(Vector3(-extent.x*.5-.18,-p.y-.18,-extent.y*.5),Vector3(extent.x+.36,p.y+.36,extent.y))
@@ -359,7 +373,21 @@ func ripple(h,p,force,source):
 			h.game.effects.puff(p,Vector3(rng.randf()-.5,1.12,rng.randf()-.5)*amount,.24*amount,Color(.42,.81,.98,.44),.34)
 		return
 
+func protect_blast(s):
+	return s.kind=="fitout" and s.finish in ["timber","banister","frame","beam","trunk"]
+
 func blast(h,p):
+	# A compact break surrounded by weaker wear, measured against the
+	# actual member rather than its centre, including long sloping parts.
+	for s in h.sections.values():
+		if not protect_blast(s) or not h.sections.has(s.id): continue
+		var distance=(s.body.to_local(p).abs()-s.size*.5).max(Z).length()
+		if distance>2.65: continue
+		s.hp-=10.4*pow(1.-distance/2.65,1.4)
+		if s.hp>0.: continue
+		var impulse=(p.direction_to(s.p)+UP*.21).normalized()
+		if s.finish=="trunk": begin_fall(h,s,impulse,s.contents)
+		else: h.remove_section(s.id,s.p,impulse,true)
 	for wet in wet_spots:
 		if wet.radius>.4 and p.distance_to(wet.point)<4.:
 			ripple(h,wet.point.lerp(p*Vector3(1,0,1),.085),29.,"blast")
@@ -368,6 +396,7 @@ func blast(h,p):
 			return
 
 func tick(h,dt):
+	if not disturbed.is_empty(): settle_spans(h)
 	super.tick(h,dt)
 	if redirected:
 		redirected=false
@@ -418,36 +447,6 @@ func tick(h,dt):
 	floors.set_shader_parameter("puddles",data)
 
 
-# Spatial buckets are shared by falling leaves, the rain and the path graph.
-# The sweep uses the actual plane of each ramp and spans the glass inset.
-func index_walkways():
-	for s in walkways.values():
-		var extent=(s.body.basis*s.size).abs()*.5+Vector3(.09,.0,.09)
-		for x in range(floori(s.p.x-extent.x),floori(s.p.x+extent.x)+1):
-			for z in range(floori(s.p.z-extent.z),floori(s.p.z+extent.z)+1):
-				var key=Vector2i(x,z)
-				if not walk_cells.has(key): walk_cells[key]=[]
-				walk_cells[key].append(s.id)
-
-func walk_height(s,p):
-	if s.has("pane"): return s.p.y+.009
-	var normal=s.body.basis.y
-	return s.p.y+(s.size.y*.5-normal.z*(p.z-s.p.z))/normal.y
-
-func deck_at(p):
-	var best=0.
-	var id=-1
-	for key in walk_cells.get(Vector2i(floori(p.x),floori(p.z)),[]):
-		var s=walkways.get(key)
-		if not s: continue
-		var height=walk_height(s,p)
-		if height<=best or p.y<height-.006: continue
-		var local=s.body.to_local(Vector3(p.x,height,p.z)).abs()
-		if local.x>s.size.x*.5+.004 or local.z>s.size.z*.5+.004 or local.y>s.size.y*.5+.004: continue
-		best=height
-		id=s.id
-	return id
-
 func catch_scrap(_h,a,prev_y):
 	if prev_y<.065: return -1
 	var p=a[2]
@@ -460,6 +459,7 @@ func catch_scrap(_h,a,prev_y):
 
 func lost_section(h,s):
 	super.lost_section(h,s)
+	lost_span(s.id)
 	if walkways.erase(s.id):
 		clear_tile(s.id)
 		redirected=true
@@ -473,7 +473,7 @@ func splinters(h,p,n,burst):
 
 func strike(h,s,p,n,energy):
 	if s.finish in ["timber","banister","vessel"]:
-		s.hp-=clampf(sqrt(energy),.84,2.24)
+		s.hp-=clampf(sqrt(energy)*.79,.55,2.24)
 		if s.hp<=0.: h.remove_section(s.id,p,n,false)
 		elif s.finish=="vessel": h.game.effects.chips(p,n,.87,false)
 		else:
@@ -507,15 +507,24 @@ func release(h,s,p,n,chain):
 			f.drop_part(s,["terra",-1,m],n)
 		h.game.sound.at("chinks",p,-3.,.69,true)
 		return
-	if s.finish=="trunk":
-		for k in 6:
-			var size=Vector3(.32,s.size.y/6.,.32)
-			var m=s.body.transform*Transform3D(Basis.from_scale(size),UP*(k-2.5)*size.y)
-			f.drop_part(s,["stem",-1,m],n)
+	if s.finish=="trunk" or (s.finish in ["frame","beam"] and s.size.y>1.27 and s.size.x<.4):
+		var tree=s.finish=="trunk"
+		var count=clampi(ceili(s.size.y/(.62 if tree else .89)),2,12)
+		var lower=-s.size.y*.5
+		for k in count:
+			var upper=s.size.y*.5 if k==count-1 else s.size.y*((k+1+rng.randf_range(-.21,.21))/count-.5)
+			var size=Vector3(s.size.x,(upper-lower)*.98,s.size.z)
+			var m=s.body.transform*Transform3D(Basis.from_scale(size),UP*(upper+lower)*.5)
+			f.drop_part(s,[s.parts[0][0],-1,m],n)
+			lower=upper
+		if not tree:
+			f.metal_contact(p,n,9)
+			h.game.sound.surface("iron",p,.83,chain,h.clock)
+			return
 		splinters(h,p,n,true)
 	elif s.finish in ["timber","banister"]:
 		timber_losses+=1
-		splinters(h,p,n,true)
+		splinters(h,p,n,not chain)
 		if s.finish=="banister":
 			rail_losses+=1
 			f.drop_part(s,s.parts[0],n)
@@ -523,9 +532,14 @@ func release(h,s,p,n,chain):
 			h.game.sound.surface("iron",p,.67,true,h.clock)
 		else:
 			h.game.sound.at("impact_low",p,-6.,.92,true)
-			var rows=clampi(ceili(s.size.z/.39),2,5)
+			if not chain:
+				split_wood(h,s,p,n)
+				return
+			# Unloaded neighbours split into two halves along the grain.
+			var rows=clampi(ceili(s.size.z/.48),1,5)
+			var cut=clampf(s.body.to_local(p).x/s.size.x,-.225,.225)
 			for j in rows:
-				var seam=s.size.x*rng.randf_range(-.29,.29)
+				var seam=s.size.x*(cut+rng.randf_range(-.16,.16))
 				for side in [-1,1]:
 					var width=s.size.x*.5-side*seam
 					var size=Vector3(width*.967,s.size.y*.84,s.size.z*.94/rows)

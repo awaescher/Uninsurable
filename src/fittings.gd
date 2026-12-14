@@ -24,10 +24,14 @@ func install(h):
 		if host.kind in ["halo","hanger"] or (host.kind=="glass" and not host.has("pane")): continue
 		var lights=[]
 		var kept=[]
+		var strips=[]
 		for index in host.parts.size():
 			var part=host.parts[index]
 			var tr=part[2]
 			var size=tr.basis.get_scale().abs()
+			if h.layout==1 and host.kind=="pillar" and part[0] in ["bronze","slate"] and size.y>1.5:
+				strips.append(part)
+				continue
 			var trim=host.kind in ["bay","roof","wall","frame","desk","lift"] and part[0] in ["iron","slate","bronze","alloy"]
 			var longest=size[size.max_axis_index()]
 			var cross_section=size.x*size.y*size.z/longest
@@ -53,6 +57,14 @@ func install(h):
 				lights.append(fitting)
 				total+=1
 		host.parts=kept
+		if not strips.is_empty():
+			# Keep these in the existing batch. A removable tail preserves the
+			# indices of every collision panel on standing and fallen posts.
+			host.trim_start=kept.size()
+			host.anchors={}
+			for i in kept.size():
+				if h.structure_model.faces.masonry.slab(kept[i]): host.anchors[i]=[]
+			host.parts.append_array(strips)
 		host.erase("casings")
 		if lights.is_empty(): continue
 		for node in host.body.get_children():
@@ -156,8 +168,27 @@ func attach(host,index,s):
 	host.anchors[index].append([s.id,uv])
 	s.support_count=s.get("support_count",0)+1
 
+func release_strips(h,host,index,panel):
+	var face=host.parts[index]
+	# A whole shaft can transfer to the moving assembly with its skin intact.
+	if panel==null and (face.size()==3 or not face[3].loose): return
+	var frame=face[2]
+	var inverse=frame.affine_inverse()
+	for i in range(host.parts.size()-1,host.trim_start-1,-1):
+		var strip=host.parts[i]
+		var at=inverse*strip[2].origin
+		if absf(at.x)>.51 or absf(at.z)>.5: continue
+		if panel!=null:
+			var uv=Vector2(clampf(at.x+.5,.012,.988),.5)
+			if h.game.effects.cutting.depth_at(panel.sides.get(5,{}),uv)<panel.size.z-.0005: continue
+		h.hide_part(strip)
+		h.game.effects.drop_part(host,strip,frame.basis.z.normalized())
+		host.parts.remove_at(i)
+		if host.has("rest_origins"): host.rest_origins.remove_at(i)
+
 func loss(h,host,index,panel=null):
 	if not host.has("anchors") or not host.anchors.has(index): return
+	if host.has("trim_start"): release_strips(h,host,index,panel)
 	for entry in host.anchors[index]:
 		if not h.sections.has(entry[0]): continue
 		if panel!=null and h.game.effects.cutting.depth_at(panel.sides.get(5,{}),entry[1])<panel.size.z-.0005: continue

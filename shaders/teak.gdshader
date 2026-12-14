@@ -2,6 +2,7 @@ shader_type spatial;
 // Boards are laid out in rest coordinates. The grain follows detached pieces.
 uniform sampler2D burl : repeat_enable,filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
+instance uniform vec4 stone_origin = vec4(0.0);
 uniform bool trunk=false;
 uniform vec4 upper_wet[24];
 uniform int wet_count=0;
@@ -12,7 +13,7 @@ varying float seed;
 void vertex() {
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	local=VERTEX*vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
-	seed=dot(INSTANCE_CUSTOM.xyz,vec3(.31,.67,.168));
+	seed=dot(stone_origin.w>.5 ? stone_origin.xyz : INSTANCE_CUSTOM.xyz,vec3(.31,.67,.168));
 	norm=NORMAL;
 }
 void fragment(){

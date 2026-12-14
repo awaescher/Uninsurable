@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley,specular_schlick_ggx;
 #include "res://shaders/library_oak.gdshaderinc"
+instance uniform vec4 stone_origin = vec4(0.0);
 uniform sampler2D fibres: repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 position;
 varying vec3 face;
@@ -10,7 +11,7 @@ void vertex(){
     extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
     position=VERTEX*extent;
     face=NORMAL;
-    phase=fract(dot(INSTANCE_CUSTOM.xyz,vec3(.362,.861,.214)));
+    phase=fract(dot(stone_origin.w>.5 ? stone_origin.xyz : INSTANCE_CUSTOM.xyz,vec3(.362,.861,.214)));
 }
 void fragment(){
     vec3 n=abs(face);

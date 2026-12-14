@@ -96,6 +96,7 @@ func apply(h,edge,power,scatter,source):
 			if uv.y<.0 or uv.y>1.: continue
 			var cell=Vector3i((uv.clampf(0.,.9999)*dim).floor())
 			faces.masonry.release_cell(h,host,panel,a[2],cell,edge.n)
+		faces.masonry.finish_cut(h,host,panel,a[2],edge.n)
 		faces.dirty[panel.node.get_instance_id()]=panel
 		if host.get("severed",false): h.remove_section(host.id,edge.p,edge.n,false)
 		break
@@ -137,6 +138,7 @@ func bore(h,s,p,n,d):
 					var nearest=Geometry3D.get_closest_point_to_segment(site,p,end)
 					if site.distance_squared_to(nearest)>.077: continue
 					faces.masonry.release_cell(h,s,panel,frame,cell,n if site.distance_to(p)<length*.5 else outward)
+		faces.masonry.finish_cut(h,s,panel,frame,n)
 		faces.dirty[panel.node.get_instance_id()]=panel
 		var exit=facing(h,s,end,outward)
 		if exit>=0:

@@ -1,0 +1,148 @@
+extends SceneTree
+# Test the core independently of the face material. The regular core suite also
+# exercises complete impacts through the cladding using the live game camera.
+var failed=false
+var count=0
+
+func _initialize():
+	run.call_deferred()
+
+func expect(ok,label):
+	count+=1
+	if not ok:
+		failed=true
+		printerr("FAIL ",label)
+
+func core_hit(h,s,strong):
+	h.expose_core(s)
+	var faces=h.structure_model.faces
+	faces.masonry.split(s)
+	var a=s.parts[0]
+	var t=a[2]
+	var dims=a[3].grid if a.size()>3 else Vector3i((t.basis.get_scale().abs()/.224).ceil())
+	var col=dims.x>>1
+	var row=dims.y>>1
+	var x=(col+.5)/dims.x-.5
+	var y=(row+.5)/dims.y-.5
+	var pos=t*Vector3(x,y,.498)
+	h.hit(s.id,pos,Vector3.BACK,5.25 if strong else 2.1,false,"cleave" if strong else "",Vector3.BACK,0)
+	faces.flush()
+	var panel=a[3]
+	var depth=0
+	for z in range(dims.z-1,-1,-1):
+		if not panel.voids.has(Vector3i(col,row,z)): break
+		depth+=1
+	print("layout ",h.layout," strong ",strong," grid ",dims," depth ",depth," removed ",panel.voids.size())
+	expect(depth==mini(dims.z,5 if strong else 3),"channel length")
+	expect(panel.voids.size()>depth if strong else panel.voids.size()==depth,"width")
+	expect(h.sections.has(s.id) and not s.get("severed",false),"rim carries the load")
+	var from=t*Vector3(x,y,.505)
+	var to=t*Vector3(x,y,-.505)
+	if depth<dims.z:
+		expect(h.game.ray(from,to,1).get("collider")==s.body,"rear wall retains collision")
+	for i in 4:
+		var r=h.game.ray(from,to,1)
+		if r.is_empty() or r.collider!=s.body: break
+		h.surface_hit(r,2.1,false,"",Vector3.BACK)
+		faces.flush()
+	expect(h.game.ray(from,to,1).is_empty() and h.game.ray(to,from,1).is_empty(),"opening both ways")
+	var visible=Transform3D(Basis.from_scale(panel.size),Vector3.ZERO)*panel.node.mesh.get_faces()
+	expect(not visible.is_empty() and panel.collider.shape.get_faces()==visible,"mesh and shell coincide")
+	expect(h.sections.has(s.id) and h.game.effects.shafts.is_empty(),"through hole without toppling")
+
+func passage(game,pose):
+	var point=pose*Vector3(0.,.0625,0.)
+	var reach=pose.basis.z*.505
+	return game.ray(point+reach,point-reach,1).is_empty() and game.ray(point-reach,point+reach,1).is_empty()
+
+func fall(h,low):
+	var above=h.sections.values().filter(func(s):return s.kind=="pillar" and s.p.distance_to(low.p+Vector3.UP*1.6)<.01)[0]
+	core_hit(h,above,false)
+	var opening=above.body.transform.affine_inverse()*above.parts[0][2]
+	expect(passage(h.game,above.parts[0][2]),"open upper course")
+	var faces=h.structure_model.faces
+	var masonry=faces.masonry
+	var core=low.parts[0]
+	var panel=core[3]
+	var island=Vector3i(0,5,0)
+	for delta in [Vector3i.RIGHT,Vector3i.BACK,Vector3i.DOWN,Vector3i.UP]:
+		masonry.release_cell(h,low,panel,core[2],island+delta,Vector3.BACK)
+	masonry.finish_cut(h,low,panel,core[2],Vector3.BACK)
+	expect(panel.voids.has(island) and not low.get("severed",false),"loose corner drops from the intact shaft")
+	# A stepped cut leaves solid cells in every row. Only the last connecting
+	# cell breaks the load path across the step.
+	var last=Vector3i(0,1,0)
+	for x in panel.grid.x:
+		for z in panel.grid.z:
+			var cell=Vector3i(x,1 if x<3 else 2,z)
+			if cell!=last: masonry.release_cell(h,low,panel,core[2],cell,Vector3.BACK)
+	masonry.finish_cut(h,low,panel,core[2],Vector3.BACK)
+	expect(not low.get("severed",false),"remaining connection on a staggered row")
+	var point=core[2]*((Vector3(last)+Vector3.ONE*.5)/Vector3(panel.grid)-Vector3.ONE*.5)
+	h.hit(low.id,point,Vector3.BACK,2.1,false,"",Vector3.BACK,0)
+	expect(not h.sections.has(low.id) and h.game.effects.shafts.size()==1,"staggered cut releases upper shaft")
+	if h.game.effects.shafts.is_empty(): return
+	var shaft=h.game.effects.shafts[0]
+	var y=shaft.carrier.position.y
+	for i in 25: await physics_frame
+	expect(shaft.carrier.position.y<y-.1 and shaft.angle==0. and not shaft.settled,"vertical drop")
+	expect(passage(h.game,shaft.landing[0].global_transform*opening),"opening while dropping")
+	for i in 40: await physics_frame
+	expect(shaft.settled and is_zero_approx(shaft.surface_y),"contact before rotation")
+	for i in 40: await physics_frame
+	expect(shaft.angle>0. and shaft.carrier.collision_layer!=0,"tilt with live shapes")
+	expect(passage(h.game,shaft.landing[0].global_transform*opening),"opening while tipping")
+	for i in 360:
+		if h.game.effects.shafts.is_empty(): break
+		await physics_frame
+	expect(h.game.effects.shafts.is_empty() and not h.game.effects.wrecks.is_empty(),"settled wreck")
+
+	var landed=h.sections.values().filter(func(s):return s.kind=="wreck" and s.rest_center==above.p)
+	expect(landed.size()==1 and passage(h.game,landed[0].parts[0][2]),"opening after impact")
+
+func pool(h):
+	var fx=h.game.effects
+	var post=h.sections[h.spa.piers[9]]
+	var count_before=h.spa.water.counts.debris
+	fx.detonate(post.p+Vector3.LEFT*1.1)
+	expect(fx.shafts.size()==1 and not fx.shafts[0].settle_first,"close blast triggers a direct tip")
+	for i in 410:
+		if fx.shafts.is_empty(): break
+		await physics_frame
+	var wet=false
+	var dry=false
+	for id in fx.wrecks:
+		if not h.sections.has(id): continue
+		var wreck=h.sections[id]
+		var floor_id=h.floor_below(wreck.p)
+		var water=h.sections[floor_id].get("wet",false)
+		wet=wet or water
+		dry=dry or not water
+		expect(wreck.get("natural",false) and absf(wreck.p.y-wreck.size.x*.5-h.paving_height(wreck.p,floor_id))<.1,"travertine rests on its own surface")
+	expect(wet and dry and fx.shafts.is_empty(),"one shaft lands across the pool edge")
+	expect(h.spa.water.counts.debris>count_before,"landing disturbs the pool")
+
+func run():
+	var args=OS.get_cmdline_user_args()
+	if "--smoke" not in args or "--menu" not in args:
+		quit(1)
+		return
+	var game=load("res://scenes/atrium.tscn").instantiate()
+	root.add_child(game)
+	game.test_type="columns_check"
+	game.mode=1
+	for layout in [1,2,3,4,5,6,0]:
+		game.layout=layout
+		game.start()
+		await physics_frame
+		var h=game.hall
+		var posts=h.encounters.posts
+		expect(posts.size()>=2,"test courses present")
+		var low=h.sections[posts[0]]
+		core_hit(h,low,false)
+		core_hit(h,h.sections[posts[1]],true)
+		if layout==2: await pool(h)
+		if layout==0: await fall(h,low)
+	game.exit_code=1 if failed else 0
+	if not failed: print("COLUMNS OK ",count," checks")
+	game.shutdown()

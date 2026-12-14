@@ -100,7 +100,7 @@ func pair(parent):
 	flecks.multimesh=drops
 	flecks.material_override=spray
 	for node in [cloud,flecks]:
-		node.layers=2
+		node.layers=preload("res://src/render_layers.gd").MIST
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(node)
 	return {"nodes":[cloud,flecks],"age":0.,"life":.4}

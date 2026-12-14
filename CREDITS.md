@@ -4,7 +4,7 @@
 
 [**Noto Sans CJK JP Regular**](https://github.com/notofonts/noto-cjk/blob/main/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf) © 2014–2021 Adobe (http://www.adobe.com/). Distributed under the [SIL Open Font License 1.1](i18n/OFL.txt). The game uses a renamed subset, `i18n/UninsurableUI.otf`, for interface fallback and signs. The source font SHA-256 is `68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5`. To regenerate the subset after editing the translations, run `python3 tools/subset_font.py NotoSansCJKjp-Regular.otf` with fontTools (tested with 4.69.1).
 
-The logo, floor plan, screenshots and animation are project work. The pictures in the README are staged Godot captures. In 0.9.7 the lobby sequence uses the game's surface damage, lights and falling debris. The 601 game files in `art/` match version 0.9.6.
+The logo, floor plan, screenshots and animation are project work. The pictures in the README are staged Godot captures. In 0.9.7 the lobby sequence uses the game's surface damage, lights and falling debris. Through 0.9.8 the 601 files in `art/`, including import settings, matched version 0.9.6. In 0.9.8 the project added procedural bindings in `src/archive.gd` and `shaders/spines.gdshader`. The new split boards use the existing project textures and wood shaders in `src/venue.gd`, `shaders/teak.gdshader` and `shaders/library_joinery.gdshader`.
 
 ## Architecture, characters and sound design
 
@@ -14,6 +14,16 @@ The levels, props, rigs and motion are built in the project. The references for 
 * The stone and water in Therma use the existing Concrete Wall 006 maps and mineral texture, procedural cracks, caustics and waves. The office skyline, screens, fabric, paper, grass and glass use custom shaders and geometry. `art/pumice.tres` is the project's procedural noise field for dust, mist and vapor.
 * `tools/rig.py`, `models.py`, `props.py`, `hands.py` and `field.py` generate the characters, skins, gloves and equipment. An early experiment used meshes by Mint. The shipped characters were built independently. Animation is computed in the game.
 * The project's own sound generators include `tools/forge.py`, `contacts.py`, `door.py`, `field_audio.py`, `skim.py`, `water.py`, `folio.py` and `venues.py`. They produce music, ambience, door and impact sounds, room responses, movement and time effects, `skim`, `wade`, `splash`, `surge`, `folio`, `felt`, `veneer`, `rainhouse`, `thunder` and `pulse`. The 16-second club loop is an original composition. The remaining contributions are listed below.
+
+## Character work in 0.9.9
+
+* The Uninsurable project made the 3D geometry, weights and motion with Blender and Godot. `tools/rig.py`, `tools/tailoring.py` and `tools/undead.py` replace `art/visitor.glb` and the four sets `art/usher*.glb`, `art/sentinel*.glb`, `art/hollow*.glb` and `art/feral*.glb`. Each set includes the regular body and the ElbowL, ElbowR, KneeL, KneeR, Spine and Multi variants. `tools/portraits.py` produces `art/portrait_0.glb` through `art/portrait_5.glb`. These original meshes have no separate stock model license.
+* [OpenAI image generation](https://openai.com/) in Codex generated the original six fictional male faces for this project in `art/portraits.png`. The output is used under the applicable OpenAI terms. The repository records the exact prompt and checksum in `tools/portraits.md`. The shader maps the original image onto the human heads and blends it with procedural pigment. The two creatures use project geometry, vertex colours and procedural surface detail. `src/rig.gd` and `shaders/skin.gdshader` reuse the project's mineral noise and the two CC0 fabric sets credited below.
+* `tools/vocal_motion.py` derives jaw animation in `src/vocal_motion.gd` from the existing recordings in `art/voices/`. Their authors and licenses are listed in the voice credits below. The sound files are unchanged.
+
+## Character motion and import in 0.9.10
+
+The Uninsurable project implemented procedural foot placement, gaze and turns in `src/footwork.gd`, `src/attention.gd` and `src/rig.gd`. The Godot import settings for the four Spine and four Multi meshes above and the Hollow and Feral ElbowL meshes preserve their original disconnected geometry at all distances. The source models, textures, animation inputs and audio are unchanged. This work adds no third-party assets.
 
 ## Surface maps
 

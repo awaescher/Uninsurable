@@ -271,13 +271,24 @@ func verify_surface(g):
 	var original=post.integrity
 	for i in 8: h.hit(post.id,pos+Vector3.DOWN*.56,Vector3.BACK,1.54)
 	check(is_equal_approx(original,post.integrity),"different heights do not pool pillar damage")
-	var steps=0
-	while h.sections.has(post.id) and steps<380:
-		h.hit(post.id,pos,Vector3.BACK,1.54)
-		steps+=1
-	var severed=post.get("section_loss",0.)>=.88 and post.get("severed",false)
-	check(severed and steps>35 and steps<380,"progressive loss of bearing section (%d test cycles)"%steps)
-	check(not h.sections.has(post.id) and h.roof_loss==0,"slab failure is delayed")
+	# Repeated chips must not migrate across the course after the local
+	# patch is empty. Then cut a full row leaving one connected strut.
+	for i in 48: h.hit(post.id,pos,Vector3.BACK,1.54)
+	check(h.sections.has(post.id) and not post.get("severed",false),"fixed surface contact does not erode distant material")
+	var core=post.parts[0]
+	var panel=core[3]
+	var row=2
+	var last=Vector3i(0,row,0)
+	for x in panel.grid.x:
+		for z in panel.grid.z:
+			var cell=Vector3i(x,row,z)
+			if cell!=last: surface.masonry.release_cell(h,post,panel,core[2],cell,Vector3.BACK)
+	surface.masonry.finish_cut(h,post,panel,core[2],Vector3.BACK)
+	check(post.section_loss>.88 and not post.get("severed",false),"a single connected strip still carries the upper courses")
+	var final_point=core[2]*((Vector3(last)+Vector3.ONE*.5)/Vector3(panel.grid)-Vector3.ONE*.5)
+	h.hit(post.id,final_point,Vector3.BACK,1.54,false,"",Vector3.BACK,0)
+	check(post.get("severed",false) and not h.sections.has(post.id) and h.roof_loss==0,"only a broken load path releases the shaft before the roof")
+	check(g.effects.shafts.any(func(shaft):return shaft.settle_first and shaft.angle==0.),"severed shaft starts upright")
 	var feet=0
 	var safe=true
 	for k in h.structure_model.rests:
@@ -2121,8 +2132,15 @@ func debris_test(g,n):
 			pillar_mark(g,c,Vector3.LEFT,.31,1.17,1.54)
 			check(spray.active.size()==1 and spray.active[0].spray.multimesh.instance_count==spray.COUNTS[g.quality],"pillar hit makes full airborne fan")
 			var puff=spray.active[0]
-			check(puff.cloud.layers==2 and puff.spray.visible and puff.normal.dot(Vector3.LEFT)>.99,"volume and fragments aligned to hit")
+			check(puff.cloud.layers==preload("res://src/render_layers.gd").MIST and puff.spray.visible and puff.normal.dot(Vector3.LEFT)>.99,"volume and fragments aligned to hit")
 			flags.dust=puff
+			var mist=puff.cloud.layers
+			var mask=preload("res://src/render_layers.gd").SURFACES
+			var puff_layers=fx.powder.jets.back().box.layers
+			check((mist&mask)==0 and (puff_layers&mask)==0 and (mist&g.camera.cull_mask)!=0 and (mist&g.mirror_cam.cull_mask)==0,"both stone clouds visible without picking up surface marks")
+			fx.puff(point,Vector3.ZERO,1.,Color.WHITE,.2)
+			var smoke=fx.smoke.back()[0].layers
+			check((smoke&mask)==0 and (smoke&g.camera.cull_mask)!=0 and (smoke&g.mirror_cam.cull_mask)!=0,"billboard smoke visible in both views without surface marks")
 			g.player.always_on=true
 		182:
 			check(mix.mixed[0]>=1001,"cooldown keeps the final tap")
@@ -3396,11 +3414,11 @@ func district_film(g,n):
 				h.hit(s.id,s.p,Vector3.BACK,15.)
 	elif g.layout==5:
 		if n>=69:
-			eye=Vector3(-1.7,2.14,12.42-(n-69)*.038)
-			target=Vector3(2.94,1.35,6.85)
+			eye=Vector3(1.7,2.14,12.42-(n-69)*.038)
+			target=Vector3(-2.94,1.35,6.85)
 			if n==76:
 				var s=h.sections[v.hero.shelf]
-				h.hit(s.id,s.p,Vector3.BACK,8.)
+				g.effects.detonate(s.p+Vector3.BACK*1.72)
 		if n>=193:
 			eye=Vector3(1.23,4.8,10.72-(n-193)*.043)
 			target=Vector3(-3.1,4.74,2.1)
@@ -3503,14 +3521,26 @@ func district_test(g,n):
 				check(v.falling.has(tree.id) and tree.contents.size()==17,"tree pivots with full crown")
 				v.next_storm=v.clock+.05
 			elif layout==5:
-				check(v.stacks.size()==12 and v.galleries.size()==48 and v.sun.shadow_enabled,"twelve stacks and three storeys with sunlight")
+				check(v.stacks.size()==20 and v.galleries.size()==48 and v.sun.shadow_enabled,"twenty stacks and three storeys with sunlight")
 				var shelf=h.sections[v.hero.shelf]
 				flags.first=shelf.p
 				var book=h.sections[shelf.contents[2]]
+				var front=book.p+Vector3.BACK*.4
+				var rear=book.p-Vector3.BACK*.4
+				check(g.ray(front,rear,1).get("collider")==book.body,"intact row collision")
 				h.hit(book.id,book.p,Vector3.BACK,1.)
 				check(v.pages>30 and not h.sections.has(book.id) and v.falling.is_empty(),"one row sheds paper, frame survives")
-				h.hit(shelf.id,shelf.p,Vector3.BACK,8.)
-				check(v.falling.has(shelf.id),"case pivots")
+				check(g.ray(front,rear,1).is_empty() and g.ray(rear,front,1).is_empty(),"book opening both ways")
+				var board=h.sections[shelf.boards[3][1]]
+				for i in 4: h.hit(board.id,board.p,Vector3.BACK,1.)
+				check(not h.sections.has(board.id) and not h.sections.has(shelf.books[3][1]) and h.sections.has(shelf.boards[3][2]),"local fracture only releases books on their own board")
+				for k in [0,2]:
+					var tip=h.sections[shelf.boards[4][k]]
+					for i in 4: h.hit(tip.id,tip.p,Vector3.BACK,1.)
+				check(not h.sections.has(shelf.boards[4][1]) and not h.sections.has(shelf.books[4][1]),"unsupported centre falls with books")
+				check(v.falling.is_empty() and h.sections.has(shelf.id),"ordinary damage does not tip the case")
+				g.effects.detonate(shelf.p+Vector3.BACK*1.72)
+				check(v.falling.has(shelf.id),"blast starts case pivot")
 				p.position=Vector3(6.91,.068,9.12)
 				press_test_key(KEY_S,true)
 			else:
@@ -3558,7 +3588,7 @@ func district_test(g,n):
 				p.velocity=Vector3.ZERO
 				press_test_key(KEY_W,true)
 			else:
-				check(v.broken>=25 and v.dark_tiles>=5 and v.flow<.9 and v.flow>.65,"broken shelf and local loss of LED feed")
+				check(v.broken==9 and h.sections.has(v.bottles[28]) and v.dark_tiles>=5 and v.flow<.9 and v.flow>.65,"broken shelf and local loss of LED feed")
 				check(v.sparks>=5 and v.stage.size()+v.dark_tiles==40,"stage loses power per tile")
 		197:
 			if layout!=4:
@@ -3656,7 +3686,9 @@ func winter(g,n):
 	if n==670:
 		press_test_key(KEY_D,false)
 		check(p.position.y>3.11 and p.position.x>4.65,"cross intact glass bridge")
-		p.position=Vector3(1.,6.48,17.)
+		# Land audibly above an opaque deck. A silent teleport no longer
+		# gives the walker a destination through the ceiling.
+		p.position=Vector3(1.,6.94,17.)
 		p.velocity=Vector3.ZERO
 		flags.walker=g.spawn(0,Vector3(6.11,.08,17.1))
 		flags.walker.cooldown=100.
@@ -3684,6 +3716,10 @@ func winter(g,n):
 			flags.glass[id]=[q,axis,key]
 		check(h.glazing.punctures==7 and h.glazing.released>0,"local fracture in seven types")
 	if n==1825:
+		flags.island=v.deck_at(Vector3(-5.76,3.55,2.2))
+		flags.island_center=h.sections[flags.island].p
+		for neighbor in v.joints[flags.island].duplicate():
+			if h.sections.has(neighbor): h.remove_section(neighbor,h.sections[neighbor].p,up,false)
 		for id in flags.glass:
 			var data=flags.glass[id]
 			var q=data[0]
@@ -3713,11 +3749,17 @@ func winter(g,n):
 		check(v.broken_leaves==1 and v.broken_boughs==1 and v.scraps.has("cutleaf"),"separate frond and trailing leaves")
 		var step=v.flights[0].parts[2]
 		h.remove_section(step,h.sections[step].p,up,false)
+		var edge=v.flights[0].sides[2]
+		h.remove_section(edge,h.sections[edge].p,up,false)
 		check(not v.routes.supported_by.has(step),"lost ramp removed from routes")
 		for id in v.windows.bridge:
 			if h.sections.has(id): h.remove_section(id,h.sections[id].p,Vector3.DOWN,false)
 		p.position=Vector3(.34,3.27,-9.6)
 	if n==1900:
+		check(not h.sections.has(flags.island) and v.released_spans>0 and v.deck_at(Vector3(-5.76,3.55,3.4))>=0,"unsupported island drops, adjacent gallery remains")
+		var high=flags.island_center+up*.15
+		var low=flags.island_center-up*.15
+		check(g.ray(high,low,1).is_empty() and g.ray(low,high,1).is_empty(),"lost island clears collision from both sides")
 		check(p.position.y<1.,"fall through missing glass")
 		check(v.leaks[flags.roof].landing<0 and v.wet_spots.size()>0,"rain reaches ground after deck fails")
 		check(v.rail_losses>0,"lost stair drops handrail")
