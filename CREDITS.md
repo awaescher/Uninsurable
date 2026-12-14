@@ -98,3 +98,5 @@ The Unreal variant bundles the unmodified Godot 4.7.2 release runtime as `Conten
 [Godot Engine](https://godotengine.org/) 4.7.2. See the [MIT license and notices for bundled components](https://godotengine.org/license/).
 
 In 0.9.12 the project adapts the window and diffuser patterns from `src/hall.gd` and the stone, metal and pane shading in `shaders/` to Unreal material graphs in `Unreal/Tools/materials.py`. The updated surfaces reuse the credited stone, marble, concrete, metal, leather and mineral textures. The hemisphere used for room fill is generated in `Unreal/Source/Uninsurable/SceneLights.cpp`. No additional third-party assets are included.
+
+In 0.9.13, the project adapts its own water and book shaders (`shaders/bath_water.gdshader`, `shaders/thermal.gdshaderinc` and `shaders/spines.gdshader`) for Unreal in `Unreal/Tools/materials.py`. The cut surfaces, floors and carpets reuse the concrete, marble and herringbone scans credited above. The new dust, splash, spark and debris effects in `src/ue_particles.gd` use project geometry and procedural masks. No third-party assets were added or replaced.

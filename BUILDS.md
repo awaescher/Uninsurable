@@ -1,5 +1,28 @@
 # Uninsurable · Build log
 
+## 0.9.13 · Vault the wreckage
+
+### New
+
+- Sprint and jump to clear a freestanding waist-high obstacle. A full standing capsule and both feet must fit. A falling block can interrupt the crossing. A jump pressed up to 120 ms before landing carries into the next stride, including in slow motion. Footfalls follow distance travelled and the camera settles with the body.
+- Ground-floor crowds check for new obstructions, holes and other characters before committing to a route. Low chips are still walkable. Stairs, galleries and pool exits keep their dedicated routing.
+- Broken surfaces have irregular shoulders and exposed aggregate in both renderers. Unreal now draws tumbling flakes, directional bursts, layers of soft dust, cooling sparks and moving water crowns from the simulation.
+- In Unreal, Therma sends up to 16 simultaneous surface disturbances to a displaced water mesh. Individual pool lights project moving caustics on stone. The water and animated materials follow simulation time and freeze in photo mode.
+- High and Ultra use rectangular ceiling lights in Lobby, Atrium and Folio. Each room has a separate shadow grade. Ultra uses faster Lumen light updates and front-layer reflections when Lumen is active. New material detail includes worn stone, etched panes, polished floors, woven carpets and varied bindings in Archive.
+
+### Try it
+
+1. Approach an isolated low obstacle at a sprint. Press jump roughly a metre before contact. With a clear landing you should carry your momentum across. Try again under a low ceiling.
+2. In Lobby, break a column face from an angle. Freeze the dust and orbit the torn edges. Watch a group approach a blocked aisle after debris settles.
+3. In Therma, compare ripples from a step, a large splash and falling rubble. Pause the spray in photo mode. Break a pool light and check the neighbouring columns. Compare Archive shelf heights and the reflections on Folio's floor.
+
+### Verification and limits
+
+- Godot 4.7.2 on macOS passed 42 room runs and nine source fixtures, including 25 traversal, 33 perception and 133 column checks. The scripted vault tests use a 98 cm obstacle, blocked landings and an obstruction introduced mid-flight.
+- Against 0.9.12, 261 checks across 56 surfaces and 44 shells found matching visible and collision faces, with no degenerate triangles. The fixed scar scene costs 149,312 collision triangles, up from 129,060. The repeated column test still limits lateral steel displacement to 0.125 m.
+- Unreal 5.9 Editor rendered all seven rooms on an M4 Max. The staged Lobby sequence retained 160 bends and 9,760 settled deposits. The staged Therma tour adds two water disturbances. The session test covers water, photo freeze, resume, language selection and all seven rooms. Dust uses layered surfaces and water uses a wave field. Neither is a fluid solver.
+- Both Mac apps use Godot simulation and Jolt physics. The new lighting and material graphs are specific to Unreal. Ray tracing depends on hardware support and path tracing is confined to photo mode. Windows and Linux were not tested.
+
 ## 0.9.12 · Steel stays in the concrete
 
 ### New
