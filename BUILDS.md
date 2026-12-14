@@ -1,5 +1,26 @@
 # Uninsurable · Build log
 
+## 0.9.12 · Steel stays in the concrete
+
+### New
+
+- Bent reinforcement in both games starts from the original mesh every time. The ends stay embedded and the highlights follow the local bend. Previously each bend could become the starting shape for the next bar, even on a different column.
+- Unreal loads common damage materials with the room. This moves the initial load out of the first fracture.
+- Unreal restores the simplified shadow casters used by the simulation. The lighting follows the room, broken surfaces and openings. Concrete, stone, metal and the window diffusers have new shading, loose pieces keep their texture coordinates and the color fringes are gone.
+
+### Try it
+
+1. Start Lobby and strip several adjacent columns. Look up along the exposed steel, then walk around to the shadowed side. Check that the bends stay close to the concrete as damage spreads.
+2. Follow a falling slab with the photo camera. Check the texture and shadow after it lands. Compare a backlit opening in Lobby with the warm interior in Archive.
+
+### Verification and limits
+
+- On macOS, 42 Godot source runs covered seven rooms. The repeat-bend test covers 174 bars on columns and walls. Maximum lateral displacement fell from 9.53 m to 0.125 m. Against 0.9.11, 437 comparisons passed for 56 surfaces, 44 shells and 129,060 collision triangles. The scripted Godot capture reported seven unreleased texture handles at shutdown.
+- The staged Unreal Lobby comparison uses a fixed camera, 160 bends, 1,434 deposits during damage and 9,760 after settling. The Mac package check also verifies the transmitted geometry, debris growth and the three capture stages.
+- Unreal 5.9 Editor, M4 Max, Metal, 1280 × 720 offscreen, Ultra, old/new then new/old. Median viewport tick times in ms for 0.9.11 → 0.9.12 were 58.6 → 59.8 intact, 62.6 → 61.4 during destruction and 70.8 → 58.3 settled. Worst ticks were 61.9 → 62.2, 132.7 → 63.6 and 74.8 → 60.5 respectively. Metal reported no usable draw counts. These short tests do not establish packaged frame rates.
+- Before preloading, two packaged test runs stalled for 1.22 s and 1.35 s on the first break. The new package check rejects late loads of metal, gravel and dust. The two editor runs with preloading showed no such stall. The simulation passed 4,807 geometry checks. Package validation includes the 1,287 Godot map checks and 248 simulation checks, menu, play and pause on all seven maps, plus the staged photo and fracture tests.
+- Both apps still share Godot gameplay and Jolt physics. The Unreal version renders the scene in Unreal. Windows and Linux remain untested.
+
 ## 0.9.11 · Two views of the same collapse
 
 ### New
