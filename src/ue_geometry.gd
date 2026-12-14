@@ -24,13 +24,17 @@ var next_shape=1
 var next_instance=1
 var scene:Node
 var tracked:Dictionary[int,GeometryInstance3D]={}
+var fog:Dictionary[int,FogVolume]={}
 var signs={}
 
 func track(node:Node):
+	if node is FogVolume and is_instance_valid(scene) and scene.is_ancestor_of(node):
+		fog[node.get_instance_id()]=node
 	if (node is MeshInstance3D or node is MultiMeshInstance3D or node is Label3D) and is_instance_valid(scene) and scene.is_ancestor_of(node):
 		tracked[node.get_instance_id()]=node
 
 func untrack(node:Node):
+	if node is FogVolume: fog.erase(node.get_instance_id())
 	if node is GeometryInstance3D: tracked.erase(node.get_instance_id())
 	if node is Label3D: signs.erase(node.get_instance_id())
 
@@ -39,11 +43,13 @@ func untrack(node:Node):
 func observe(game:Node):
 	scene=game
 	tracked.clear()
+	fog.clear()
 	var tree=scene.get_tree()
 	if not tree.node_added.is_connected(track):
 		tree.node_added.connect(track)
 		tree.node_removed.connect(untrack)
 	for node in scene.find_children("*","GeometryInstance3D",true,false): track(node)
+	for node in scene.find_children("*","FogVolume",true,false): track(node)
 
 # Label3D rasterizes into atlas quads that do not exist on a headless GPU.
 # Bake local glyph contours only when the text changes, e.g. on locale swaps.
@@ -75,7 +81,8 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 			var mat=game.hall.materials[key]
 			if mat is Material and not tags.has(mat):
 				tags[mat]="black_%d"%game.hall.layout if key=="black" and game.hall.layout else key
-	particles.begin(game.camera)
+	particles.begin(game.camera,game.theme,game.quality)
+	for node in fog.values(): particles.fog_volume(node)
 	var visible={}
 	var used={}
 	var changed={}

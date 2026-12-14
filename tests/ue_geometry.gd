@@ -5,6 +5,7 @@ var game
 var failures=0
 var checks=0
 var defs={}
+var vertices={}
 var active={}
 var flags={}
 var names={}
@@ -26,6 +27,7 @@ func check(ok:bool,what:String):
 func frame(reset=false):
 	if reset:
 		defs.clear()
+		vertices.clear()
 		active.clear()
 		flags.clear()
 		names.clear()
@@ -47,6 +49,7 @@ func frame(reset=false):
 			1:
 				check(not defs.has(id),"redefined active mesh")
 				var n=b.get_u32()
+				vertices[id]=n
 				var indices=b.get_u32()
 				var f=b.get_u32()
 				var stride=3+(3 if f&1 else 0)+(2 if f&2 else 0)+(4 if f&4 else 0)+(8 if f&8 else 0)+(2 if f&16 else 0)
@@ -85,6 +88,7 @@ func frame(reset=false):
 				anchors.erase(id)
 				poses.erase(id)
 			7:
+				vertices.erase(id)
 				check(defs.erase(id) and id not in active.values(),"removed live mesh")
 			_:
 				check(false,"unknown opcode %d"%op)
@@ -169,12 +173,22 @@ func stage():
 	game.effects.mark(game.effects,Vector3.ZERO,Vector3.RIGHT,1.,true)
 	game.effects.mark(game.effects,Vector3.ONE,Vector3.RIGHT,1.)
 	game.effects.powder.collapse(Vector3(0.,0.,1.),Vector3(0.,0.,8.),1.)
+	game.effects.powder.ejecta.landing(Vector3(0.,.03,4.),.88,game.theme,game.quality)
 	game.demo_break()
+	var first_chip=Transform3D.IDENTITY
 	for i in 2:
 		game.effects.tick(.06)
 		game.effects.render_flakes()
 		frame()
+		if i==0 and geometry.particles.batches.has("flake"):
+			first_chip=geometry.particles.batches.flake.get_pose(0)
 	check("spark" in names.values() and "mineral" in names.values() and "contact" in names.values(),"airborne particles")
+	check("flake" in names.values() and "shale" in names.values(),"bright chips and darker stone slivers")
+	check(not geometry.fog.is_empty() and geometry.particles.plumes.any(func(p):return p.count>0),
+		"collapse fog and airborne powder reach the geometry stream")
+	if geometry.particles.batches.has("flake"):
+		var chip=geometry.particles.batches.flake.get_pose(0)
+		check(chip.is_finite() and first_chip.origin!=chip.origin and first_chip.basis!=chip.basis,"chips move and tumble")
 	check(shadow_slots()<intact_shadows,"lost architecture retires its shared shadow casters")
 	check_anchors()
 	for key in ["mark","red_mark","dust_sprite"]:
@@ -193,10 +207,16 @@ func stage():
 		check(frame()==0,"unmodified map should not retransmit")
 		if map==2:
 			var water=game.hall.spa.water
+			var sheet=geometry.particles.batches.cascade.get_pose(0)
 			water.impact(game.hall,Vector3.ZERO,1.3,"debris")
 			water.tick(game.hall,.15)
 			frame()
 			check("spray" in names.values(),"water droplets")
+			check("crown" in names.values() and "foam" in names.values(),"water sheet and broken rim")
+			check(sheet!=geometry.particles.batches.cascade.get_pose(0),"cascade follows the water simulation")
+			var pool=names.find_key("water")
+			check(pool!=null and slots[pool]>1 and vertices[active[pool]]>=21*21,"shared water patches support surface displacement")
+			check(frame()==0,"frozen splashes and cascades stay still")
 	print("UE GEOMETRY %s %d checks"%["FAIL" if failures else "OK",checks])
 	game.exit_code=1 if failures else 0
 	game.shutdown()
