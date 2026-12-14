@@ -125,6 +125,31 @@ UMaterialInterface* FSurfaceLibrary::Resolve(const FString& Key, FLinearColor Ba
         FMath::Clamp(Roughness, .03f, 1.f), FMath::Clamp(Metallic, 0.f, 1.f),
         Emission, Base.A));
     if (Instances.Num() >= 2048) Instances.Reset();
+    if (Family == TEXT("Water") || Family == TEXT("Display") || Family == TEXT("Club") ||
+        Family == TEXT("Stage") || Family == TEXT("Disco"))
+        Moving.Add(FMovingSurface{Surface, Family == TEXT("Water")});
     Instances.Add(Id, TStrongObjectPtr<UMaterialInterface>(Surface));
     return Surface;
+}
+
+void FSurfaceLibrary::UpdateMotion(float Clock, FLinearColor Flow, TConstArrayView<FLinearColor> Waves)
+{
+    for (int32 Idx = Moving.Num()-1; Idx >= 0; --Idx)
+    {
+        auto* MID = Moving[Idx].Material.Get();
+        if (!MID)
+        {
+            Moving.RemoveAtSwap(Idx);
+            continue;
+        }
+        MID->SetScalarParameterValue(TEXT("SimTime"), Clock);
+        if (!Moving[Idx].Water) continue;
+        MID->SetVectorParameterValue(TEXT("Flows"), Flow);
+        MID->SetScalarParameterValue(TEXT("WaveCount"), Waves.Num());
+        for (int32 i = 0; i < Waves.Num(); ++i)
+        {
+            const FName Param(*FString::Printf(TEXT("Wave%d"), i));
+            MID->SetVectorParameterValue(Param, Waves[i]);
+        }
+    }
 }

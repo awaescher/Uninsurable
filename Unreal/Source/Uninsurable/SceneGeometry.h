@@ -13,6 +13,8 @@ public:
     explicit FSceneGeometry(AActor* Owner);
     ~FSceneGeometry();
 
+    void Animate(float Clock);
+    bool Motion(FSceneReader& Reader, float& SimulationTime);
     bool Read(uint8 Op, FSceneReader& Reader);
 
 private:

@@ -285,6 +285,8 @@ struct FSceneGeometry::FImpl
 
     TWeakObjectPtr<AActor> Owner;
     FSurfaceLibrary Materials;
+    FLinearColor Flows = FLinearColor::Transparent;
+    TArray<FLinearColor, TInlineAllocator<16>> Waves;
     TMap<uint32, TSharedPtr<FSurface>> Definitions;
     TMap<uint32, FInstance> Instances;
     TArray<FInstancedStaticMeshInstanceData> Changes;
@@ -522,6 +524,35 @@ FSceneGeometry::FSceneGeometry(AActor* InOwner)
 }
 
 FSceneGeometry::~FSceneGeometry() = default;
+
+bool FSceneGeometry::Motion(FSceneReader& R, float& SimulationTime)
+{
+    const float Clock = R.F32();
+    const uint8 Count = R.U8();
+    if (Count > 16) return false;
+    auto ReadVector = [&R]()
+    {
+        FLinearColor Value;
+        Value.R = R.F32();
+        Value.G = R.F32();
+        Value.B = R.F32();
+        Value.A = R.F32();
+        return Value;
+    };
+    const FLinearColor Flow = ReadVector();
+    auto& Waves = Implementation->Waves;
+    Waves.SetNumUninitialized(Count);
+    for (int32 i=0; i<Count; ++i) Waves[i] = ReadVector();
+    if (!R.Good()) return false;
+    SimulationTime = Clock;
+    Implementation->Flows = Flow;
+    return true;
+}
+
+void FSceneGeometry::Animate(float Clock)
+{
+    Implementation->Materials.UpdateMotion(Clock, Implementation->Flows, Implementation->Waves);
+}
 
 bool FSceneGeometry::Read(uint8 Op, FSceneReader& R)
 {

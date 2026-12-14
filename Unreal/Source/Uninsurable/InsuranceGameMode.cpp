@@ -131,6 +131,7 @@ struct FInsuranceSession
         {
             if (RoomFrames == 28) Capture(FString::Printf(TEXT("map-%d"), Map));
             if (RoomFrames == 33) Link.Send(TEXT("K 1 Enter\nK 0 Enter\n"));
+            if (Map == 2 && (RoomFrames == 49 || RoomFrames == 57)) Link.Send(TEXT("W\n"));
             if (RoomFrames == 61) Capture(FString::Printf(TEXT("game-%d"), Map));
             if (RoomFrames == 65) Link.Send(TEXT("K 1 Escape\nK 0 Escape\n"));
             if (RoomFrames == 69) Link.Send(TEXT("H\n"));
@@ -177,7 +178,8 @@ struct FInsuranceSession
             if (Op>32) return false;
             Counts[Op]++;
             const bool Ok = Op<=7 ? Geometry->Read(Op,Reader) :
-                Op==20 ? Lights->Read(Reader) : Op==21 ? Lights->Environment(Reader) : Overlay.Read(Op,Reader);
+                Op==20 ? Lights->Read(Reader) : Op==21 ? Lights->Environment(Reader) :
+                Op==22 ? Geometry->Motion(Reader, Lights->SimulationTime) : Overlay.Read(Op,Reader);
             if (!Ok)
             {
                 UE_LOG(LogTemp,Error,TEXT("Invalid scene command %d at frame %d, %d bytes left"),Op,Frames,Reader.Remaining());
@@ -185,6 +187,7 @@ struct FInsuranceSession
             }
         }
         if (!Reader.Good()) return false;
+        Geometry->Animate(Lights->SimulationTime);
         Lights->FinishFrame();
         ++Frames;
         RoomFrames = (Map==PreviousMap) ? RoomFrames+1 : 1;

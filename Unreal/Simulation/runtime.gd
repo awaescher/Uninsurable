@@ -12,6 +12,7 @@ var column_review=false
 var review_frame=0
 var posts=[]
 var last_room=0
+var scene_time=0.
 var cursor=Vector2.ZERO
 var resolution=Vector2i(1600,900)
 var frame_ms=16.67
@@ -56,6 +57,9 @@ func input_row(row,game):
 			if s.size()>=7:
 				game.hw_query=s[5]=="1"
 				game.hw_pipeline=s[6]=="1"
+		"W":
+			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="live" and game.hall.spa:
+				game.hall.spa.water.impact(game.hall,Vector3(1.,0.,7.),2.3,"blast")
 		"H":
 			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="pause": game.go_menu()
 		"D":
@@ -109,6 +113,23 @@ func read_input(game):
 		for i in rows.size()-1: input_row(rows[i],game)
 		Input.flush_buffered_events()
 
+# One authoritative clock, even while the renderer waits on a frame.
+# Keep the wave centres in simulation metres, just like bath_water.gdshader.
+func write_motion(water):
+	buf.put_u8(22)
+	buf.put_float(water.clock if water else scene_time)
+	buf.put_u8(water.waves.size() if water else 0)
+	var flow=water.surface.get_shader_parameter("flows") if water else null
+	write_four(flow if flow is Vector4 else Vector4.ZERO)
+	if water:
+		for wave in water.waves: write_four(wave)
+
+func write_four(v: Vector4):
+	buf.put_float(v.x)
+	buf.put_float(v.y)
+	buf.put_float(v.z)
+	buf.put_float(v.w)
+
 func _process(_dt):
 	peer.poll()
 	if peer.get_status()==StreamPeerTCP.STATUS_CONNECTING: return
@@ -121,6 +142,7 @@ func _process(_dt):
 		session=""
 	var game=get_tree().current_scene
 	if not is_instance_valid(game) or not is_instance_valid(game.hall): return
+	if game.state in ["live","menu"]: scene_time+=_dt
 	read_input(game)
 	if not is_processing() or waiting or not is_instance_valid(game.hall): return
 	if column_review:
@@ -143,6 +165,8 @@ func _process(_dt):
 	buf.put_float(game.camera.fov)
 	buf.put_float(game.player.hurt_time if game.state=="live" else 0.)
 	buf.put_float(Engine.time_scale)
+	if reset: scene_time=0.
+	write_motion(game.hall.spa.water if game.hall.spa else null)
 	geo.append_frame(game,buf,reset)
 	# The room and time of day are rebuilt together. A quality change
 	# can also rebalance the indirect component without rebuilding the room.
@@ -169,7 +193,7 @@ func _process(_dt):
 		# Preserve the authorship of key lights, reflected fill and the two
 		# projector masks in hall.transom without transporting texture data.
 		var window=l.light_projector!=null
-		var profile=(1 if game.layout==0 else 2) if window else 0
+		var profile=(1 if game.layout==0 else 2) if window else (3 if l.has_meta("caustic") else 0)
 		buf.put_u8(int(l.shadow_enabled) | (profile<<1))
 		buf.put_float(l.light_specular)
 		buf.put_float(l.light_volumetric_fog_energy)

@@ -210,6 +210,9 @@ cut.z = max(abs(slope.z),.14);
 n = lerp(n,cut,rim);
 """
 
+    def clock(self):
+        return self.node("ScalarParameter", 3, parameter_name="SimTime")
+
     def floor(self):
         # Unreal +X is Godot -Z. Architectural inlays span multiple tiles.
         return self.custom("Floor plan", 3, "return float2(p.y, -p.x)*.01;",
@@ -275,6 +278,67 @@ float ao = 1.;
         save(self.material)
 
 
+def pool_surface():
+    s = Surface("Water")
+    uv = s.floor()
+    clock = s.clock()
+    wave_inputs = {
+        "pointWS": s.node("WorldPosition", 5, "XYZ"),
+        "sim": clock,
+        "waveCount": s.node("ScalarParameter", 5, parameter_name="WaveCount"),
+    }
+    for key in ["Flows"] + [f"Wave{i}" for i in range(16)]:
+        wave_inputs[key] = s.node("VectorParameter", 5, "RGBA", parameter_name=key,
+                                  default_value=ue.LinearColor(0, 0, 0, 0))
+    # Evaluate the 16 simulation impulses once per vertex. Carry the
+    # derivative and foam into the pixel stage, including the side pools.
+    offset, _ = s.custom("Therma surface", 4, """
+float4 waves[16] = {""" + ",".join(f"Wave{i}" for i in range(16)) + """};
+float2 p = float2(pointWS.y,-pointWS.x)*.01;
+float rise = .009*sin(dot(p,float2(2.4,3.8))+sim*1.44)+.005*cos(dot(p,float2(5.1,-3.3))+sim*1.94);
+float2 slope = float2(0.,0.);
+float foam = 0.;
+[loop] for (int i=0; i<(int)waveCount; ++i) {
+    float2 delta = p-waves[i].xy;
+    float r = length(delta);
+    float age = max(sim-waves[i].z,0.);
+    float amp = waves[i].w;
+    float front = age*(2.5+.55*amp)-r;
+    float env = amp*exp(-abs(front-.13)*2.65-age*1.36)/(1.+r*.32);
+    rise += env*.109*sin(front*15.3);
+    slope += env*delta/max(.08,r)*cos(front*15.3)*.31;
+    foam += env*.84+amp*.63*exp(-age*3.6-r*1.85);
+}
+float2 d = p-sign(p)*float2(6.92,7.2);
+float dist = length(d);
+float spring = Flows[(p.x>0.?2:0)+(p.y>0.?1:0)]*exp(-dist*1.93);
+rise += .039*spring*sin(dist*22.-sim*9.);
+slope += .16*spring*cos(dist*22.-sim*9.)*d/max(.01,dist);
+foam += spring*(.68+.19*sin(33.*dist-sim*5.));
+float edge = saturate(max(min(3.2-abs(p.x),12.8-abs(p.y)),min(8.-abs(p.x),.8-abs(abs(p.y)-7.2)))*5.);
+ripple = float3(slope,foam);
+return float3(0.,0.,clamp(rise,-.24,.34)*100.*edge);
+""", wave_inputs, {"ripple": (TYPE.CMOT_FLOAT3, None)})
+    if not LIB.connect_material_property(offset, "", PROP.MP_WORLD_POSITION_OFFSET):
+        raise RuntimeError("Missing surface displacement")
+    interp = s.node("VertexInterpolator", 3, "PS")
+    connect((offset, "ripple"), interp[0], "VS")
+    s.args.update(sSurf=interp, sView=s.node("CameraVectorWS", 1))
+    s.sample("sBasin", "mineral", s.scale(uv, "st*.127+float2(.008,-.009)*t", t=clock))
+    s.sample("sRipple", "mineral", s.scale(uv, "st.yx*.64+float2(.03,-.014)*t", t=clock))
+    s.finish("""
+float2 wave = sBasin.rg - .5 + .43*(sRipple.gr-.5);
+float fresnel = pow(1.-saturate(abs(sView.z)),3.75);
+float foam = smoothstep(.081,.95,sSurf.z*(.14+1.9*sRipple.b));
+n = float3(wave*.27+sSurf.xy*1.26,1.);
+col = lerp(float3(.003,.054,.083),float3(.013,.24,.254),sBasin.g);
+col = lerp(col,float3(.69,.87,.82),foam);
+rough = .036 + .041*sRipple.b + .35*foam;
+metallic = .04;
+opacity = saturate(.34 + .14*sBasin.g + .32*fresnel + .69*foam);
+""")
+
+
 def standard_surfaces():
     Surface("Finish").finish("")
     Surface("Glow").finish("")
@@ -323,24 +387,24 @@ col = float3(.016,.0006,.001)*(.42+sMap.r);
 rough = .28;
 opacity = smoothstep(.18,.75,sMap.g)*.93;
 """,
-        "Dust": "opacity *= sMap.r;",
+        "Dust": """
+float2 sheet = sUV*2.-1.;
+float distance2 = dot(sheet,sheet);
+float hot = saturate(sFinish.b-1.);
+float billow = 1.-smoothstep(.10,.99,distance2+.29*(sGrain.b-.5));
+float veil = sMap.r*billow*(.59+.87*sGrain.g);
+float core = exp(-6.4*distance2);
+opacity *= sSoft*lerp(veil,core,hot);
+col *= lerp(.69+.64*sGrain.r,.69+core,hot);
+""",
     }.items():
         s = Surface(family)
         s.sample("sMap", "fallout", s.uv())
+        if family == "Dust":
+            s.args.update(sUV=s.uv(), sSoft=s.node("DepthFade", 1, fade_distance_default=8.0))
+            s.sample("sGrain", "mineral", s.scale(s.uv(), "st*.58"))
         s.finish(fragment)
-    s = Surface("Water")
-    uv = s.floor()
-    clock = s.node("Time", 3)
-    s.sample("sBasin", "mineral", s.scale(uv, "st*.127+float2(.008,-.009)*t", t=clock))
-    s.sample("sRipple", "mineral", s.scale(uv, "st.yx*.64+float2(.03,-.014)*t", t=clock))
-    s.finish("""
-float2 wave = sBasin.rg - .5 + .43*(sRipple.gr-.5);
-n = float3(wave*.31,1.);
-col = lerp(float3(.008,.075,.105),float3(.018,.28,.29),sBasin.g);
-rough = .055 + .05*sRipple.b;
-metallic = .03;
-opacity = .43 + .19*sBasin.g;
-""")
+    pool_surface()
     s = Surface("Foliage")
     s.args["sLeaf"] = s.node("VertexColor", 1, "RGB")
     s.sample("sVein", "mineral", s.uv())
@@ -351,7 +415,7 @@ n = float3((sVein.rg-.5)*.23,1.);
 rough = .46 + .15*sVein.b;
 """)
     s = Surface("Display")
-    s.args.update(sUV=s.uv(), sClock=s.node("Time", 1))
+    s.args.update(sUV=s.uv(), sClock=s.clock())
     s.finish("""
 float scan = .8+.2*sin(sUV.y*440.);
 float bar = step(.48,frac(sUV.y*18.)) * step(sUV.x,.49+.38*sin(floor(sUV.y*18.)*47.7));
@@ -362,7 +426,7 @@ glow = (col + float3(.05,.4,.55)*bar)*scan*(1.15+.04*cos(sClock*7.));
     # The wall is assembled from destructible panels. World coordinates
     # keep the moving pattern continuous until an individual panel fails.
     s = Surface("Stage")
-    s.args.update(sWorld=s.node("WorldPosition", 1, "XYZ"), sClock=s.node("Time", 1))
+    s.args.update(sWorld=s.node("WorldPosition", 1, "XYZ"), sClock=s.clock())
     s.finish("""
 float2 p = sWorld.yz*.01-float2(0.,5.46);
 float2 pixel = p*38.;
@@ -384,7 +448,7 @@ glow = rgb*(.23+.77*led)*2.65;
 rough = .21;
 """)
     s = Surface("Disco")
-    s.args.update(sUV=s.uv(), sClock=s.node("Time", 1))
+    s.args.update(sUV=s.uv(), sClock=s.clock())
     s.finish("""
 float2 tiles = float2(40.,20.)*sUV + float2(sClock*4.14,0.);
 float2 d = frac(tiles)-.5;
@@ -552,7 +616,7 @@ if (hem>0. && abs(sPlan.y)<14.9) {
         s.args["sPlan"] = p
         s.sample("sGrain", "mineral", s.scale(p, "st*.97"))
         if family == "Club":
-            s.args["sClock"] = s.node("Time", 1)
+            s.args["sClock"] = s.clock()
         s.finish("""
 float2 seams = abs(frac(sPlan/.8)-.5);
 float seam = smoothstep(.486,.50,max(seams.x,seams.y));
@@ -635,6 +699,27 @@ if(part==1.) {
 """)
 
 
+def caustics():
+    # Project over the vaults and the pool floor using a continuous world
+    # chart. Individual light cones and shadows clip the moving filaments.
+    s = Surface("Caustics")
+    configure(s.material, material_domain=ue.MaterialDomain.MD_LIGHT_FUNCTION)
+    mask, _ = s.custom("Refracted light", 1, """
+float2 p = float2(pos.y+pos.z*.78,-pos.x+pos.z*.59)*.01;
+float2 q = p*3.27;
+q += float2(sin(q.y*.91+t*.54)+.31*cos(q.x*1.83-t*.43),
+            sin(q.x*.74-t*.67)+.43*sin(q.y*1.57+t*.33));
+float2 f = q+.76*float2(cos(q.y*1.54+t*.67),sin(q.x*1.64-t*.4));
+float3 w = sin(float3(f.x,f.y,.73*f.x-.78*f.y)+float3(t*.37,-t*.54,.76*t));
+float d = min(abs(w.x-w.y),min(abs(w.x-w.z),abs(w.y-w.z)));
+float focus = .53*exp(-d*13.)+.47*exp(-d*4.8);
+return (.24+.76*focus)*float3(1.,1.,1.);
+""", {"pos": s.node("WorldPosition", 3, "XYZ"), "t": s.clock()}, {})
+    if not LIB.connect_material_property(mask, "", PROP.MP_EMISSIVE_COLOR):
+        raise RuntimeError("Missing caustic light function")
+    save(s.material)
+
+
 def transoms():
     # Project the two window patterns from hall.gd into the light cone,
     # including fog and receivers that move or break during play.
@@ -668,6 +753,7 @@ float transmission = (1.-smoothstep(.59,.93,p.x))*(1.-smoothstep(.67,.96,p.y));
         save(material)
 
 
+caustics()
 transoms()
 standard_surfaces()
 solids()

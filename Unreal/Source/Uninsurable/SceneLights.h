@@ -16,6 +16,7 @@ public:
     bool Read(FSceneReader& Reader);
     bool Environment(FSceneReader& Reader);
     void FinishFrame();
+    float SimulationTime = 0.f;
     static void Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, uint8 Indirect, float Hurt, float Speed);
 
 private:
@@ -23,5 +24,6 @@ private:
     USkyLightComponent* Sky;
     UExponentialHeightFogComponent* Fog;
     TMap<uint32, ULightComponent*> Sources;
+    TMap<uint32, TWeakObjectPtr<class UMaterialInstanceDynamic>> Caustics;
     TSet<uint32> Active;
 };

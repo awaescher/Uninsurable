@@ -79,8 +79,10 @@ func deck(h,s,_xi,_zi):
 			h.part(s,inward*.881-Vector3.UP*.314,Vector3(.031,.163,.54),"lagoon")
 			h.fittings.casing(s,first)
 			h.lamp(s,inward*1.27-Vector3.UP*.216,Color("53f0ff"),4.6*h.theme_energy(),9.2,true)
+			h.fixtures.back()[0].set_meta("caustic",true)
 			# A second beam just above the lip lights the outer arcade.
 			h.lamp(s,inward*1.27+Vector3.UP*.53,Color("55ddea"),2.32*h.theme_energy(),9.7,true)
+			h.fixtures.back()[0].set_meta("caustic",true)
 			var light=h.fixtures.back()[0]
 			light.light_volumetric_fog_energy=.34
 			light.light_specular=.38

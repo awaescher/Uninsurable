@@ -1,5 +1,6 @@
 #include "SceneLights.h"
 #include "SceneReader.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -79,7 +80,7 @@ bool FSceneLights::Read(FSceneReader& Reader)
     const bool Shadow = (Flags & 1) != 0;
     const uint8 Window = Flags >> 1;
     const float Specular = Reader.F32(), Scattering = Reader.F32();
-    if (!Reader.Good() || Type>2 || Window>2 || Active.Num()>=4096) return false;
+    if (!Reader.Good() || Type>2 || Window>3 || (Window==3 && Type!=0) || Active.Num()>=4096) return false;
 
     Active.Add(Id);
     ULightComponent*& Light = Sources.FindOrAdd(Id);
@@ -93,7 +94,18 @@ bool FSceneLights::Read(FSceneReader& Reader)
         Light->SetupAttachment(Owner->GetRootComponent());
         if (auto* Local = Cast<ULocalLightComponent>(Light))
             Local->SetIntensityUnits(ELightUnits::Candelas);
-        if (Window && Type == 1)
+        if (Window == 3)
+        {
+            // A real projection on every receiver. Occlusion, a falling
+            // fixture or a destroyed light affect its entire contribution.
+            if (auto* Pool = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Surfaces/M_Caustics.M_Caustics")))
+            {
+                auto* Pattern = UMaterialInstanceDynamic::Create(Pool, Light);
+                Light->SetLightFunctionMaterial(Pattern);
+                Caustics.Add(Id, Pattern);
+            }
+        }
+        else if (Window && Type == 1)
         {
             const TCHAR* Mask = Window == 1 ? TEXT("/Game/Surfaces/M_Mullions.M_Mullions")
                                             : TEXT("/Game/Surfaces/M_Louvers.M_Louvers");
@@ -101,6 +113,9 @@ bool FSceneLights::Read(FSceneReader& Reader)
                 Light->SetLightFunctionMaterial(Aperture);
         }
     }
+    if (Window == 3)
+        if (auto* Pattern = Caustics.FindRef(Id).Get())
+            Pattern->SetScalarParameterValue(TEXT("SimTime"), SimulationTime);
     Light->SetWorldLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
     Light->SetLightColor(Color);
     Light->SetCastShadows(Shadow);
@@ -110,7 +125,7 @@ bool FSceneLights::Read(FSceneReader& Reader)
                                     : FMath::Sqrt(FMath::Clamp(Specular, 0.f, 1.f)));
     Light->SetVolumetricScatteringIntensity(FMath::Clamp(Scattering, 0.f, 2.f));
     Light->SetIndirectLightingIntensity(Shadow ? 1.28f : 1.f);
-    Light->SetIntensity(Power*(Type==2 ? 3.f : Window ? 18.f : Type==1 ? 14.f : 12.f));
+    Light->SetIntensity(Power*(Type==2 ? 3.f : Window==3 ? 26.f : Window ? 18.f : Type==1 ? 14.f : 12.f));
     if (auto* Bulb = Cast<UPointLightComponent>(Light))
     {
         Bulb->SetAttenuationRadius(FMath::Max(1.f,Range));
@@ -132,6 +147,7 @@ void FSceneLights::FinishFrame()
     {
         if (!Active.Contains(It.Key()))
         {
+            Caustics.Remove(It.Key());
             It.Value()->DestroyComponent();
             It.RemoveCurrent();
         }
@@ -150,8 +166,11 @@ void FSceneLights::Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, ui
     SET_PP(DynamicGlobalIlluminationMethod, Lumen ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::ScreenSpace);
     SET_PP(ReflectionMethod, Lumen ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace);
     SET_PP(LumenSceneLightingQuality, Ultra ? 4.f : 1.f);
-    SET_PP(LumenDiffuseColorBoost, 1.18f);
-    SET_PP(LumenSkylightLeaking, .38f);
+    SET_PP(LumenSceneLightingUpdateSpeed, Ultra ? 2.5f : 1.f);
+    SET_PP(LumenFinalGatherLightingUpdateSpeed, High ? 2.f : 1.f);
+    SET_PP(LumenFrontLayerTranslucencyReflections, Lumen && Ultra);
+    SET_PP(LumenDiffuseColorBoost, 1.09f);
+    SET_PP(LumenSkylightLeaking, Room==2 ? .18f : .26f);
     SET_PP(LumenFullSkylightLeakingDistance, 32.f);
     SET_PP(LumenSceneDetail, Ultra ? 3.f : 1.f);
     SET_PP(LumenFinalGatherQuality, Ultra ? 4.f : 1.f);
@@ -160,15 +179,18 @@ void FSceneLights::Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, ui
     SET_PP(AutoExposureMinBrightness, -1.5f);
     SET_PP(AutoExposureMaxBrightness, 4.f);
     // Windowed rooms and tungsten fixtures need different exposure limits.
-    static constexpr float Bias[] = {-.38f, -.21f, -.83f, .05f, -.51f, -.92f, -.41f};
+    static constexpr float Bias[] = {-.23f, -.19f, -.94f, .08f, -.42f, -.87f, -.34f};
     SET_PP(AutoExposureBias, Bias[Room]);
     SET_PP(AutoExposureSpeedUp, 2.2f);
     SET_PP(AutoExposureSpeedDown, 1.35f);
     SET_PP(LocalExposureHighlightContrastScale, .72f);
     SET_PP(LocalExposureShadowContrastScale, .72f);
-    SET_PP(FilmToe, .48f);
-    SET_PP(LocalExposureDetailStrength, 1.07f);
-    SET_PP(BloomIntensity, .24f);
+    SET_PP(FilmToe, .49f);
+    SET_PP(FilmSlope, .886f);
+    SET_PP(FilmShoulder, .32f);
+    SET_PP(ColorContrast, FVector4(1.,1.,1., Room==6 ? 1.01 : 1.035));
+    SET_PP(LocalExposureDetailStrength, 1.15f);
+    SET_PP(BloomIntensity, Room==6 ? .34f : .19f);
     SET_PP(BloomThreshold, 1.25f);
     SET_PP(VignetteIntensity, .31f + .3f * FMath::Clamp(Hurt,0.f,1.f));
     // Pause and photo mode also have a zero clock. Keep all high-contrast
@@ -176,9 +198,15 @@ void FSceneLights::Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, ui
     SET_PP(SceneFringeIntensity, 0.f);
     const float Slow = Speed > 0.f && Speed < .75f ? 1.f : 0.f;
     SET_PP(SceneColorTint, FLinearColor(1.f-.055f*Slow,1.f-Hurt*.35f,1.f+.044f*Slow-Hurt*.39f));
-    SET_PP(ColorSaturation, FVector4(1.,1.,1., Room==0 ? .91 : .96));
-    SET_PP(ColorGainShadows, FVector4(.965,1.005,1.045,1.));
-    SET_PP(ColorGainHighlights, FVector4(1.015,1.,.985,1.));
+    // Give each room a separate shadow stock. Cool daylight and tungsten
+    // practicals can coexist without tinting the whites of every fixture.
+    static const FVector4 Shadows[] = {
+        FVector4{.87, 1.01, 1.14, 1.04}, FVector4{.94, .99, 1.07, 1.}, FVector4{.78, 1.04, 1.18, 1.},
+        FVector4{.93, 1., 1.08, 1.}, FVector4{.92, 1.02, .99, 1.}, FVector4{.86, .98, 1.15, 1.}, FVector4{.92, .91, 1.12, 1.}
+    };
+    SET_PP(ColorSaturation, FVector4(1.,1.,1., Room==0 ? .87 : Room==5 ? .85 : .97));
+    SET_PP(ColorGainShadows, Shadows[Room]);
+    SET_PP(ColorGainHighlights, FVector4(1.02,1.008, Room==5 ? 1.065 : .986,1.));
     SET_PP(PathTracingSamplesPerPixel, 512);
     SET_PP(PathTracingMaxBounces, 12);
 #undef SET_PP
