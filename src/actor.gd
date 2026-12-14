@@ -132,6 +132,7 @@ func animate(dt,move):
 		if is_on_floor(): game.sound.foot(game,self,-14.5,.8 if monster else 1.)
 	var flinch=smoothstep(.0,.24,duck)
 	rig.glance=attention.lead
+	rig.shoulder_turn=attention.shoulder
 	if not monster:
 		rig.bank=behaviour.lean+sidestep*.18*flinch
 		rig.glance+=sin(age*2.1+phase)*.046+sidestep*.24*flinch
@@ -176,7 +177,7 @@ func tick(dt):
 			goal=hunt(dt,visible_now,flat,d)
 	else:
 		goal=behaviour.route(self,dt,visible_now,flat,d)
-	goal=attention.space(self,goal*attention.FLAT,dt) if age>=.078 else Vector3.ZERO
+	goal=attention.space(self,goal*attention.FLAT,dt,stairs!=null) if age>=.078 else Vector3.ZERO
 	stagger=max(0.,stagger-dt*3.)
 	var gait=stride_bias
 	if kind==2: gait*=1.+.22*sin(steps+phase)

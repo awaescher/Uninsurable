@@ -88,8 +88,89 @@ func crowd():
 	expect(da.x*db.x<-.12,"crossing paths yield in opposite directions")
 	b.position.y+=3.
 	expect(absf(a.attention.space(a,Vector3.BACK,.6).x)<.01,"another floor is not a neighbour")
+	b.position=a.position+Vector3.BACK*1.17
+	b.intent=Vector3.BACK*1.38
+	var waiting=a.attention.space(a,Vector3.BACK,.3)
+	expect(waiting.z>.45 and waiting.z<.78 and absf(waiting.x)<.015,"match the slower pace ahead without swerving")
+	b.intent=Vector3.RIGHT*a.speed
+	b.position=a.position+Vector3(-.49,.0,.76)
+	a.attention.steering=Vector3.ZERO
+	var second=a.attention.space(a,Vector3.BACK,.25)
+	b.position=a.position+Vector3(-.76,.0,.49)
+	a.attention.steering=Vector3.ZERO
+	var first=a.attention.space(a,Vector3.BACK,.25)
+	expect(second.z<first.z-.11,"yield more when due second at a crossing")
 	a.queue_free()
 	b.queue_free()
+
+func passage():
+	# Put a screen of rubble directly in the walking lane. Follow a fixed
+	# goal without the global route planner, testing the local sweeps alone.
+	var a=game.spawn(0,Vector3(.1,.01,-3.))
+	var walk=a.attention.passage
+	var start=a.position
+	var end=Vector3(.1,.01,2.)
+	var blocker=box(Vector3(.1,.8,-2.),64)
+	var shape=blocker.get_child(0).shape
+	shape.size=Vector3(1.3,1.6,.24)
+	await physics_frame
+	var first=a.attention.space(a,Vector3.BACK,DT)
+	expect(absf(first.x)>.48 and first.z>=0.,"move around a new block before touching it")
+	var side=signf(first.x)
+	var sweeps=0
+	var contact=false
+	var peak=.0
+	for i in 310:
+		await physics_frame
+		var forward=(end-a.position)*Vector3(1.,0.,1.)
+		if forward.length()<.22: break
+		var guide=a.attention.space(a,forward.normalized(),DT)
+		if a.position.z< -2. and signf(guide.x)==side: sweeps+=1
+		peak=maxf(peak,absf(a.attention.shoulder))
+		a.velocity=guide*a.speed-Vector3.UP*.1
+		a.move_and_slide()
+		contact=contact or a.is_on_wall()
+	expect(sweeps>25 and peak>.38,"commit to a side and draw in the shoulder")
+	expect(a.position.distance_to(end)<.26 and not contact,"complete the bypass without scraping the wall")
+	a.position=start
+	a.path_cd=.24
+	a.waypoint=start+Vector3.BACK*.4
+	expect(walk.steer(a,Vector3.BACK,.2).z>.99,"a turn before the wall is safe")
+	blocker.position.y=.12
+	shape.size.y=.24
+	await physics_frame
+	expect(walk.clear(a,start,Vector3.BACK*1.5),"a low chip can be crossed")
+	blocker.collision_layer=1
+	await physics_frame
+	expect(not walk.clear(a,start,Vector3.BACK*1.5),"a low fixed divider cannot be crossed")
+	blocker.free()
+	await physics_frame
+	expect(walk.clear(a,start,Vector3.BACK*1.5),"open lane after the divider is gone")
+	var key=Vector2i(0,-2)
+	var tile=game.hall.floor_ids[key]
+	game.hall.floor_ids.erase(key)
+	expect(not walk.clear(a,Vector3(.1,0.,-3.5),Vector3.BACK*2.),"avoid missing support mid-stride")
+	game.hall.floor_ids[key]=tile
+	a.queue_free()
+
+func drop():
+	var a=game.spawn(2,Vector3(.1,1.24,2.1))
+	var peak=.0
+	var loaded=.0
+	for i in 110:
+		await physics_frame
+		a.velocity.y-=15.6*DT
+		a.velocity.x=.56
+		a.move_and_slide()
+		a.rig.travel_step(DT,a.velocity,.0)
+		a.rig.animate(a.age,a.rig.travel,.56,.0)
+		peak=maxf(peak,a.rig.airborne)
+		loaded=maxf(loaded,a.rig.compression)
+		if i==28:
+			expect(a.rig.travel<.42 and not a.rig.feet[0].ready,"no strides or planted soles in free fall")
+	expect(peak>.9 and loaded>.64,"landing responds to actual fall speed")
+	expect(a.rig.airborne==0. and a.rig.compression==0. and a.rig.feet[0].ready,"contacts and stance recover after landing")
+	a.queue_free()
 
 func horde():
 	var a=game.spawn(3,Vector3(-.69,.01,14.31))
@@ -129,6 +210,12 @@ func run():
 	game.enemies.clear()
 	await process_frame
 	crowd()
+	game.enemies.clear()
+	await process_frame
+	await passage()
+	game.enemies.clear()
+	await process_frame
+	await drop()
 	game.enemies.clear()
 	await process_frame
 	horde()

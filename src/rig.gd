@@ -218,6 +218,10 @@ var still=true
 var previous_position=Vector3.INF
 var body_yaw=.0
 var turn_load=.0
+var shoulder_turn=.0
+var fall_speed=.0
+var landing=.0
+var compression=.0
 var momentum=Vector3.ZERO
 var weight=Vector3.ZERO
 var hip_drop=.0
@@ -231,15 +235,23 @@ func travel_step(dt,velocity,attack_weight):
 	var pace=flat.length()
 	still=pace<.17
 	stride_load=move_toward(stride_load,smoothstep(.08,.54,pace),dt*6.2)
-	if kind==4:
-		var actor=root.get_parent()
-		var lifted=actor is CharacterBody3D and not actor.is_on_floor() and (airborne>0. or absf(velocity.y)>1.)
-		airborne=move_toward(airborne,1. if lifted else 0.,dt*7.)
+	# A lost floor or a fall off a broken ledge releases both planted
+	# feet. Absorb the landing with knees first, then recover the torso.
+	var actor=root.get_parent()
+	var lifted=actor is CharacterBody3D and not actor.is_on_floor() and (airborne>0. or absf(velocity.y)>1.)
+	if lifted:
+		fall_speed=maxf(fall_speed,-velocity.y)
+	elif fall_speed>0.:
+		landing=smoothstep(1.7,6.,fall_speed)
+		fall_speed=.0
+	compression=move_toward(compression,landing,dt*(12. if landing>compression else 3.8))
+	landing=maxf(.0,landing-dt*3.)
+	airborne=move_toward(airborne,1. if lifted else 0.,dt*7.)
 	# A short lag in the centre of mass gives acceleration and braking
 	# opposite postures. Measure in world space, including changes in course.
 	momentum=momentum.lerp(flat,1.-exp(-dt*8.))
 	weight=weight.lerp((flat-momentum).limit_length(1.),1.-exp(-dt*13.))
-	if not still:
+	if not still and not lifted:
 		var local=skeleton.global_basis.transposed()*flat
 		var goal=local.normalized()
 		heading=goal if stride_load<.16 else heading.lerp(goal,1.-exp(-dt*17.))
@@ -434,14 +446,17 @@ func animate(t,steps,pace,stagger,attack=0.,special=0.):
 	var h=-.035-dip-(.36 if kind==4 else .195)*crouch-.068*stagger+.004*breath
 	if kind==2: h-=.063+.042*balance*ragged
 	if kind==1: h-=.023
+	h-=.116*compression
+	tilt+=.16*compression
+	var close_pass=move*shoulder_turn*(1.-airborne)
 	var hip_yaw=-.235*turn_load-.103*stride*heading.z+.21*heading.x*move+(.24 if kind==1 else .14)*(1.-move)
 	var hip_roll=-.054*balance+.029*ragged*(1.-move)
 	var lean=flinch.x*.27
 	var recoil_bend=flinch.z*torso_hit
 	turn("Pelvis",0.,hip_yaw,hip_roll)
 	fit_pelvis(rest.Pelvis+Vector3(shift,h,-.032*(1.-move)-.079*crouch+.024*transfer.z))
-	var sway=twitch*.39-lean*.47+bank*.7-.117*transfer.x
-	var yaw=.136*stride+twist*.42-.049*turn_load
+	var sway=twitch*.39-lean*.47+bank*.7-.117*transfer.x+.078*close_pass
+	var yaw=.136*stride+twist*.42-.049*turn_load-.22*close_pass
 	if kind==2: sway+=ragged*.11
 	turn("Spine",tilt+.23*recoil_bend,yaw-.62*hip_yaw,sway)
 	turn("Chest",tilt*.46+.27*incline+.33*recoil_bend-.018*breath+attack*.24-kick*.19,.28*yaw-.38*hip_yaw+twist*.52,-hip_roll*.55-lean+bank*.3)
