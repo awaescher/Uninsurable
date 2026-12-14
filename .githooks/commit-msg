@@ -1,0 +1,2 @@
+#!/bin/sh
+exec sh ci/secrets.sh message "$1"

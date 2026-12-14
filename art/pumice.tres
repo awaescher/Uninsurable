@@ -1,0 +1,15 @@
+[gd_resource type="NoiseTexture3D" load_steps=2 format=3]
+
+[sub_resource type="FastNoiseLite" id="Grain"]
+noise_type = 3
+seed = 139
+frequency = 0.116
+fractal_type = 0
+
+[resource]
+width = 64
+height = 64
+depth = 64
+seamless = true
+seamless_blend_skirt = 0.22
+noise = SubResource("Grain")

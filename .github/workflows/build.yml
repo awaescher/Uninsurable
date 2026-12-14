@@ -1,0 +1,101 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunacy-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Gitleaks
+        run: bash ci/install-tools.sh scan
+
+      - name: Check tracked files and complete history
+        run: sh ci/secrets.sh history
+
+      - name: Determine release version
+        id: version
+        run: |
+          version="$(python3 ci/version.py)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          sh ci/notes.sh "$version" > release-notes.md
+
+      - name: Install Godot 4.7.2 and desktop export templates
+        run: bash ci/install-tools.sh
+
+      - name: Test all seven maps
+        run: |
+          godot --headless --path . --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -80 "$RUNNER_TEMP/import.log"; exit 1; }
+          sh tests/check-batch.sh Source
+
+      - name: Export, test and package five desktop builds
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./export.sh --version "$VERSION"
+          cp release-notes.md "dist/$VERSION/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LunacyLobby-${{ steps.version.outputs.version }}
+          path: dist/${{ steps.version.outputs.version }}/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: LunacyLobby-${{ needs.build.outputs.version }}
+          path: dist
+      - name: Verify and publish release on this exact commit
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          shopt -s nullglob
+          packages=(LunacyLobby-"$VERSION"-*.zip)
+          test "${#packages[@]}" -eq 5
+          tag="v$VERSION"
+          if sha=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha 2>/dev/null); then
+            test "$sha" = "$GITHUB_SHA" || { echo "Tag already belongs to a different commit."; exit 1; }
+          fi
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" == false ]]; then
+              echo "Release $tag is already published."
+              exit 0
+            fi
+            gh release upload "$tag" "${packages[@]}" SHA256SUMS.txt --clobber
+            gh release edit "$tag" --target "$GITHUB_SHA" --notes-file release-notes.md --draft=false
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Lunacy Lobby $tag" \
+              --notes-file release-notes.md "${packages[@]}" SHA256SUMS.txt
+          fi
