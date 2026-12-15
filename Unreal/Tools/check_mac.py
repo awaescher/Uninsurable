@@ -108,7 +108,10 @@ def render():
                     raise ValueError(f"Missing room in {state}")
             ids = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
         elif label in ("standard", "wide"):
-            expected = {"frame-single": 72, "frame-open": 72, "frame-near": 51, "frame-photo": 52, "frame-pair": 72}
+            expected = {"frame-single": 72, "frame-open": 72, "frame-near": 51, "frame-photo": 52,
+                        "frame-side": 42, "frame-face": 32, "frame-pair": 72}
+            if re.findall(r"Wardrobe portrait (\w+)", log) != ["side", "face"]:
+                raise ValueError(f"Missing avatar inspection in {path}")
             ids = list(expected)
             frames = re.findall(r"Uninsurable framing ([\w-]+) (\d+x\d+) source ([\d.]+) world ([\d.]+) first ([\d.]+)", log)
             if [x[0] for x in frames] != ids or "map 0 photo" not in log:

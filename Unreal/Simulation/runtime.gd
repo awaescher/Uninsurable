@@ -67,6 +67,20 @@ func input_row(row,game):
 			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="pause": game.go_menu()
 		"D":
 			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="live": game.demo_break()
+		"Portrait":
+			# The default P view hides much of the silhouette behind the shoulder.
+			if wardrobe_review and game.state=="photo" and s.size()==2:
+				var close=s[1]=="face"
+				var body=game.player
+				var frame=Basis(Vector3.UP,body.yaw)
+				var target=body.global_position+frame*(Vector3(0,1.58,0) if close else Vector3(0,1.31,-.42))
+				game.camera.fov=32. if close else 42.
+				game.camera.global_position=target+frame*(Vector3(.34,.04,-.82) if close else Vector3(-1.81,.18,-.95))
+				game.camera.look_at(target)
+				game.photo.yaw=game.camera.rotation.y
+				game.photo.pitch=game.camera.rotation.x
+				game.photo.hints=false
+				print("Wardrobe portrait ",s[1])
 		"Q":
 			stop(game)
 		"K":

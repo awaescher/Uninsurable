@@ -172,10 +172,14 @@ struct FInsuranceSession
                 if (Frames == 133) Link.Send(TEXT("B 0 2\n"));
                 if (Frames == 148) Link.Send(TEXT("K 1 P\nK 0 P\n"));
                 if (Frames == 164) Capture(TEXT("frame-photo"));
-                if (Frames == 167) Link.Send(TEXT("K 1 P\nK 0 P\n"));
-                if (Frames == 171) Link.Send(TEXT("K 1 1\nK 0 1\n"));
-                if (Frames == 196) Capture(TEXT("frame-pair"));
-                if (Frames == 202) Quit();
+                if (Frames == 167) Link.Send(TEXT("Portrait side\n"));
+                if (Frames == 181) Capture(TEXT("frame-side"));
+                if (Frames == 184) Link.Send(TEXT("Portrait face\n"));
+                if (Frames == 198) Capture(TEXT("frame-face"));
+                if (Frames == 201) Link.Send(TEXT("K 1 P\nK 0 P\n"));
+                if (Frames == 205) Link.Send(TEXT("K 1 1\nK 0 1\n"));
+                if (Frames == 230) Capture(TEXT("frame-pair"));
+                if (Frames == 236) Quit();
                 return;
             }
             constexpr int32 Keys[] = {1,2,2,3,3,4,4,5,6,7,8,9,0};
