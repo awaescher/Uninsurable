@@ -1,5 +1,21 @@
 # Uninsurable · Build log
 
+## 0.9.17 · A familiar face
+
+### New
+
+- The visitor has hazel eyes, a relaxed brow, fuller cheeks and a small, uneven smile. The dark glasses are gone. Fine strands break up the hairline, and the rolled collar leaves more space for the neck.
+- Godot and Unreal use the same new portrait. The other five human faces keep their original artwork. The first-person camera and equipment sizes are unchanged from 0.9.16.
+
+### Try it
+
+Start in Lobby and press P. Move in front of the visitor, then arc around either shoulder. Look for the glint in the eyes, the lift at one corner of the mouth and the transition from stubble to cheek. Resume to check the normal first-person framing.
+
+### Verification and limits
+
+- Godot on Apple silicon passed 157 portrait checks and 1,494 view art checks. Staged views cover the face, both sides, the back and the full figure. The capture script still reports seven texture handles at shutdown.
+- The package test now loads the new texture and head from the exported game data. The Mac review covers both aspect ratios, the seven locations and destruction. The Unreal edition uses a Mac development build with the shared Godot simulation. Windows and Linux packages use Godot. No physical ultrawide panel, Windows or Linux gameplay test was performed on the build Mac.
+
 ## 0.9.16 · A closer look at the visitor
 
 ### New
