@@ -101,68 +101,39 @@ def batch(name,p=(0,0,0)):
     bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
     o.name=name
     objects.clear()
+exec(open(os.path.join(os.path.dirname(__file__),'patina.py')).read())
 def export(name):
+    for obj in bpy.context.scene.objects:
+        if obj.type=='MESH':
+            shade_pattern(obj)
     bpy.ops.export_scene.gltf(filepath=os.path.abspath('art/'+name+'.glb'),export_format='GLB',export_animations=False,export_cameras=False,export_lights=False,export_yup=True)
 exec(open(os.path.join(os.path.dirname(__file__),'hands.py')).read())
 exec(open(os.path.join(os.path.dirname(__file__),'field.py')).read())
 exec(open(os.path.join(os.path.dirname(__file__),'props.py')).read())
+exec(open(os.path.join(os.path.dirname(__file__),'casing.py')).read())
+
+
 def view(k):
     reset()
     if k==3: return donner()
     if k==10: return kurier()
-    # Fictional arc projectors, viewed from behind. Brushed insets, cycling top shroud.
-    length=[.265,.332,.39,.62,.585,.355,.389,.639,.14,.14,.691,.637,.60][k]
-    w=[.052,.065,.076,.094,.084,.071,.084,.085,.081,.081,.075,.121,.133][k]
-    h=[.071,.084,.109,.123,.123,.082,.102,.107,.095,.095,.093,.132,.137][k]
-    c=[edge,plate,black,edge,black,brass,chrome,ceramic,brass,edge,walnut,titan,ceramic][k]
-    accent=glacier if k in (6,7,9) else orange if k in [0,2,4,8] else mint
-    datum=max(h*.726+.012,{4:.137,6:.099,11:.116,12:.157}.get(k,.0))
+    # Existing viewmodel sockets and animation groups stay independent of
+    # the sculpt. Each projector has its own alloy, silhouette and trim.
     if k != 8:
-        cloth([(0,-.038,-.135,.038,.045),(0,-.041,-.05,.034,.044),(0,-.079,.004,.031,.042)],black)
-        box((0,-length*.475,-.016),(w*1.04,length*.95,h*.8),black,.009)
-        box((0,-length*.47,-h*.436),(w*.95,length*.89,.024),edge,.006)
-        for s in (-1,1):
-            box((w*.521*s,-length*.49,-.014),(.006,length*.91,.014),brass,.002)
-            for i in range(6):
-                box((w*.523*s,-.033-.011*i,-.028),(.005,.007,.016),leather,.0015,(.3,0,0))
-    if k in [2,3,4,5,7,10,11,12]:
-        box((0,-.044,-.041),(w*.97,.109,.083),leather,.014)
-        box((0,-length*.71,-h*.66),(w*.73,.109,.092),black,.01,(.24,0,0))
-        for i in range(9):box((0,-length*.72+i*.012,-.066),(w*.927,.007,.028),edge)
-        box((0,-.116,-.094),(w*.84,.074,.138),black,.006,(-.22,0,0))
-        if k==4:
-            for i in range(12):box((0,-.24-.022*i,.071),(.084,.014,.014),edge)
-            for s in (-1,1):
-                box((s*.036,-.465,.074),(.014,.036,.105),black,.005)
-                box((s*.036,-.465,.122),(.01,.035,.01),accent)
-    if k==11:
-        box((-.106,-.18,-.045),(.103,.166,.146),ceramic,.016)
-        for k2 in range(8):
-            box((-.113,-.103,-.088+.013*k2),(.083,.017,.007),brass,.002)
-        for i in range(7):
-            box((0.,-.237-i*.034,.091),(.13,.018,.02),titan,.004)
-    if k==12:
+        length,w,h,body,trim_mat,accent={
+            0:(.265,.052,.071,iron_blue,edge,orange),
+            2:(.39,.076,.109,titan,ochre,orange),
+            4:(.585,.084,.123,ceramic,plate,orange),
+            5:(.355,.071,.082,brass,patina,mint),
+            11:(.637,.121,.132,olive,titan,ivory),
+            12:(.60,.133,.137,ceramic,patina,mint)
+        }[k]
+        datum=max(h*.726+.012,{4:.137,11:.116,12:.157}.get(k,.0))
+        furniture(k,length*1000,w*520,h*1000,body,trim_mat)
         batch("Housing")
-        for i in range(6):
-            a=pi*i/3.
-            box((.102*cos(a),-.417,.102*sin(a)),(.04,.466,.044),titan,.016,(0,-a,0))
-            box((.102*cos(a),-.191,.102*sin(a)),(.023,.037,.026),orange,.009,(0,-a,0))
-        for y in [-.203,-.371,-.584]:
-            bpy.ops.mesh.primitive_torus_add(major_radius=.123,minor_radius=.012,major_segments=38,minor_segments=8,location=(0,y,0),rotation=(pi/2,0,0))
-            finish(bpy.context.object,brass)
-        batch("Rotor")
-    if k==6:
-        for side in (-1,1):
-            box((.043*side,-.144,-.016),(.009,.289,.039),chrome,.004)
-            for i in range(5): box((.048*side,-.113-.007*i,-.023),(.002,.003,.021),ceramic,.0006)
-    if k==7:
-        batch("Housing")
-        for stripe in range(14):
-            box((0.,-.28-stripe*.013,-.064),(.086,.009,.057),brass if stripe in (0,13) else leather,.003)
-        batch('Slider')
-    if objects: batch("Housing")
+        if k==12: whorl()
     main_glove()
-    if k in [2,3,4,7,10,11,12]: support(k,length,w,h)
+    if k in [2,4,11,12]: support(k,length,w,h)
     if k==8:
         # Nova. A segmented ceramic shell, enamel band and off-axis silhouette.
         enamel=mat('lichen','596543',.46,.32)
@@ -170,12 +141,7 @@ def view(k):
         line=mat('wornLip','84896b',.42,.51)
         y=-.052
         bulb((0,y,.017),(.058,.058,.086),black,detail=42)
-        for j in range(7):
-            a=(j-3)*.022
-            rad=.059*math.sqrt(1.-(a/.092)**2)
-            for i in range(14):
-                t=i*pi/7
-                box((rad*cos(t),y+rad*sin(t),a+.017),(.012,rad*.414,.020),paint if j==5 else enamel,.003,(0,a*6.8,t))
+        rosette(y*1000)
         for z,radius,m in [(.092,.042,enamel),(.099,.038,paint),(.104,.036,black),(.116,.027,edge),(-.066,.031,edge)]:
             rod((0,y,z-.006),(0,y,z+.004),radius,m,n=40)
         box((0,y,.133),(.041,.045,.028),titan,.006)
@@ -190,54 +156,16 @@ def view(k):
         batch('Shroud')
         export('arc8')
         return
-    box((0,-length*.51,h*.29),(w,length,h*.78),c,.008)
-    box((0,-.049,h*.37),(w*1.14,.093,h*.66),chrome if k==6 else black,.008)
-    box((0,-.001,h*.351),(w*.88,.013,h*.49),chrome if k==6 else edge,.005)
-    box((0,.006,h*.372),(w*.64,.003,h*.34),black,.001)
-    for s in (-1,1):
-        for i in range(7 if k!=3 else 14):
-            box((s*w*.57,-.013-i*.009,h*.364),(.005,.005,h*.49),edge,.001,(-.29,0,0))
-        box((s*w*.419,-length*.63,h*.681),(.007,length*.616,.004),edge,.001)
-        box((s*w*.478,-length*.61,h*.32),(.008,length*.62,h*.343),black)
-        box((s*w*.513,-length*.622,h*.321),(.003,length*.557,.004),accent,.001)
-        for frac in [.18,.315,.74,.91]:
-            y=-length*frac
-            rod((s*w*.49,y,.006),(s*w*.568,y,.006),.004,brass,n=12)
-            rod((s*w*.557,y,.006),(s*w*.575,y,.006),.002,black,n=6)
-        box((s*.014,-.026,(datum+h*.55)*.5),(.013,.029,datum-h*.55+.002),black,.002)
-        box((s*.014,-.011,datum),(.006,.002,.003),accent,.0006)
-    for i in range(3):box((0,.008,h*.42-i*.006),(.017-i*.003,.001,.002),accent,.0002)
-    box((0,-length*.505,h*.684),(w*.53,length*.564,.004),black,.001)
-    for i in range(10):
-        box((0,-length*(.304+.043*i),h*.711),(w*.37,.004,.003),edge,.0008,(0,0,.24))
-    box((0,-length*.94,(datum+h*.565)*.5),(.008,.015,datum-h*.565),black,.001)
-    box((0,-length*.94,datum-.0018),(.004,.016,.0036),accent,.0004)
+    casing=compact if k in (0,2,5) else monolith
+    casing(k,length*1000,w*534,h*1000,body,trim_mat)
+    crown(k,length*1000,h*1000,datum,accent)
     for name,y in [('AimPlane',-.011),('AimTip',-length*.94)]:
         guide=bpy.data.objects.new(name,None)
         bpy.context.collection.objects.link(guide)
         guide.location=(0,y,datum)
-    for sign in (-1,1):
-        for j in range(15):
-            yy=-length*(.38+j*.017)
-            box((w*.521*sign,yy,.002),(.0013,.0013,.0035 if j%5 else .0062),plate,.0001)
-    for j in range(4):
-        box((0.,.004,h*.172-.004*j),(.037-.003*j,.009,.002),edge,.0004)
-    if k==6:
-        box((0,-length*.556,h*.753),(w*.74,length*.843,.019),chrome,.007)
-        for side in [-1,1]:
-            box((side*w*.389,-length*.539,h*.734),(.009,length*.853,.019),chrome,.003,(0,side*.6,0))
-            box((side*.038,-.049,h*.671),(.014,.093,.017),chrome,.004)
-            for i in range(8):
-                box((side*.049,-.016-i*.008,h*.42),(.003,.003,.05),ceramic,.0005,(-.23,0,0))
-        box((0.,-.172,h*.851),(.008,.123,.002),ceramic,.0005)
-    if k==4:
-        for side in (-1,1):
-            box((side*.043,-.196,.094),(.013,.188,.064),ceramic,.004)
-            box((side*.046,-.154,.13),(.017,.109,.016),edge,.004)
-
     batch('Shroud')
     export('arc'+str(k))
-    if k in [0,1,2,5,6]:
+    if k in [0,2,5]:
         for obj in bpy.context.scene.objects:
             if obj.type=='MESH':
                 for vert in obj.data.vertices:vert.co.x*=-1

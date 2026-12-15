@@ -157,6 +157,7 @@ func setup(manager):
 	add_child(throwing_hand)
 	for m in throwing_hand.find_children("*","MeshInstance3D",true,false):
 		m.layers=8
+		preload("res://src/view_materials.gd").dress(m)
 		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	throwing_hand.visible=false
 	switch_to(game.selection)
@@ -192,21 +193,7 @@ func switch_to(slot):
 		model.rotation.y=PI
 		for mesh in model.find_children("*","MeshInstance3D",true,false):
 			mesh.layers=8
-			for surface in mesh.mesh.get_surface_count():
-				var key=mesh.get_active_material(surface).resource_name.to_lower()
-				if key.begins_with("leather") or key.begins_with("gabardine"):
-					var glove=ShaderMaterial.new()
-					glove.shader=preload("res://shaders/glove.gdshader")
-					rig.leather_maps(glove)
-					glove.set_shader_parameter("weave",key.begins_with("gabardine"))
-					mesh.set_surface_override_material(surface,glove)
-				elif key.begins_with("rosewood"):
-					var timber=ShaderMaterial.new()
-					timber.shader=preload("res://shaders/rosewood.gdshader")
-					timber.set_shader_parameter("flecks",preload("res://art/mineral.png"))
-					mesh.set_surface_override_material(surface,timber)
-				elif mesh.get_active_material(surface).metallic>.39 and not mesh.get_active_material(surface).emission_enabled:
-					mesh.set_surface_override_material(surface,coat_material(mesh.get_active_material(surface)))
+			preload("res://src/view_materials.gd").dress(mesh)
 			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var piece=model.find_child("Shroud",true,false)
 		var glint=MeshInstance3D.new()
@@ -652,15 +639,3 @@ func injure(amount):
 	game.sound.play("hit",-7.,.46)
 	impulse.x+=.029*game.shake
 	if hp<=0: game.finish(false,"END_SIGNAL")
-
-func coat_material(base):
-	var finish=ShaderMaterial.new()
-	finish.shader=preload("res://shaders/finish.gdshader")
-	finish.set_shader_parameter("finish_map",preload("res://art/pbr/metal_plate_03_Diffuse.jpg"))
-	finish.set_shader_parameter("form",preload("res://art/pbr/metal_plate_03_nor_gl.jpg"))
-	finish.set_shader_parameter("response",preload("res://art/pbr/metal_plate_03_arm.jpg"))
-	finish.set_shader_parameter("wear",preload("res://art/mineral.png"))
-	finish.set_shader_parameter("pigment",base.albedo_color)
-	finish.set_shader_parameter("metal",base.metallic)
-	finish.set_shader_parameter("chrome",base.resource_name.begins_with("iceChrome"))
-	return finish

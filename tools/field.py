@@ -2,36 +2,40 @@
 Uses the shared material library and export helpers from models.py."""
 def palm():
     reset()
-    # Keep the sleeve separate so the third-person skeleton can carry
-    # the open glove on its own forearm.
-    sleeve((-.176,.324,-.545),(-.012,.045,-.104))
+    # Sleeve stays in first person. Only Palm follows the photo avatar.
+    pat=Pattern()
+    sleeve(pat,(-176,324,-545),(-10,43,-108))
+    pat.build()
     sleeve_parts=objects.copy()
     objects.clear()
-    cloth([(-.012,.04,-.118,.052,.04),(-.006,.032,-.084,.055,.038),
-           (0,.014,-.044,.067,.034),(0,.006,.003,.067,.028),
-           (.002,.001,.031,.061,.024),(.003,.001,.041,.046,.017)],leather,40,.023)
-    for i,(x,reach,dx) in enumerate([(-.046,.089,-.035),(-.017,.112,-.013),(.016,.123,.011),(.047,.112,.032)]):
-        base=.012 if i==0 else .023
-        route=[(x+dx*t,-.003-.025*t*t+.004*sin(t*pi),base+t*reach) for t in (0.,.16,.33,.41,.62,.72,.92,1.)]
-        finger(route,[.0135,.0153,.0159,.0147][i])
-        bulb((x,.023,base),(.015,.012,.019),fabric,detail=18)
-        sweep([(x*.56,.064,-.096),(x*.77,.048,-.054),(x,.034,base)],[.005,.009,.006],fabric,.57,.036,10)
-        for t in (.39,.73):
-            px=x+dx*t
-            for j in [-1,1]:
-                rod((px-.009,.011-.025*t*t,base+t*reach+j*.002),(px+.01,.011-.025*t*t,base+t*reach+j*.002),.00086,trim,n=8)
-    bulb((.053,-.009,-.037),(.034,.031,.048),leather,(0,.4,0),24)
-    finger([(.042,-.011,-.067),(.062,-.018,-.044),(.082,-.029,-.028),(.094,-.033,-.016),
-            (.11,-.04,-.005),(.115,-.046,.004),(.124,-.054,.015),(.125,-.057,.023)],.019)
-    for side in (-1,1):
-        for j in range(10):
-            z=-.08+j*.008
-            x=side*(.041+.015*j/10.)
-            rod((x,.057-.003*j,z),(x,.055-.003*j,z+.005),.00082,trim,n=7)
-    for j in range(3):
-        box((-.006,.069,-.091+.007*j),(.077-j*.006,.004,.004),titan if j!=1 else brass,.001)
-    # Right hand, thumb inwards and curled fingertips pointing away
-    # from the eye. Turn the assembled parts about the upright axis.
+    shape=Last([(-11,46,-128,30,39),(-8,37,-100,33,45),(-6,24,-79,33,48),
+                (-3,12,-51,32,55),(-2,6,-24,31,59),(0,3,-4,27,61),
+                (0,3,14,23,60),(0,3,22,18,55),(0,3,27,10,46)],
+               (0,1,0),.82,soft_folds)
+    shape.close(pat,hide,36)
+    back_panel(pat,shape,True)
+    # Splay, length, curl and knuckle heights differ for every digit.
+    for i,(x,reach,dx,curl,width) in enumerate([
+            (-43,87,-35,31,12.4),(-16,113,-14,22,14.4),
+            (13,123,7,17,15.2),(43,112,29,27,14.2)]):
+        base=(1,11,13,10)[i]
+        route=[(x+dx*t+1.9*sin(pi*t), 2-1.2*i-curl*t*t+6*sin(pi*t),
+                base+reach*t) for t in (0.,.16,.33,.41,.62,.72,.92,1.)]
+        # Blend each finger to the back through a raised knuckle.
+        pad=Last([(x*.92,6,-13,15,width*.82),(x,7,7,16,width*1.18),
+                  (x+dx*.13,4,base+16,15,width*1.03),
+                  (x+dx*.19,3,base+26,11,width*.81)],(0,1,0),.91)
+        pad.close(pat,hide,18)
+        digit(pat,route,width,(0,1,0),True)
+    thumb=Last([(27,0,-80,15,20),(39,-6,-59,24,32),(51,-11,-40,26,33),
+                (63,-19,-29,22,25),(79,-27,-20,15,17)],(0,1,0),.92,soft_folds)
+    thumb.close(pat,hide,24)
+    seam=thumb.patch(pat,gusset,.12,.87,1.36,2.1,.04)
+    pat.sew(lambda t:seam(-.81,.12+.75*t),11,.53)
+    digit(pat,[(57,-16,-41),(69,-21,-31),(82,-27,-20),(94,-32,-11),
+               (107,-39,-1),(116,-47,9),(122,-54,19),(123,-59,26)],
+          17.6,(0,1,1),True)
+    pat.build()
     for obj in objects+sleeve_parts:
         obj.location.x*=-1
         obj.location.y*=-1
@@ -40,6 +44,7 @@ def palm():
     objects.extend(sleeve_parts)
     batch("Sleeve")
     export("palm")
+
 
 def classic(k):
     # Decorative skins, with one movable group on the long prop.
@@ -52,19 +57,32 @@ def classic(k):
     main_glove()
     cloth([(0,-.041,-.137,.039,.045),(0,-.059,-.069,.037,.052),(0,-.084,-.014,.038,.059)],walnut if k==7 else black)
     if k==7:
-        box((0,-.121,-.003),(.091,.292,.106),iron,.021)
-        box((0,-.031,-.032),(.088,.169,.065),walnut,.016,(-.19,0,0))
+        contour([(23,31,-26,21,12,8),(2,45,-45,47,17,13),
+                 (-54,46,-53,49,14,9),(-243,46,-53,49,14,9),
+                 (-275,34,-39,40,9,7)],iron,3.8)
+        contour([(62,38,-57,-11,8,7),(28,43,-65,8,16,6),
+                 (2,44,-67,16,10,8),(-69,38,-52,-12,9,6)],oiled,5)
+        for t in (0,6):
+            contour([(27-t,43,-64,10,14,7),(24-t,44,-64,11,14,7)],ink if t else patina,1)
+        for side in (-1,1):
+            escutcheon(side,46,-139,1,160,50,ink,iron)
+            for i in range(3):
+                relief('side',side*47,side*47.8,[(-147+11*i,-12),(-118+11*i,11),
+                       (-111+11*i,11),(-141+11*i,-12)],satin,.16)
         for s in (-1,1):
-            box((.045*s,-.133,.008),(.004,.189,.044),black,.002)
             for i in range(2):
                 rod((s*.044,-.066-i*.136,-.004),(s*.047,-.066-i*.136,-.004),.006,satin,n=22)
         rod((0,-.15,-.034),(0,-.814,-.034),.024,titan,n=40)
         batch("Housing")
         support(k,length,.09,.11)
-        rod((0,-.253,-.044),(0,-.499,-.044),.046,walnut,n=44)
-        for j in range(21):
-            y=-.257-j*.01165
-            rod((0,y,-.044),(0,y-.0076,-.044),.0485,warm if j%4 else walnut,n=40)
+        for j in range(17):
+            t=j/16
+            y=-.257-j*.014
+            rad=.039+.009*math.sin(pi*t)**.6
+            rod((0,y,-.044),(0,y-.014,-.044),rad,warm,n=44)
+            rod((0,y-.002,-.044),(0,y-.011,-.044),rad+.0019,oiled,n=44)
+            if j in (0,16):
+                rod((0,y,-.044),(0,y-.012,-.044),rad+.002,iron,n=44)
         batch("Slider")
         rod((0,-.174,.025),(0,-length,.025),.029,iron,.024,n=56)
         for y in [-.283,-.77,-.812,-.964]:
@@ -72,32 +90,45 @@ def classic(k):
         box((0,-.558,.055),(.018,.83,.008),iron,.002)
         for j in range(24):
             box((0,-.21-.032*j,.057),(.016,.0016,.004),black,.0004)
-        box((0,-.128,.048),(.046,.228,.014),titan,.004)
+        relief("back",61,64,[(-21,-47),(21,-47),(26,-31),(15,-20),(-15,-20),(-26,-31)],walnut,.8)
+        signet(64,-34,8,brass)
+        spine(-9,-225,49,22,ink,iron)
+        relief("top",50,52,[(-9,-10),(9,-10),(6,-70),(-6,-70)],black)
+        for j in range(7):
+            y=-15-j*6
+            relief("top",51,53,[(-7,y),(7,y),(7,y-2),(-7,y-2)],titan)
     else:
-        box((0,-.182,-.023),(.087,.36,.065),chrome,.009)
+        contour([(12,31,-38,3,7,9),(-40,44,-54,8,9,10),
+                 (-176,44,-54,8,9,10),(-346,36,-44,7,7,6),
+                 (-366,31,-32,7,5,6)],satin,3.8)
         for s in (-1,1):
-            box((s*.044,-.177,-.019),(.006,.312,.019),satin,.002)
+            escutcheon(s,44,-109,-22,114,30,ink,satin)
             for j in range(3):
-                rod((s*.044,-.056-.114*j,-.021),(s*.05,-.056-.114*j,-.021),.004,black,n=22)
+                relief('side',45*s,46*s,[(-101-j*10,-29),(-105-j*10,-29),
+                       (-108-j*10,-15),(-104-j*10,-15)],iron)
         batch("Housing")
-        # Broad planar facets and a narrow polished ridge give Adler a
-        # recognisable highlight even under the green lights.
+        contour([(16,38,2,57,15,7),(5,49,-2,69,18,8),(-91,49,-2,69,18,8),
+                 (-114,44,2,69,17,7),(-353,44,2,69,17,7),
+                 (-393,41,4,66,21,7),(-428,31,9,59,15,6)],chrome,2)
+        contour([(21,20,7,56,8,4),(12,23,4,63,9,6)],satin,1.8)
+        coin(0,21,32,14,satin,iron)
         for s in (-1,1):
-            box((s*.036,-.207,.034),(.028,.418,.058),chrome,.005,(0,-s*.36,0))
-            box((s*.039,-.365,.029),(.009,.117,.034),satin,.003)
-            for j in range(11):
-                box((s*.048,-.013-j*.008,.028),(.005,.003,.039),iron,.001,(-.31,0,0))
-        box((0,-.208,.037),(.067,.443,.071),chrome,.012)
-        box((0,-.234,.073),(.041,.363,.006),satin,.002)
-        box((0,-.051,.039),(.098,.123,.062),chrome,.013)
-        box((0,.009,.033),(.049,.016,.045),iron,.005)
-        box((0,.023,.042),(.021,.017,.041),black,.005,(-.25,0,0))
-        for j in range(5):box((0,.035,.034+.004*j),(.018,.003,.001),satin,.0003)
-        for j in range(6):box((0,-.143-j*.042,.075),(.045,.009,.004),black,.0007)
+            for j in range(5):
+                v=15+6*j
+                relief('back',14,17,[(s*24,v),(s*34,v+2),(s*33,v+4),(s*24,v+2)],iron,.29)
+        for s in (-1,1):
+            reed(s,49,-11,28,8,32,10,iron,-11)
+            escutcheon(s,44,-228,29,199,31,satin,iron)
+            for j in range(4):
+                y=-347-j*12
+                relief('top',57,69,[(s*12,y),(s*19,y),(s*19,y-5),(s*12,y-5)],iron)
+        contour([(-12,21,64,76,6,3),(-108,21,64,76,6,3),
+                 (-346,14,64,76,6,3),(-379,11,59,70,4,2)],satin,2)
+        spine(-42,-324,76,10,chrome,iron)
     for s in (-1,1):
         box((s*.017,-.024,datum-.011),(.012,.036,.022),black,.003)
         box((s*.017,-.005,datum-.004),(.004,.002,.003),dot,.0004)
-    box((0,-length*.953,datum-.013),(.009,.022,.026),black,.002)
+    box((0,-length*.953,datum-.02),(.009,.022,.040),black,.002)
     bulb((0,-length*.953+.011,datum-.003),(.003,.003,.003),dot,detail=16)
     for name,y in [('AimPlane',-.005),('AimTip',-length*.953)]:
         guide=bpy.data.objects.new(name,None)

@@ -95,7 +95,9 @@ func bind(node,role,manager):
 		if support: support.visible=false
 		asset.position=Vector3(-.018,-.015,.064)
 		asset.rotation.x=0.
-		for m in asset.find_children("*","MeshInstance3D",true,false): m.layers=layer
+		for m in asset.find_children("*","MeshInstance3D",true,false):
+			m.layers=layer
+			if m.visible: preload("res://src/view_materials.gd").dress(m)
 		slice(prop,Vector3(-.02,-.018,.142),Vector3(.079,.093,.233),manager.hall.materials.iron)
 		slice(prop,Vector3(-.02,-.02,.261),Vector3(.027,.033,.01),manager.hall.materials.signal)
 		if paired:
@@ -119,6 +121,7 @@ func visitor_loadout(hands):
 			if source==h.light or source.name in ["Support","Gauntlet","LoadingGlove"]: continue
 			var copy=MeshInstance3D.new()
 			copy.mesh=source.mesh
+			preload("res://src/view_materials.gd").dress(copy)
 			copy.layers=layer
 			holder.add_child(copy)
 			copy.transform=source.transform

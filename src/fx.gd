@@ -986,6 +986,8 @@ func launch_nova(view,quick,fuse):
 	ball.add_child(shape)
 	var model=preload("res://art/arc8.glb").instantiate()
 	model.find_child("Gauntlet",true,false).visible=false
+	for piece in model.find_children("*","MeshInstance3D",true,false):
+		if piece.visible: preload("res://src/view_materials.gd").dress(piece)
 	model.position=Vector3(0,-.021,-.052)
 	ball.add_child(model)
 	ball.position=view*Vector3(-.118 if quick else .142,-.12,-.31)

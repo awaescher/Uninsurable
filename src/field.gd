@@ -46,14 +46,7 @@ func setup(manager):
 	for mesh in palm.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mesh.layers=8
-		for i in mesh.mesh.get_surface_count():
-			var key=mesh.get_active_material(i).resource_name.to_lower()
-			if key in ["leather","gabardine"]:
-				var cloth=ShaderMaterial.new()
-				cloth.shader=preload("res://shaders/glove.gdshader")
-				preload("res://src/rig.gd").leather_maps(cloth)
-				cloth.set_shader_parameter("weave",key=="gabardine")
-				mesh.set_surface_override_material(i,cloth)
+		preload("res://src/view_materials.gd").dress(mesh)
 	world_glove=palm.find_child("Palm",true,false).duplicate()
 	world_glove.layers=4
 	world_glove.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
