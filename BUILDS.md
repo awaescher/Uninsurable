@@ -1,5 +1,21 @@
 # Uninsurable · Build log
 
+## 0.9.18 · A steady gaze
+
+### New
+
+- The visitor has a neutral resting expression. New cheek, nose, jaw and neck contours soften the profile. A swept hair mesh now follows the temples and ears.
+- The narrow sunglasses have curved smoke lenses, rolled metal rims, a raised bridge, nose pads and hinged temple pieces. Both renderers use the same head and a view-dependent sheen.
+
+### Try it
+
+In Lobby, press P and move in front of the visitor. Check the relaxed mouth from the front and at an angle. Orbit past either ear to see the light travel across the lenses and follow the arms of the frame back to the ears. Press P again to resume.
+
+### Verification and limits
+
+- Godot checks the imported mouth corners, profile, hair UVs and lens coverage and curvature. Staged photo-mode views compare the previous and current heads from the same camera positions. The capture script reports seven texture handles on shutdown.
+- The local Mac review covers the seven locations, destruction, photo mode and the Unreal cameras at 16∶9 and 32∶9. The glasses use opaque tinted surfaces with an approximate indoor reflection. No physical ultrawide display, Windows or Linux run is included in this Mac build.
+
 ## 0.9.17 · A familiar face
 
 ### New
