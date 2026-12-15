@@ -258,6 +258,8 @@ for role in range(5):
                   ['','ElbowL','ElbowR','KneeL','KneeR','Spine','Multi']):
         random.seed(4392+role)
         generate(role,split)
-if not args or '--portraits' in args:
+if '--visitor-head' in args:
+    head(2)
+elif not args or '--portraits' in args:
     for index in range(6):
         head(index)

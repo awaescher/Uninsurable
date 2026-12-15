@@ -127,6 +127,10 @@ def sculpt(index):
         edge-=11*bell(abs(t)-1.21,.12)
         if index==1:
             edge+=12*bell(abs(t)-.6,.24)
+        if index==2:
+            edge+=9*bell(abs(t)-.82,.22)-5*bell(t+.16,.44)
+            edge+=9*bell(t-.63,.078)-12*bell(abs(t)-1.31,.10)
+            edge+=ramp(1.7,2.7,abs(t))*(6.+2.7*sin(t*8)+1.2*sin(36*t))
         if index==5:
             edge-=13*bell(t+.33,.42)
         if index==0:
@@ -280,8 +284,8 @@ def sculpt(index):
         # Recessed ear canal and small inner flap.
         ell(place(74*side,-5,98),(.002,.003,.0068),shade(skin,.19),'Head',n=10)
         # Apply short directional stubble over the transition to the jaw.
-        if index in (0,1,3,4):
-            for i in range(324 if index in (3,4) else 87):
+        if index in (0,1,2,3,4):
+            for i in range(324 if index in (3,4) else 218 if index==2 else 87):
                 a=r(.58,1.35)
                 z=r(4,27+41*(a-.6))
                 x,y,h=surface(a*side,z,section(z))
@@ -306,7 +310,18 @@ def sculpt(index):
         if index==5:
             pad+=.035*v*cos(2*t-1.6)
         if index==2:
-            pad+=.026*v*cos(4*t)
+            # Sculpt an asymmetric swept crest. The part narrows into the
+            # crown while the nape stays short enough to follow the skull.
+            side=ramp(.72,1.52,abs(t))
+            roll=bell(t-.22+.44*v,.71)
+            part=bell(t-.64-.25*v,.055+.026*v)
+            wave=sin(pi*v)**1.35
+            crest=sin(pi*v*.79)*roll*(1.-v**5)
+            pad+=wave*(.08*roll-.038*part+.013*cos(27*t+v*13))
+            pad=max(.008,pad*(1.-.33*side))
+            return (x*(1+pad)-16*v*v-7.5*crest,
+                    y*(1+pad)+9*v*v-4*crest,
+                    h+lift*v+crest*16+wave*(3.3*volume-6*part)-.2)
         if index==0:
             pad+=.033*v*cos(t+1.)
         pad=max(pad,.007+.02*ramp(0,.11,v))
@@ -316,21 +331,57 @@ def sculpt(index):
         row=[]
         for i in range(112):
             t=(i/56-1)*pi;v=j/23
+            if index==2: t+=.16*sin(t)*sin(pi*v)*ramp(.82,1.8,abs(t))
             p=comb(t,v)
             base=shade(hair,.8+.22*cos(36*t-5*v)+.15*cos(92*t+v*5))
             # Fine fade around temples and nape. Wider on short crops.
             fade=1-ramp(0.,.38 if index in (1,3) else .14,v)
+            if index==2:
+                side=ramp(.89,1.9,abs(t))
+                fade=1-ramp(.0,.08+.29*side,v)
+                base=shade(hair,1.31+.46*cos(32*t+12*v)+.19*cos(80*t+9*v))
             boundary=(.69 if index in (1,3) else .43)+.19*sin(t*97.)
+            if index==2: boundary=.19+.12*side+.062*sin(t*97.)
             row.append(point(place(*p),mix(base,skin,fade*boundary),'Head',(t*.083,v*.13)))
         rows.append(row)
     link(rows,True,False)
     faces.append(tuple(rows[-1]))
+    if index==2:
+        # Layer tapered clumps over the low-frequency shape. Use the same
+        # part for both the large locks and the finer lines on their ridges.
+        for i in range(94):
+            t=(i/47-1)*pi+r(-.016,.016)
+            front=1-ramp(.56,1.7,abs(t))
+            length=r(.43,.75)+.2*front
+            width=r(.029,.069)
+            sweep=(.19 if t>.64 else -.49)*front+.15*sin(t)
+            tint=r(.81,1.82)
+            net=[]
+            for j in range(13):
+                f=j/12
+                u=length*f+(1.-front)*.17*(1.-f)
+                a=t+sweep*(1-cos(f*pi*.74))+.027*sin(f*6+5*t)*f
+                a=(a+pi)%tau-pi
+                row=[]
+                for l in range(5):
+                    w=(l-2)/2
+                    alpha=a+w*width*(.69+.45*sin(pi*f)-.56*f)
+                    x,y,z=comb(alpha,u)
+                    ridge=(.32+.98*front)*sin(pi*f)**.72*(1.9-2.7*w*w)-.56*(1.-f)**4
+                    h=sin(u*pi*.5)
+                    pos=place(x+ridge*sin(alpha),y-ridge*cos(alpha),z+h*ridge-.8*(1-f)**5)
+                    col=mix(shade(hair,tint*(1.13-.35*w*w)),skin,.105*(1.-front)*(1-f)**4)
+                    row.append(point(pos,col,'Head',(t*.083+w*.004,u*.13)))
+                net.append(row)
+            link(net,False,False)
     for i in range(248 if index!=3 else 122):
         t=r(-1.38,1.38);height=r(.21,.98) if index!=3 else r(.18,.42)
         strand=[]
         for k in range(8):
             f=k/7
             a=t+f*(.17+.28*sin(t+.45))
+            if index==2:
+                a=t+f*(.21 if t>.64 else -.48)*(1-ramp(.6,1.5,abs(t)))+.14*f*sin(t)
             x,y,z=comb(a,height*f)
             offset=sin(pi*f)*(.45 if index==3 else 1.)
             strand.append((place(x+2*sin(a)*offset,y-1.6*cos(a)*offset,z+1.7*offset-3.1*(1-f)**5),

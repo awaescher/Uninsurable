@@ -7,9 +7,9 @@ belongs to the skin, including buttons and stitched edges.
 """
 
 # Navy serge, oxblood waxed leather and midnight calfskin.
-_shell = {0: paint('31404c',1), 1: paint('51332f',2), 4: paint('262930',2)}
+_shell = {0: paint('31404c',1), 1: paint('51332f',2), 4: paint('292e36',2)}
 _facing = {0: paint('1c2832',1), 1: paint('2e2423',2), 4: paint('16181e',2)}
-_pants = {0: paint('252d38',1), 1: paint('302e31',1), 4: paint('1c2028',1)}
+_pants = {0: paint('252d38',1), 1: paint('302e31',1), 4: paint('252731',1)}
 _brass = paint('c79c58',3)
 _pewter = paint('aaa79e',3)
 _binding = paint('191c21',2)
@@ -85,8 +85,8 @@ def _jacket(role):
         width+=.018*clamp((.935-z)*17)
         depth+=.009*clamp((.935-z)*17)
         if visitor:
-            width+=.014*clamp((1.39-z)*4)
-            depth+=.008
+            width+=.014*clamp((1.39-z)*4)-.012*_bell((z-1.071)/.11)
+            depth+=.008-.006*_bell((z-1.08)/.10)
         elif role==1:
             width+=.008
         side=sin(a)
@@ -102,6 +102,18 @@ def _jacket(role):
         roll+=.005*sin(65*z+6*a)*_bell((z-.94)/.065)
         roll-=.005*_bell((u-.59-.23*(z-1.2))/.046)
         roll-=.005*_bell((abs(a)-2.36)/.056)
+        if visitor:
+            roll*=.52+.48*clamp((abs(z-1.012)-.03)/.08)
+            # Compression above the belt. Tension runs diagonally away
+            # from each shoulder blade and meets the centre back seam.
+            roll-=.008*_bell((z-1.071-.049*u-.012*side)/.013)
+            roll+=.008*_bell((z-1.052-.048*u-.012*side)/.013)
+            roll+=.004*_bell((z-1.222+.109*u)/.019)
+            if front<0:
+                roll-=.009*_bell(side/.15)*_bell((z-1.29)/.19)
+                roll+=.011*_bell((u-.48)/.25)*_bell((z-1.334)/.101)
+                roll-=.009*_bell((z-1.201-.188*u+.014*side)/.018)*_bell((u-.48)/.35)
+                roll+=.005*_bell((z-1.176-.188*u+.014*side)/.016)
         lum=1.+roll*27.-.26*u*_bell((z-1.322)/.136)
         if front>0:
             lum-=.32*_bell(side/.34)*clamp((z-1.16)*11)
@@ -112,7 +124,7 @@ def _jacket(role):
 
     def front(x,z,lift):
         width=_profile(profile,z)[0]
-        if visitor: width+=.014*clamp((1.39-z)*4)
+        if visitor: width+=.014*clamp((1.39-z)*4)-.012*_bell((z-1.071)/.11)
         elif role==1: width+=.008
         a=math.asin(math.copysign(clamp(abs(x/width))**(1/.88),x))
         return x,shape(a,z)[0][1]-lift,z
@@ -127,15 +139,19 @@ def _jacket(role):
 
     levels=[hem,hem+.006]+[z*.001 for z in range(int(1000*hem)+15,1450,13)]
     levels+=[1.45,1.462,1.474,1.488,1.5,1.514,1.521]
-    _contour(shape,levels,48,body,_coat_weight)
+    if visitor:
+        levels=sorted(levels+[(l+r)/2 for l,r in zip(levels,levels[1:]) if 1.<l<1.38])
+    _contour(shape,levels,72 if visitor else 48,body,_coat_weight)
     # Back yoke, centre seam, side darts and hem binding.
     row=[shape(pi+i*.048,1.407-.041*cos(i*.083),.002)[0] for i in range(-32,33)]
-    _edge(row,facing,'Chest',.0036)
-    _edge([shape(pi,z,.001)[0] for z in levels],facing,_coat_weight)
-    _edge([shape(i*tau/56,hem+.007,.001)[0] for i in range(57)],facing,'Pelvis',.002)
+    if not visitor: _edge(row,facing,'Chest',.0036)
+    dart_levels=[z for z in levels if z>=1.] if visitor else levels
+    _edge([shape(pi,z,.001)[0] for z in dart_levels],facing,_coat_weight)
+    if not visitor:
+        _edge([shape(i*tau/56,hem+.007,.001)[0] for i in range(57)],facing,'Pelvis',.002)
     for s in (-1,1):
         for a in (2.37,1.42):
-            _edge([shape(s*(a+.065*sin(7*z)),z,.001)[0] for z in levels[:-5]],facing,_coat_weight,.0017)
+            _edge([shape(s*(a+.065*sin(7*z)),z,.001)[0] for z in dart_levels[:-5]],facing,_coat_weight,.0017)
         # Slanted hand pockets with welt and raised piping.
         path=[]
         for i in range(13):
@@ -182,12 +198,16 @@ def _jacket(role):
             t=cos(a)
             curve=max(0.,t)
             level=1.536 if officer else 1.546
+            if visitor:
+                level+=.014+.036*((1.-t)*.5)**2
             z=1.482+(level-1.482)*u
             z-=curve**3*(.011 if officer else .013)*u
             z+=.0021*sin(a*3+u*1.35)
             roll=.003*sin(12*u+sin(7*a))*(.2 if officer else 1.)
             roll+=.0015*sin(25*a+u*2)
             roll-=.021*_bell((1.-u)/.086)
+            if visitor:
+                roll+=.003*sin(4*a+11*u)+.0012*sin(29*a)*_bell((u-.71)/.22)
             x=sin(a)*(.082-.011*u+roll)
             y=-t*(.088-.018*u+roll+(.014 if officer else .023)*curve**3)
             col=shade(inset,.94+16*roll-.31*_bell(u/.17))
@@ -291,50 +311,179 @@ def _jacket(role):
         _edge([front(0,1.295,.023),front(-.003,1.266,.027)],_pewter,'Chest',.004)
         _contour(lambda a,z: shape(a,z,.006),[hem+.003,hem+.006,hem+.021,hem+.038],48,facing,'Pelvis')
         _edge([shape(i*tau/50,hem+.032,.003)[0] for i in range(51)],facing,'Pelvis',.006)
-    if visitor: visitor_details()
+    if visitor:
+        _visitor_shell(shape)
+        visitor_details()
+
+
+def _visitor_shell(shape):
+    # A two-layer rain guard breaks over the shoulder blades. Give the
+    # free lower edge a real return rather than painting a line on it.
+    def guard(a,t,h=0.):
+        peak=_bell(a/.20)
+        bottom=1.327+.069*(abs(a)/1.52)**1.44-.024*peak
+        z=bottom+(1.487-bottom)*t
+        lift=(.014-.007*t+.004*_bell((t-.05)/.1))*(1.-.7*t**4)
+        lift+=.003*sin(10*a+4*t)*(1-t)
+        lift-=.018*clamp((abs(a)-1.38)/.14)
+        p,l=shape(pi+a,z,lift+h)
+        return p,l*(.76+.22*_bell((t-.24)/.28))
+    rows=[]
+    for t,h in [(0,-.021),(0,-.005),(.008,-.001)]+[(j/18,0) for j in range(1,19)]:
+        row=[]
+        for i in range(-38,39):
+            a=i*.04
+            p,l=guard(a,t,h)
+            c=shade(_shell[4],l*(.45 if h else 1.))
+            row.append(point(p,c,_coat_weight,(a*.18,p[2])))
+        rows.append(row)
+    link(rows,False,False)
+    _edge([guard(i*.04,.013)[0] for i in range(-38,39)],_binding,_coat_weight,.002)
+    _stitches([guard(i*.02,.056,.0006)[0] for i in range(-75,76)],_coat_weight)
+    for s in (-1,1):
+        for a in (.70,.738):
+            _edge([guard(s*(a+.11*t),t,.001)[0] for t in (j/18 for j in range(19))],
+                  _facing[4],_coat_weight,.0017)
+    # Centre stud and a short leather tab secure the point of the cape.
+    tab=[]
+    for t,w in [(.06,.018),(.086,.048),(.17,.067),(.49,.067),(.54,.054)]:
+        tab.append([guard(i*w/4,t,.003)[0] for i in range(-4,5)])
+    _patch(tab,_binding,_coat_weight)
+    x,y,z=guard(0,.15,.006)[0]
+    ell((x,y,z),(.006,.003,.006),_gunmetal,_coat_weight,n=10)
+
+    # Fit the leather belt to the same cinched profile as the coat.
+    # All parts follow the same skin weights, including the buckle.
+    belt_colour=paint('211f21',2)
+    def belt(a,t,h=0.):
+        z=.988+.047*t+.002*sin(a+.7)
+        raised=.009+.0015*sin(pi*t)
+        p,l=shape(a,z,raised+h)
+        return p,l
+    rows=[]
+    for t,h in [(0,-.013),(0,-.002),(.045,0),(.24,0),(.76,0),(.955,0),(1,-.002),(1,-.013)]:
+        row=[]
+        for i in range(80):
+            a=i*tau/80
+            p,l=belt(a,t,h)
+            row.append(point(p,shade(belt_colour,l*(.5 if h else 1.)),_coat_weight,(a*.165,p[2])))
+        rows.append(row)
+    link(rows,True,False)
+    for t in (.1,.9):
+        _edge([belt(i*tau/80,t)[0] for i in range(81)],paint('473b32',2),_coat_weight,.0009)
+    for s in (-1,1):
+        for a in (.52,1.51,2.77):
+            net=[]
+            for t,h in [(-.22,-.008),(-.11,.004),(.08,.008),(.92,.008),(1.11,.004),(1.22,-.008)]:
+                net.append([belt(s*a+i*.028,t,h)[0] for i in range(-2,3)])
+            _patch(net,_facing[4],_coat_weight)
+            _edge([net[1][2],net[1][3]],_thread,_coat_weight,.0012)
+        _edge([belt(s*.188,t,.007)[0] for t in (.087,.5,.913)],_gunmetal,_coat_weight,.004)
+    for t in (.087,.913):
+        _edge([belt(.047*i,t,.007)[0] for i in range(-4,5)],_gunmetal,_coat_weight,.004)
+    _edge([belt(.06*i,.5,.008)[0] for i in range(-1,5)],_gunmetal,_coat_weight,.0029)
+
+
+_thread=paint('7c6f5c',1)
+_gunmetal=paint('99866b',3)
+
+
+def _stitches(points,owner):
+    # Short runs of thread sit just above the panel surface.
+    for a,b in zip(points[::2],points[1::2]):
+        _edge([a,b],_thread,owner,.00075)
+
+
+def _coat_tails(s,side):
+    # Narrow at the hip with a sloping front cutaway and a rear riding
+    # vent. The high yoke stays with the pelvis, then transfers gradually
+    # into the leg so a stride lifts the tail without splitting the back.
+    def panel(u,t,h=0.):
+        a=(.083+.831*u**.73)*(1-t)+(pi-.006-.138*u*u)*t
+        hem=clamp((u-.04)*4)
+        roll=.021*sin(10*a+2*u+.25*s)+.018*sin(19*a-6*u)
+        roll+=.049*_bell((a-2.54+.12*u)/.12)-.083*_bell((a-2.41+.11*u)/.091)
+        roll-=.064*_bell((a-1.6-.21*u)/.114)
+        roll-=.048*_bell((a-1.11-.195*u-.03*s)/.089)
+        roll*=.3+.7*hem
+        roll+=.016*sin(53*u-7*a)*_bell((u-.136)/.116)
+        waist=clamp(u*6)
+        radius=.185+.055*waist+.045*u+.011*_bell((u-.34)/.17)
+        depth=.133+.048*waist+.028*u+.009*_bell((u-.31)/.22)
+        kick=.077*u*u*(1+.21*sin(4*a+.34*s))
+        x=s*((radius*(1+roll)+h)*sin(a)+.008*u)
+        y=-(depth*(1+roll)+h)*cos(a)+kick
+        z=.962-.65*u+.087*u*(1-t)**5+.011*u*sin(8*a+.27*s)
+        w=clamp((u-.08)*1.75)
+        w=(w*w*(3-2*w))*(.60-.19*t)
+        return (x,y,z),{'Pelvis':1.-w,'Thigh'+side:w},a,1+roll*4
+    net=[]
+    n=48
+    for j in range(41):
+        u=j/40
+        row=[]
+        for i in range(n+1):
+            t=i/n
+            p,weight,a,l=panel(u,t)
+            col=_facing[4] if i in (0,1,n-1,n) or j>=39 else _shell[4]
+            row.append(point(p,shade(col,l),weight,(a*.225,p[2])))
+        net.append(row if s<0 else row[::-1])
+    link(net,False,False)
+    # Turn under the facings and vent hems. Use the same weights on each
+    # return so no edge becomes detached during large steps.
+    borders=[[(u/40,t) for u in range(41)] for t in (0,1)]
+    borders.append([(1,t/n) for t in range(n+1)])
+    for path in borders:
+        ribbon=[]
+        for u,t in path:
+            row=[]
+            for h in (.0,-.002,-.006):
+                p,w,a,l=panel(u,t,h)
+                row.append(point(p,shade(_facing[4],l),w))
+            ribbon.append(row)
+        link(ribbon,False,False)
 
 
 def visitor_details():
     for s,side in [(-1,'L'),(1,'R')]:
-        # Leather storm skirt has two back vents, narrow turned hems and
-        # deep pleats following the thigh. Retain the rigid waist at the top.
+        _coat_tails(s,side)
+        # A low brow, softened corners and a tapered lower rim. The bridge
+        # and both temple hinges end on the same curved surface as the glass.
+        frame=paint('353139',3)
+        enamel=paint('231f24',2)
+        def lens(u,a):
+            def soften(v,exponent):
+                return math.copysign(abs(v)**exponent,v)
+            dx=soften(cos(a),.68)
+            dz=soften(sin(a),.61 if sin(a)>0 else .78)
+            x=.034+u*(.0262*dx+.0015*dz)
+            z=1.670+u*(.0153*dz+.0017*dx-.001*dx*dx)
+            y=-.105+.021*(x/.065)**2+.0022*u*u-.002*dz*u
+            return s*x,y,z
         net=[]
-        for j in range(26):
-            u=j/25
-            row=[]
-            for i in range(33):
-                t=i/32
-                a=(.158+1.14*u**.86)*(1-t)+(pi-.006-.1*u*u)*t
-                fly=u*u*(.069+.018*sin(6*a))
-                w=1+.035*cos(13*a+u)+.018*sin(23*a-4*u)
-                x=s*((.185+u*.141+.038*min(u/.24,1.))*sin(a)*w+.01*u)
-                y=-(.135+.114*u+.016*min(u/.25,1.))*cos(a)*w+fly
-                z=.952-.673*u+.073*u*(1-t)**5+.02*u*sin(8*a)
-                weights={'Pelvis':1.-u*.73,'Thigh'+side:u*.73}
-                col=shade(_shell[4],w**5*(.53 if i in (0,32) or j==25 else 1.))
-                row.append(point((x,y,z),col,weights,(a*.24,z)))
-            net.append(row)
-        link(net,False,False)
-        # Cambered smoked lenses and a slim gunmetal frame.
-        net=[]
-        for j in range(1,9):
-            u=j/8
-            row=[]
-            for i in range(36):
-                a=tau*i/36
-                x=.036+.032*u*cos(a)
-                y=-.121+.021*(x/.07)**2+.002*u*u
-                z=1.671+.020*u*sin(a)+.002*u*cos(a)
-                row.append(point((s*x,y,z),paint('151e24',3),'Head'))
-            net.append(row)
+        for j in range(1,10):
+            ring=[]
+            for i in range(52):
+                p=lens(j/9,-s*tau*i/52)
+                tint=clamp(.48+(p[2]-1.67)*31)
+                ring.append(point(p,mix(paint('332e29',3),paint('111c24',3),tint),'Head'))
+            net.append(ring)
         link(net,True,False)
         faces.append(tuple(reversed(net[0])))
         rim=[vs[i] for i in net[-1]]
-        _edge(rim+[rim[0]],iron,'Head',.0018)
-        tube([((s*.068,-.099,1.675),.0035),((s*.08,-.059,1.679),.003),
-              ((s*.085,-.009,1.675),.0025),((s*.079,.005,1.656),.002)],shoe,'Head')
-        ell((s*.068,-.102,1.675),(.003,.003,.002),_pewter,'Head',n=8)
-    _edge([(-.009,-.119,1.677),(0,-.123,1.681),(.009,-.119,1.677)],iron,'Head',.002)
+        _edge(rim+[rim[0]],frame,'Head',.0012)
+        _edge([lens(1.02,pi*i/32) for i in range(33)],enamel,'Head',.00155)
+        hinge=lens(1.,.11)
+        tube([(hinge,.0021),((s*.067,-.079,1.676),.0028),
+              ((s*.074,-.056,1.678),.0025),((s*.077,-.029,1.677),.0019),
+              ((s*.077,-.013,1.675),.0019),((s*.074,.002,1.664),.0022)],frame,'Head',10)
+        _edge([hinge,(s*.067,-.079,1.678),(s*.074,-.056,1.68)],_pewter,'Head',.0006)
+        for t in (0.,.20):
+            x,y,z=lens(1.,t)
+            ell((x,y-.001,z),(.00087,.00075,.00087),_pewter,'Head',n=8)
+        _edge([lens(1.,pi-.19),(s*.004,-.105,1.676),(0.,-.106,1.677)],frame,'Head',.00145)
+        tube([(lens(1.,pi+.2),.001),((s*.01,-.096,1.663),.0013),
+              ((s*.011,-.092,1.658),.0021)],frame,'Head',8)
     # Split collar lifted above the shoulders at the back.
     rows=[]
     for i in range(7):
@@ -344,19 +493,31 @@ def visitor_details():
             a=.68+(tau-1.36)*j/41
             crease=.0023*sin(7*a+4*u)+.002*sin(16*a-3*u)
             crease+=.0034*sin(12*u+.8*sin(3*a))*_bell((u-.46)/.37)
-            z=1.462+(.078-.034*cos(a)+.003*cos(a*6))*u
-            x=(.117-.005*u+crease)*sin(a)
-            y=-(.113-.017*u+crease)*cos(a)+.009*u
+            z=1.462+(.095-.057*cos(a)+.003*cos(a*6))*u
+            # Flare the collar foot behind the neck and roll it over the
+            # top of the rain guard. The two edges tuck under the lapels.
+            flare=.016*_bell((u-.27)/.19)*max(0.,-cos(a))
+            x=(.117-.027*u+crease+flare)*sin(a)
+            y=-(.113-.038*u+crease+flare)*cos(a)+.006*u
             row.append(point((x,y,z),shade(_facing[4],.7+.45*u),'Chest',(a*.12,z)))
         rows.append(row)
     link(rows,False,False)
+    # A rolled backstand with a charcoal wool lining. Both lips meet at
+    # the rim so close views never look down a thin sheet of leather.
+    lining=[]
+    for level in rows[::-1]:
+        turn=[]
+        for i in level:
+            x,y,z=vs[i]
+            turn.append(point((x*.928,y*.928,z-.001),paint('202227',1),'Chest'))
+        lining.append(turn)
+    link([rows[-1]]+lining,False,False)
+    for k in (0,-1):
+        link([[row[k],lining[-j-1][k]] for j,row in enumerate(rows)],False,False)
     _edge([vs[j] for j in rows[-1]],_shell[4],'Chest',.0023)
     _edge([vs[j] for j in rows[-2]],shade(_shell[4],1.28),'Chest',.001)
     for k in (0,-1):
         _edge([vs[row[k]] for row in rows],_shell[4],'Chest',.0024)
-    loft([(0,0,.991,.185,.135),(0,0,1.03,.182,.134)],shoe,'Pelvis',40,.003)
-    _edge([(-.03,-.138,.996),(.03,-.138,.996),(.03,-.138,1.025),
-           (-.03,-.138,1.025),(-.03,-.138,.996)],_pewter,'Pelvis',.003)
 
 
 def outfit(role):
@@ -418,6 +579,12 @@ def _trousers(s,side,split):
         fold+=.006*sin(z*72+4*out-1.6*front)*upper
         fold+=.0024*sin(9*a+z*13)+.0013*sin(13*a-8*z)
         fold+=.006*_bell(sin(a+.08)/.127)*_bell((z-.593)/.37)
+        if role==4:
+            # Fine wool narrows at the ankle and creases over the kneecap.
+            w-=.006*_bell((z-.268)/.128)
+            fold+=.006*_bell((z-.483-.041*out)/.012)*max(0.,front)
+            fold-=.006*_bell((z-.475-.039*out)/.011)*max(0.,front)
+            fold+=.005*_bell((z-.166-.037*out)/.011)*max(0.,front)
         y=-.015*_bell((z-.484)/.098)+.012*_bell((z-.329)/.074)
         # Turn the upper thigh profile into a flatter seat under the coat.
         seat=.019*clamp((z-.76)*9)*(.45+.55*out)
@@ -494,9 +661,10 @@ def _sleeve(s,side,split):
     loft([(s*.344,-.018,.921,.048,.048),(s*.344,-.018,.927,.049,.05),
           (s*.343,-.015,.952,.048,.05)],cuff,elbow,24,.008)
     band(.946,.022 if role==0 else .043,trim,elbow)
-    for i in range(3 if role==0 else 1):
-        p=shape(1.295*s,.966+i*.019,.004)[0]
-        ell(p,(.004,.006,.006),_brass if role==0 else _pewter,elbow,n=8)
+    if role!=4:
+        for i in range(3 if role==0 else 1):
+            p=shape(1.295*s,.966+i*.019,.004)[0]
+            ell(p,(.004,.006,.006),_brass if role==0 else _pewter,elbow,n=8)
     if role==0:
         band(.972,.004,_brass,elbow,.002)
         band(1.341,.065,trim,upper,.008)
@@ -510,8 +678,34 @@ def _sleeve(s,side,split):
             for j in range(3):
                 band(1.34+.035*j,.032,trim,upper,.006)
         else:
-            band(1.381,.018,trim,upper,.005)
-            _edge([shape(s*1.03,z,.001)[0] for z in levels if z>1.3],shade(trim,1.21),upper,.0018)
+            # Shaped shoulder overlay with a recessed welt. A curved panel
+            # replaces the cylindrical band around the upper arm.
+            panel=[]
+            for j in range(13):
+                t=j/12
+                row=[]
+                for i in range(-14,15):
+                    a=i/14
+                    z=1.328+.044*a*a+t*(.15-.05*a*a)
+                    p,l=shape(s*(1.60+1.20*a),z,.005+.002*sin(pi*t))
+                    row.append(point(p,shade(trim,l*1.45),upper,(a*.105,z)))
+                panel.append(row if s>0 else row[::-1])
+            link(panel,False,False)
+            for k in (0,-1):
+                _edge([vs[row[k]] for row in panel],trim,upper,.002)
+            _edge([vs[i] for i in panel[0]],trim,upper,.002)
+            _stitches([vs[i] for i in panel[1]],upper)
+
+            # Turned cuff, tab and polished snap.
+            for z in (.951,.985):
+                _edge([shape(tau*i/32,z,.004)[0] for i in range(33)],trim,elbow,.0012)
+            tab=[]
+            for j in range(15):
+                a=s*(1.03+j*.095)
+                r=.012*clamp((j+2)*.24)
+                tab.append([shape(a,.966+t*r,.007+.001*(1-t*t))[0] for t in (-1,-.8,0,.8,1)])
+            _patch(tab,trim,elbow)
+            ell(tab[3][2],(.005,.007,.007),_gunmetal,elbow,n=10)
 
 
 def _boot(s,side):

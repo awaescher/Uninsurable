@@ -4,7 +4,7 @@ The six heads in `art/portrait_0.glb` through `art/portrait_5.glb` use one origi
 
 ## Rebuilding
 
-Run from the root with Blender 5.3 and the checked-in image. The full command rebuilds all 29 body meshes and all six human heads. To update just the heads, append `-- --portraits` to the Blender command. The first six entries in `LANDMARKS` match the six squares of the existing atlas in reading order. Another generation will have different landmarks.
+Run from the root with Blender 5.3 and the checked-in image. The full command rebuilds all 29 body meshes and all six human heads. To update just the heads, append `-- --portraits` to the Blender command. To rebuild the visitor body and its reserved portrait together, append `-- visitor --visitor-head`. The first six entries in `LANDMARKS` match the six squares of the existing atlas in reading order. Another generation will have different landmarks.
 
 ```sh
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/rig.py
