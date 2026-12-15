@@ -46,11 +46,13 @@ bool FSimulationLink::Launch()
     if (!Silent) Driver += TEXT(" --audio-driver WASAPI");
 #endif
     const bool Column = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
-    if (Column) Driver += TEXT(" --fixed-fps 60");
+    const bool Wardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe"));
+    if (Column || Wardrobe) Driver += TEXT(" --fixed-fps 60");
     FString Args = FString::Printf(TEXT("%s --max-fps 120 -- --link=%d --session=%s"),
         *Driver, Listener->GetPortNo(), *Session);
     if (Column) Args += TEXT(" --ue-column");
-    if (Column || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest")) ||
+    if (Wardrobe) Args += TEXT(" --ue-wardrobe");
+    if (Column || Wardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest")) ||
         FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"))) Args += TEXT(" --ue-review");
     Started = FPlatformTime::Seconds();
     Process = FPlatformProcess::CreateProc(*Executable, *Args, false, true, true, nullptr,

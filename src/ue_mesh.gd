@@ -110,21 +110,22 @@ static func describe(buf:StreamPeerBuffer,mesh:Mesh,mat:Material,key:String,flag
 				roughness=.285 if ribbed else .43
 			"folio_fabric":
 				tint=parameter(mat,"dye")
-			"finish":
+			"glove","finish","rosewood":
+				# Camera art has a sewn/projected UV0 and an offline visibility
+				# and edge-polish bake in UV1. Never select a room texture here.
 				tint=parameter(mat,"pigment")
-				metallic=mat.get_shader_parameter("metal")
-				roughness=.32
-				if mat.get_shader_parameter("chrome"):
-					tint=Color("ccd2d8")
-					metallic=.87
-					roughness=.23
-			"rosewood":
-				key="walnut"
-				tint=Color("854724")
-			"glove":
-				var weave=mat.get_shader_parameter("weave")
-				tint=Color("161920") if weave else Color("191b1e")
-				roughness=.76 if weave else .58
+				roughness=mat.get_shader_parameter("finish_roughness")
+				if shader=="glove":
+					key="tailoring" if mat.get_shader_parameter("weave") else "nappa"
+				elif shader=="rosewood":
+					key="oiled"
+				else:
+					key="enamel"
+					metallic=mat.get_shader_parameter("metal")
+					if mat.get_shader_parameter("chrome"):
+						tint=Color("ccd2d8")
+						metallic=.87
+						roughness=.215
 			"disco","mirror_tiles":
 				key=shader
 				metallic=.95

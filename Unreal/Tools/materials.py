@@ -523,6 +523,58 @@ if(abs(sFace.z)>.9 || abs(sFace.y)>.9) {
 """)
 
 
+def costume():
+    # Pattern UVs are in metres and the relief chart is baked per piece.
+    # This keeps knots, grain and scratches in place on both hands when
+    # switching between close-up, reflection and third-person views.
+    for family, textile, scale, response, relief in (
+        ("Nappa", "Leather", 1.64, 2.45, .74),
+        ("Tailoring", "Wool", 3.65, 3.3, .46)
+    ):
+        s = Surface(family)
+        uv = s.scale(s.uv(), f"st*{scale}+float2(.61,.27)")
+        s.pbr(textile, uv)
+        s.sample("sPores", SETS[textile]+"_arm", s.scale(uv,"st*float2(.93,3.8)"))
+        s.args["sRelief"] = s.uv(1)
+        s.finish(f"""
+float cavity = 1.-saturate(sRelief.x);
+col *= (.51+sColor.r*{response}+.15*sPores.g)*(1.-.64*cavity);
+rough = clamp(rough+(sARM.g-.51)*.25+.14*(sPores.g-.5)+.15*cavity,.27,.87);
+metallic = 0.;
+n = float3(sNormal.xy*{relief},sNormal.z);
+ao = sARM.r*(1.-cavity);
+""")
+
+    s = Surface("Enamel")
+    uv = s.scale(s.uv(), "st*3.4+float2(.5,.4)")
+    s.pbr("Alloy", uv)
+    s.args["sRelief"] = s.uv(1)
+    s.sample("sHair", "mineral", s.scale(uv,"st*float2(2.17,9.37)"))
+    s.finish("""
+float edge = sRelief.y*smoothstep(.15,.83,sHair.g);
+float cavity = 1.-saturate(sRelief.x);
+bool bright = metallic > .84;
+col *= .72+4.9*sColor.r+.18*sHair.g;
+col = lerp(col,max(col,float3(.34,.32,.28)),edge*.17)*(1.-.59*cavity);
+rough = clamp(rough+.15*(sARM.g-.5)+(sHair.g-.5)*.084+.15*cavity-.06*edge,.155,.61);
+n = float3((sNormal.xy*.12+(sHair.rg-.5)*.041)*(bright?.34:1.),1.);
+ao = sARM.r*sRelief.x;
+""")
+    s = Surface("Oiled")
+    uv = s.uv()
+    s.args["sRelief"] = s.uv(1)
+    s.sample("sKnot", "mineral", s.scale(uv,"st*float2(6.32,.93)"))
+    s.sample("sHair", "mineral", s.scale(uv,"st*float2(25.3,1.43)"))
+    s.finish("""
+float grain = .43*sKnot.g+.57*sHair.r;
+col *= (.46+1.12*grain)*(.4+.6*sRelief.x);
+n = float3(.12*(grain-.5),.03*(sHair.g-.5),1.);
+rough += .14*(grain-.5);
+metallic = .025;
+ao = sRelief.x;
+""")
+
+
 def solids():
     # Reinforcement has painted ribs in the vertex stream. Feeding its blank
     # base colour into the polished alloy shader made exposed rods shine white.
@@ -817,6 +869,7 @@ float transmission = (1.-smoothstep(.59,.93,p.x))*(1.-smoothstep(.67,.96,p.y));
 caustics()
 transoms()
 standard_surfaces()
+costume()
 solids()
 architecture()
 character()

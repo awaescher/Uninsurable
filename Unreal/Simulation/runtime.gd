@@ -9,6 +9,8 @@ var session=""
 var line=""
 var waiting=false
 var column_review=false
+var wardrobe_review=false
+var last_pose=""
 var review_frame=0
 var posts=[]
 var last_room=0
@@ -31,6 +33,7 @@ func _ready():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--link="): port=int(arg.substr(7))
 		if arg.begins_with("--session="): session=arg.substr(10)
+	wardrobe_review="--ue-wardrobe" in OS.get_cmdline_user_args()
 	column_review="--ue-column" in OS.get_cmdline_user_args()
 	active=port>0 and session.length()==32
 	if not active:
@@ -148,6 +151,11 @@ func _process(_dt):
 	if column_review:
 		review_frame+=1
 		if game.state=="live": review_column(game)
+	if wardrobe_review and game.state=="live":
+		var pose="open" if game.field.palm.visible else ("quick" if game.player.throwing_hand.visible else str(game.player.equip))
+		if pose!=last_pose:
+			print("Wardrobe pose ",pose)
+			last_pose=pose
 	var reset=last_room!=game.hall.get_instance_id()
 	last_room=game.hall.get_instance_id()
 	buf.clear()
@@ -180,7 +188,9 @@ func _process(_dt):
 		buf.put_u32(env.volumetric_fog_albedo.to_rgba32())
 		buf.put_float(game.mirror_cam.environment.volumetric_fog_density)
 	for l in lights.values():
-		if not l.is_visible_in_tree() or l.light_energy<=.001 or l.light_cull_mask==8: continue
+		if not l.is_visible_in_tree() or l.light_energy<=.001: continue
+		var eye_fill=l.light_cull_mask==8
+		if eye_fill and (not (game.camera.cull_mask & 8) or not l is OmniLight3D): continue
 		buf.put_u8(20)
 		buf.put_u32(l.get_instance_id() & 0xffffffff)
 		var area:Vector2=l.get_meta("luminous_area",Vector2.ZERO)
@@ -202,7 +212,9 @@ func _process(_dt):
 		# projector masks in hall.transom without transporting texture data.
 		var window=l.light_projector!=null
 		var profile=(1 if game.layout==0 else 2) if window else (3 if l.has_meta("caustic") else 0)
-		buf.put_u8(int(l.shadow_enabled) | (profile<<1))
+		# Bit 7 isolates the camera's soft fill from room lighting. The
+		# normal light ID also removes it when photo mode hides layer 8.
+		buf.put_u8(0x80 if eye_fill else (int(l.shadow_enabled) | (profile<<1)))
 		buf.put_float(l.light_specular)
 		buf.put_float(l.light_volumetric_fog_energy)
 		if panel:
@@ -214,7 +226,7 @@ func _process(_dt):
 	buf.put_u32(buf.get_size()-4)
 	if peer.put_data(buf.data_array)!=OK: stop(game)
 	waiting=true
-	if column_review:
+	if column_review or wardrobe_review:
 		# Keep exactly one simulation step per packet for this fixture.
 		# Input rows can precede the ACK or cross TCP packet boundaries.
 		var limit=Time.get_ticks_msec()+60000

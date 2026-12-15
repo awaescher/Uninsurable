@@ -79,17 +79,19 @@ bool FSceneLights::Read(FSceneReader& Reader)
     const float Radius = Reader.F32()*100.f;
     const uint8 Flags = Reader.U8();
     const bool Shadow = (Flags & 1) != 0;
-    const uint8 Window = Flags >> 1;
+    const bool EyeFill = (Flags & 0x80) != 0;
+    const uint8 Window = (Flags & 0x7f) >> 1;
     const float Specular = Reader.F32(), Scattering = Reader.F32();
     const float Width = Type==3 ? Reader.F32()*100.f : 0.f;
     const float Height = Type==3 ? Reader.F32()*100.f : 0.f;
     if (Type==3 && (Width<=0.f || Height<=0.f || Width>500.f || Height>500.f)) return false;
+    if (EyeFill && (Type!=0 || Window!=0 || Shadow)) return false;
     if (!Reader.Good() || Type>3 || Window>3 || (Window==3 && Type!=0) || Active.Num()>=4096) return false;
 
     Active.Add(Id);
     ULightComponent*& Light = Sources.FindOrAdd(Id);
     // A detail-level change can swap the fixture type without a room reset.
-    if (Light && (Light->IsA<URectLightComponent>() != (Type==3)))
+    if (Light && (Light->IsA<URectLightComponent>() != (Type==3) || Light->LightingChannels.bChannel1 != EyeFill))
     {
         Light->DestroyComponent();
         Light = nullptr;
@@ -105,6 +107,15 @@ bool FSceneLights::Read(FSceneReader& Reader)
         Light->SetupAttachment(Owner->GetRootComponent());
         if (auto* Local = Cast<ULocalLightComponent>(Light))
             Local->SetIntensityUnits(ELightUnits::Candelas);
+        if (EyeFill)
+        {
+            // Channels filter direct opaque lighting only. Also exclude the
+            // fill from the other passes so moving the eye never lights a wall.
+            Light->SetLightingChannels(false, true, false);
+            Light->SetAffectTranslucentLighting(false);
+            Light->SetAffectGlobalIllumination(false);
+            Light->SetAffectReflection(false);
+        }
         // Restrict contact rays to the last few centimetres around small
         // details, supplementing full-length shadows on structural lights.
         Light->ContactShadowLengthInWS = true;
@@ -147,20 +158,22 @@ bool FSceneLights::Read(FSceneReader& Reader)
     // show up in the polished stone without painting a second white disc.
     Light->SetSpecularScale(Type == 0 ? FMath::Clamp(Specular, 0.f, 1.f)
                                     : FMath::Sqrt(FMath::Clamp(Specular, 0.f, 1.f)));
-    Light->SetVolumetricScatteringIntensity(FMath::Clamp(Scattering, 0.f, 2.f));
-    Light->SetIndirectLightingIntensity(Shadow ? 1.28f : 1.f);
+    Light->SetVolumetricScatteringIntensity(EyeFill ? 0.f : FMath::Clamp(Scattering, 0.f, 2.f));
+    Light->SetIndirectLightingIntensity(EyeFill ? 0.f : (Shadow ? 1.28f : 1.f));
     // Wide ceiling diffusers overlap across the centre aisle. Preserve
     // shadow detail inside a fracture and the colder pools at the sides.
     float Scale = Type==2 ? 3.f : Type==1 ? 14.f : 12.f;
     if (Window) Scale = Window==3 ? 26.f : 18.f;
     if (Type==3) Scale = Height<50.f ? 10.f : Width<180.f ? 5.85f : 7.5f;
+    // At 30 to 40 cm, 0.17 source power gives roughly 0.5 to 0.95 lux.
+    if (EyeFill) Scale = .5f;
     Light->SetIntensity(Power*Scale);
     if (auto* Local = Cast<ULocalLightComponent>(Light))
         Local->SetAttenuationRadius(FMath::Max(1.f,Range));
     if (auto* Bulb = Cast<UPointLightComponent>(Light))
     {
-        Bulb->SetSourceRadius(FMath::Clamp(Radius, 3.f, 44.f));
-        Bulb->SetSoftSourceRadius(Type == 0 && Specular < .1f ? 18.f : 0.f);
+        Bulb->SetSourceRadius(EyeFill ? 8.f : FMath::Clamp(Radius, 3.f, 44.f));
+        Bulb->SetSoftSourceRadius(EyeFill ? 5.f : (Type == 0 && Specular < .1f ? 18.f : 0.f));
         if (auto* Spot = Cast<USpotLightComponent>(Bulb))
         {
             Spot->SetOuterConeAngle(Angle);

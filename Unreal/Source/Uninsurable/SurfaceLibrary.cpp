@@ -9,6 +9,10 @@ namespace
     // surfaces share generated parents while particles keep separate blend modes.
     FName SurfaceFamily(const FString& Key, FLinearColor& Base, float& Roughness, float& Metallic, uint32 Flags)
     {
+        if (Key == TEXT("nappa")) return TEXT("Nappa");
+        if (Key == TEXT("tailoring")) return TEXT("Tailoring");
+        if (Key == TEXT("enamel")) return TEXT("Enamel");
+        if (Key == TEXT("oiled")) return TEXT("Oiled");
         if (Key == TEXT("portraits") || Key == TEXT("skin")) return TEXT("Character");
         if (Key == TEXT("water") || Key == TEXT("bath_water") || Key == TEXT("bath_sheet")) return TEXT("Water");
         if (Key == TEXT("mark")) return TEXT("Mark");
@@ -86,7 +90,8 @@ FSurfaceLibrary::FSurfaceLibrary()
     // Register the shared hit shaders with the initial room. Loading these
     // parents on the first break can stall Metal while it links a new RT pipeline.
     for (const TCHAR* Name : {TEXT("PaintedMetal"), TEXT("Gravel"), TEXT("Dust"),
-                              TEXT("Bent"), TEXT("Mark"), TEXT("Blood")})
+                              TEXT("Bent"), TEXT("Mark"), TEXT("Blood"),
+                              TEXT("Nappa"), TEXT("Tailoring"), TEXT("Enamel"), TEXT("Oiled")})
         LoadParent(FName(Name));
 }
 

@@ -52,7 +52,8 @@ struct FInsuranceSession
     float FrameMs = 16.67f;
     bool IsTour = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"));
     const bool IsColumn = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
-    bool IsTest = IsColumn || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
+    const bool IsWardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe"));
+    bool IsTest = IsColumn || IsWardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
     bool Captured = false;
     bool UsingPaths = false;
     bool PathsUnavailable = false;
@@ -118,6 +119,30 @@ struct FInsuranceSession
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                 FPaths::ScreenShotDir()/ (TEXT("Review-")+Id+TEXT(".png"))), false, false);
         };
+        if (IsWardrobe)
+        {
+            // Drive the normal input path and let the pose and temporal history settle.
+            if (Frames == 28) Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n"));
+            if (Frames == 55) Capture(TEXT("pose-0"));
+            if (Frames == 58) Link.Send(TEXT("K 1 Y\n"));
+            if (Frames == 86) Capture(TEXT("pose-open"));
+            if (Frames == 89) Link.Send(TEXT("K 0 Y\n"));
+            constexpr int32 Keys[] = {1,2,2,3,3,4,4,5,6,7,8,9,0};
+            const int32 Step = Frames - 112;
+            constexpr int32 Interval = 25;
+            if (Step >= 0 && Step / Interval < int32(UE_ARRAY_COUNT(Keys)))
+            {
+                const int32 Index = Step / Interval;
+                if (Step % Interval == 0)
+                    Link.Send(FString::Printf(TEXT("K 1 %d\nK 0 %d\n"), Keys[Index], Keys[Index]));
+                if (Step % Interval == Interval - 2)
+                    Capture(FString::Printf(TEXT("pose-%d"), Index + 1));
+            }
+            if (Step == Interval * int32(UE_ARRAY_COUNT(Keys))) Link.Send(TEXT("K 1 G\n"));
+            if (Step == Interval * int32(UE_ARRAY_COUNT(Keys)) + 20) Capture(TEXT("pose-quick"));
+            if (Step == Interval * int32(UE_ARRAY_COUNT(Keys)) + 27) Quit();
+            return;
+        }
         if (IsColumn)
         {
             if (Frames == 28) Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n"));

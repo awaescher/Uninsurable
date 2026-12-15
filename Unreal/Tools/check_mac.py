@@ -81,6 +81,7 @@ def render():
     root = Path.home() / "Library/Containers" / bundle / "Data"
     source = root / "Library/Application Support/Epic/Uninsurable/Saved/Screenshots/Mac"
     for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
+                         ("wardrobe", ["-UninsurableWardrobe"]),
                          ("column", ["-UninsurableColumn", "-LogCmds=LogStreaming Verbose"])]:
         path = LOGS / (label + ".log")
         start = time.time()
@@ -103,6 +104,11 @@ def render():
                 if set(re.findall(r"Uninsurable \d+ map (\d) " + state, log)) != set("0123456"):
                     raise ValueError(f"Missing room in {state}")
             ids = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
+        elif label == "wardrobe":
+            ids = [f"pose-{i}" for i in range(14)] + ["pose-open", "pose-quick"]
+            poses = re.findall(r"Wardrobe pose (\w+)", log)
+            if poses != "0 open 0 2 3 4 1 8 7 9 6 5 10 12 13 14 quick".split():
+                raise ValueError(f"Unexpected first-person sequence in {path}: {poses}")
         elif label == "column":
             ids = ["pillar", "chips", "steel"]
             # On Metal a new hit shader can stall the entire first break.

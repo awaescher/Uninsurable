@@ -409,6 +409,8 @@ bool FSceneGeometry::FImpl::Spawn(uint32 ID, FSceneReader& R)
     if (bFirstPerson)
     {
         Draw->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+        // Keep the room lights and also receive the camera's private fill.
+        Draw->SetLightingChannels(true, true, false);
         Draw->SetVisibleInRayTracing(false);
     }
     if (Flags & UninsurableGeometry::ShadowOnly)
