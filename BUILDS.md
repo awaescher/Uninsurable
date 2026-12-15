@@ -1,5 +1,24 @@
 # Uninsurable · Build log
 
+## 0.9.16 · A closer look at the visitor
+
+### New
+
+- The visitor has a new swept haircut, stubble, fitted smoke lenses, a lined collar, a stitched shoulder panel, a fitted belt and a divided coat with shaped folds.
+- The player in photo mode, reflections and the other characters use a shared set of smaller model proportions. The hands follow the size of the prop. The old box overlays on NPC models are gone.
+- The regular first-person view gives Wespe, Nova, Titan and Zyklon more space. The single Argos, Aureus and Adler keep their framing, as do the other foreground models. The field of view is unchanged.
+
+### Try it
+
+1. Start Lobby and press P. Move around the shoulder and compare the profile, collar and hand silhouette with the old build.
+2. Resume and compare the single, paired and large models in the same position. Look at nearby characters from the side in photo mode.
+3. Switch between 16:9 and 32:9. The sides of the room should open up while the visitor retains the same height.
+
+### Verification and limits
+
+- Godot on Apple silicon passed 1,494 view art checks, including independent eye and world scales, visible mesh counts, layer ownership and paired hands. Staged Godot images cover all 15 player variants and four NPC roles. A second Blender export reproduced both character files byte for byte.
+- The Mac package review now includes a side view and a portrait in addition to the five existing projection checks at each aspect ratio. Captures use fixed camera positions and rendered viewports. No physical ultrawide panel, Windows or Linux was tested. The scripted Godot capture still reports seven texture handles on exit.
+
 ## 0.9.15 · A steadier pair of hands
 
 ### New
