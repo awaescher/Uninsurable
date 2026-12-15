@@ -762,7 +762,7 @@ def character():
     s = Surface("Character")
     uv = s.uv()
     s.args.update(sPart=s.uv(1), sVertex=s.node("VertexColor", 1, "RGB"))
-    s.args.update(sFaceUV=uv)
+    s.args.update(sFaceUV=uv, sView=s.node("CameraVectorWS", 1))
     s.sample("sAtlas", "portraits", uv)
     s.sample("sHero", "visitor_face", s.scale(uv, "st*float2(3.,2.)-float2(2.,0.)"))
     s.sample("sNoise", "mineral", s.scale(uv, "st*4."))
@@ -770,7 +770,8 @@ def character():
     s.pbr("Leather", s.scale(uv, "st*1.14"), "h")
     s.finish("""
 float part = round(sPart.x);
-float3 pigment = (sFaceUV.x>2./3. && sFaceUV.y<.5) ? sHero : sAtlas;
+bool visitor = sFaceUV.x>2./3. && sFaceUV.y<.5;
+float3 pigment = visitor ? sHero : sAtlas;
 col = sVertex;
 rough = .54;
 if(part==1.) {
@@ -799,14 +800,31 @@ if(part==1.) {
     rough = .23+.16*sNoise.g;
     col *= .78+.38*sNoise.g;
 } else if(part==7.) {
-    float pore = sNoise.r-.5;
-    col = lerp(sTint*(.82+.17*sNoise.g+.14*sNoise.b),pigment,sVertex.r)*sVertex.g;
+    float3 detail = visitor ? lerp(.5,sNoise,.4) : sNoise;
+    float pore = detail.r-.5;
+    col = lerp(sTint*(.82+.17*detail.g+.14*detail.b),pigment,sVertex.r)*sVertex.g;
     col *= .89+.14*pore;
-    n.xy = (sNoise.rg-.5)*.092;
-    rough = .54+.085*pore-.12*sVertex.b;
+    n.xy = (detail.rg-.5)*.092;
+    rough = (visitor ? .595 : .54)+.085*pore-.12*sVertex.b;
+    if(visitor) col=lerp(col,dot(col,float3(.30,.59,.11)).xxx,.09);
 } else if(part==8.) {
     col = pigment*sVertex.r;
     rough = .36;
+} else if(part==15.) {
+    col = lerp(float3(.016,.022,.026),float3(.002,.003,.004),sVertex.r);
+    metallic = .24;
+    rough = .125;
+    float3 ray = reflect(-sView,normalize(Parameters.TangentToWorld[2]));
+    float sky = smoothstep(-.16,.5,ray.z);
+    float band = 1.-smoothstep(.033,.077,abs(ray.z-.36));
+    float2 lateral = ray.xy*rsqrt(max(.0001,dot(ray.xy,ray.xy)));
+    float diagonal = lateral.x*lateral.y;
+    float window = pow(saturate(1.-8.*diagonal*diagonal),4.);
+    col += float3(.07,.091,.103)*(sky+band*(.26+window*1.35));
+} else if(part==14.) {
+    float3 strand = sHero/(1.+sHero*3.);
+    col = lerp(strand*(.18+sVertex.r*.48)+float3(.003,.002,.0017),sTint*.39,sVertex.g);
+    rough = .64;
 } else if(part==9.) {
     col = lerp(col,dot(col,float3(.31,.59,.10)).xxx,.56)*(.5+.79*sNoise.g);
     rough = .47+.23*sNoise.g;

@@ -15,9 +15,15 @@ The levels, props, rigs and motion are built in the project. The references for 
 * `tools/rig.py`, `models.py`, `props.py`, `hands.py` and `field.py` generate the characters, skins, gloves and equipment. An early experiment used meshes by Mint. The shipped characters were built independently. Animation is computed in the game.
 * The project's own sound generators include `tools/forge.py`, `contacts.py`, `door.py`, `field_audio.py`, `skim.py`, `water.py`, `folio.py` and `venues.py`. They produce music, ambience, door and impact sounds, room responses, movement and time effects, `skim`, `wade`, `splash`, `surge`, `folio`, `felt`, `veneer`, `rainhouse`, `thunder` and `pulse`. The 16-second club loop is an original composition. The remaining contributions are listed below.
 
-## The visitor in 0.9.17
+## The visitor in 0.9.18
 
-[OpenAI image generation](https://openai.com/) in Codex generated the original fictional adult portrait in `art/visitor_face.png` for Uninsurable under the applicable [OpenAI terms](https://openai.com/policies/terms-of-use/). The original image is unmodified. The Uninsurable project mapped its colour and eye detail to a new sculpt in `tools/portraits.py`, updated the collar and removed the glasses in `tools/tailoring.py`, and regenerated `art/portrait_2.glb` and `art/visitor.glb` with Blender. Godot and Unreal use the same portrait. The five other faces still use `art/portraits.png`.
+[OpenAI image generation](https://openai.com/) in Codex edited the original Uninsurable portrait from [v0.9.17](https://github.com/awaescher/Uninsurable/blob/v0.9.17/art/visitor_face.png) under the applicable [OpenAI terms](https://openai.com/policies/terms-of-use/). The new `art/visitor_face.png` replaces the smiling expression with relaxed cheeks and a closed mouth. The source and registration details are in `tools/portraits.md`.
+
+The Uninsurable project modelled the head, hair, ears, neck and fitted sunglasses in `tools/visitor.py`, `tools/portraits.py` and `tools/rig.py`. Blender exported `art/portrait_2.glb` and `art/visitor.glb`. The project supplies the surface shading in `shaders/skin.gdshader` and `Unreal/Tools/materials.py`. No external model or eyewear texture was used.
+
+## Previous visitor source at v0.9.17
+
+[OpenAI image generation](https://openai.com/) in Codex generated the original fictional adult portrait in `art/visitor_face.png` for Uninsurable under the applicable [OpenAI terms](https://openai.com/policies/terms-of-use/). That version used the original image unchanged. The Uninsurable project mapped its colour and eye detail to a new sculpt in `tools/portraits.py`, updated the collar and removed the glasses in `tools/tailoring.py`, and regenerated `art/portrait_2.glb` and `art/visitor.glb` with Blender. Godot and Unreal use the same portrait. The five other faces still use `art/portraits.png`.
 
 ## Character work in 0.9.16
 

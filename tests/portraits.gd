@@ -22,18 +22,62 @@ func deformation(mesh,portrait=false):
 		limits.y=maxf(limits.y,uv.y)
 	return limits
 
-# Both renderers use the same atlas cell to select the full-resolution face.
-func check_portrait_uv(mesh,visitor):
-	var arrays=mesh.surface_get_arrays(0)
+# Both renderers use the same atlas cell to select the full-resolution face and hair.
+func check_portrait_uv(arrays,visitor):
 	var st=arrays[Mesh.ARRAY_TEX_UV]
 	var parts=arrays[Mesh.ARRAY_TEX_UV2]
 	var seen={}
 	for i in st.size():
 		var part=roundi(parts[i].x)
-		if part!=7 and part!=8: continue
+		if not visitor and part in [14,15]: return false
+		if part not in [7,8,14]: continue
 		seen[part]=true
 		if (st[i].x>2./3. and st[i].y<.5)!=visitor: return false
-	return seen.size()==2
+		if part==14 and (st[i].x>1. or st[i].y<0.): return false
+	return seen.has(7) and seen.has(8) and seen.has(14)==visitor
+
+func check_visitor(arrays):
+	var positions=arrays[Mesh.ARRAY_VERTEX]
+	var parts=arrays[Mesh.ARRAY_TEX_UV2]
+	# Measure the resting seam in millimetres, independent of atlas shading.
+	var seam=[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO] # Sum of heights, sample count.
+	var chin=0.
+	var lips=0.
+	var nose=0.
+	for i in positions.size():
+		var p=positions[i]*1000.
+		match roundi(parts[i].x):
+			7:
+				if absf(p.x)>12.: continue
+				if p.y<20.: chin=maxf(chin,p.z)
+				if p.y>31. and p.y<47.: lips=maxf(lips,p.z)
+				if p.y>63. and p.y<80.: nose=maxf(nose,p.z)
+			13:
+				if absf(p.x)<3.: seam[1]+=Vector2(p.y,1.)
+				if absf(p.x)>20.: seam[0 if p.x<0. else 2]+=Vector2(p.y,1.)
+	expect(chin>0. and lips>chin+3. and nose>lips+5.,"visitor chin, lips and nose in profile")
+	for side in [0,2]:
+		expect(seam[side].y>0. and seam[1].y>0. and
+				absf(seam[side].x/seam[side].y-seam[1].x/seam[1].y)<2.,"neutral mouth corner "+str(side))
+	check_lenses(positions,parts,arrays[Mesh.ARRAY_INDEX])
+
+func check_lenses(positions,parts,indices):
+	# Probe the actual lens triangles. A frame by itself also has eye-sized bounds.
+	var depths={-47:0.,-35:0.,-23:0.,23:0.,35:0.,47:0.}
+	for i in range(0,indices.size(),3):
+		if roundi(parts[indices[i]].x)!=15: continue
+		var a=positions[indices[i]]*1000.
+		var b=positions[indices[i+1]]*1000.
+		var c=positions[indices[i+2]]*1000.
+		for x in depths:
+			var hit=Geometry3D.segment_intersects_triangle(Vector3(x,106,100),Vector3(x,106,70),a,b,c)
+			if hit!=null: depths[x]=maxf(depths[x],hit.z)
+	for side in [-1,1]:
+		var inner=depths[23*side]
+		var centre=depths[35*side]
+		var outer=depths[47*side]
+		expect(inner>0. and centre>0. and outer>0.,"lens in front of eye "+str(side))
+		expect(centre>(inner+outer)*.5+.2,"convex lens "+str(side))
 
 func run():
 	var game=load("res://scenes/atrium.tscn").instantiate()
@@ -54,7 +98,9 @@ func run():
 		expect(anchor is BoneAttachment3D and anchor.bone_name=="Head","head follows pose")
 		expect(head.layers==r.skin.layers and head.layers==(4 if r.kind==4 else 16),"render layers")
 		expect(head.material_override==r.skin.material_override,"shared appearance")
-		expect(check_portrait_uv(head.mesh,r.kind==4),"face and eyes use the right portrait")
+		var arrays=head.mesh.surface_get_arrays(0)
+		expect(check_portrait_uv(arrays,r.kind==4),"face, eyes and visitor hair use the right portrait")
+		if r.kind==4: check_visitor(arrays)
 		expect(head.material_override.get_shader_parameter("visitor_face")==preload("res://art/visitor_face.png"),"high-resolution visitor texture")
 		expect(not heads.has(head.mesh) and not identities.has(r.likeness),"distinct portrait")
 		identities[r.likeness]=true

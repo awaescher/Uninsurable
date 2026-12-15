@@ -133,15 +133,45 @@ void fragment(){
             vec2 dermis=vec2(atan(local_pos.x,local_pos.z+.017)*.076,local_pos.y);
             float speck=tissue(dermis*640.);
             float mottling=tissue(dermis*162.);
+            if(visitor){
+                speck=mix(.5,speck,.29);
+                mottling=mix(.5,mottling,.36);
+                pore*=.4;
+            }
             vec3 side=complexion*(.82+.17*speck+.14*mottling);
             colour=mix(side,sample_skin,COLOR.r)*COLOR.g;
             n.xy+=vec2(speck-.5,mottling-.5)*(1.-COLOR.r)*.081;
             colour*=.89+.14*visible*pore;
             n.xy+=vec2(pore,speck-.5)*visible*.092;
             rough=.54+.085*pore-.12*COLOR.b;
-            SPECULAR=.275;
+            if(visitor){
+                rough+=.055;
+                colour=mix(colour,vec3(dot(colour,vec3(.30,.59,.11))),.09);
+            }
+            SPECULAR=visitor ? .22 : .275;
             BACKLIGHT=colour*vec3(.18,.086,.06);
         }
+    }else if(part==15.){
+        // Convex smoke lenses. The coating darkens at the brow.
+        colour=mix(vec3(.016,.022,.026),vec3(.002,.003,.004),COLOR.r);
+        metal=.24;
+        rough=.125;
+        SPECULAR=.43;
+        // A soft reflection for interiors with little probe coverage. Anchor
+        // it in the room so the light rolls across the glass in photo mode.
+        vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+        float sky=smoothstep(-.16,.5,ray.y);
+        float band=1.-smoothstep(.033,.077,abs(ray.y-.36));
+        vec2 lateral=ray.xz*inversesqrt(max(.0001,dot(ray.xz,ray.xz)));
+        float diagonal=lateral.x*lateral.y;
+        float window=pow(max(0.,1.-8.*diagonal*diagonal),4.);
+        colour+=vec3(.07,.091,.103)*(sky+band*(.26+window*1.35));
+    }else if(part==14.){
+        vec3 strand=texture(visitor_face,UV*vec2(3.,2.)-vec2(2.,0.)).rgb;
+        strand=strand/(1.+strand*3.);
+        colour=mix(strand*(.18+COLOR.r*.48)+vec3(.003,.002,.0017),complexion*.39,COLOR.g);
+        rough=.64;
+        SPECULAR=.135;
     }else if(part==9.){
         float streak=tissue(vec2(UV.x*1170.,UV.y*45.));
         colour=mix(colour,vec3(dot(colour,vec3(.31,.59,.10))),.56)*(.5+.79*streak);

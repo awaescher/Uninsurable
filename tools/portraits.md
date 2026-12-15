@@ -14,7 +14,15 @@ sh tests/check-batch.sh Source
 
 `tools/rig.py` exports vertex colours and two UV sets. The first set carries texture coordinates. In the second set X selects a material and Y carries vertex movement after the glTF vertical flip. The portrait uses signed eyelid travel in metres and the range from 1 to 2 for jaw weights. On Hollow and Feral, Y is the jaw weight from 0 to 1. The cloth variants have separate sealed islands for moving joints. Reusing the same portrait on its head bone prevents the identity changing when the body mesh changes.
 
-## The visitor in 0.9.17
+## The visitor in 0.9.18
+
+[OpenAI image generation](https://openai.com/) in Codex edited the project's original fictional portrait from tag `v0.9.17`. The new `art/visitor_face.png` is the 1254 × 1254 output with relaxed cheeks, a level mouth and shorter stubble. Its SHA-256 is `9a37a76d9d5c6939d15c9d10426159c477a8f42e72582040188a77c24c95b589`. There is no eyewear in the colour texture.
+
+The pupils are near (474, 548) and (798, 548). The base of the nose is around row 808, the mouth around 923 and the chin around 1178. The third landmark entry uses the 512-unit atlas convention below. `tools/visitor.py` supplies the skull sections, ledges around the mouth, ears, swept hair and eyewear for this head. The hair samples only the upper part of this source. Mask 14 selects the hair material and mask 15 selects the curved lenses. The frame, hinges, nose pads and earpieces use existing material channels. All of these pieces share the head attachment. Keep the two UV sets intact when exporting.
+
+Run `godot --headless --path . --script tests/portraits.gd --fixed-fps 90 --quit-after 2650 -- --smoke --menu` after import. The test samples the lip seam and intersects both imported lens surfaces at eye height. Check the bridge, ears and jaw from both sides in photo mode.
+
+## Previous visitor source at v0.9.17
 
 [OpenAI image generation](https://openai.com/) in Codex generated the original `art/visitor_face.png` for this project. The square 1254 × 1254 output is unchanged. Its SHA-256 is `ad93e48962f611401b9700a9765ea892e826644a1f7db397cee1de1ff4f39c48`. The brief called for a fictional adult with hazel eyes, dark swept hair, short stubble and a small asymmetric smile, lit evenly from the front.
 

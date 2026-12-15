@@ -175,7 +175,7 @@ def divide_coat():
         rings=[(0,-.006,z+sign*d,.154*f,.121*f) for d,f in [(0,1.05),(.009,.98),(.015,.66),(.022,.14)]]
         loft(rings if sign>0 else rings[::-1],paint('462025',1),owner,32,.08)
 
-def neckline():
+def neckline(visitor=False):
     # The upper neck nests underneath the sloped mandible and moves from
     # the shirt collar to the head joint. Keep the two separate for Multi.
     rows=[]
@@ -192,6 +192,15 @@ def neckline():
             x=sin(a)*(rx+tendon*3)
             y=cy-cos(a)*(ry+2.6*tendon+4.4*ridge)
             tone=shadow*(1+.11*tendon-.28*hollow+.045*sin(7*a+.05*z))
+            if visitor:
+                # The nape fills the gap under the skull while the throat
+                # follows the underside of the shorter chin above the collar.
+                nape=(1.-cos(a))*.5
+                crest=exp(-((z-1582)/31)**2)
+                x*=1.+.046*crest
+                y+=crest*(10.*nape-9.*(1.-nape))
+                tone*=.80-.17*nape-.24*nape**3
+                tone*=1.-.24*exp(-((z-1592)/15)**2)
             col=shade(paint('fff6ed',12),tone)
             row.append(point((x*.001,y*.001,z*.001),col,trunk,(a*.054,z*.001)))
         rows.append(row)
@@ -207,7 +216,7 @@ def generate(role,split=''):
     monster=role in [2,3]
     pattern=load_pattern('undead' if monster else 'tailoring')
     pattern['revenant' if monster else 'outfit'](role)
-    if not monster: neckline()
+    if not monster: neckline(role==4)
     if split in ('Spine','Multi'):divide_coat()
     if split=='Multi':
         # The head is its own closed mesh island. Bind the collar solely
