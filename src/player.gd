@@ -213,7 +213,7 @@ func switch_to(slot):
 		var support=model.find_child("Support",true,false)
 		if support and equip in PAIRS.values(): support.hide()
 		hands.append({"support":support,"guide":guide,"tip":model.find_child("AimTip",true,false),"rotor":model.find_child("Rotor",true,false),"slider":model.find_child("Slider",true,false),"node":wrapper,"part":piece,"side":1 if i==0 else -1,"kick":0.,"rate":0.,"light":glint})
-	rig.visitor_loadout(hands)
+	rig.visitor_loadout(hands,MODEL[equip])
 	action.bind(self,hands[0])
 	swap=.26
 	reload_time=0.
@@ -487,7 +487,7 @@ func camera_step(dt,handling=-1.):
 	var sweep=0. if cooking else 1.-windup/.215
 	throwing_hand.visible=(cooking or windup>0.) and quick
 	if throwing_hand.visible:
-		var hand_pos=Vector3(-.21+.14*sweep,-.17+.115*sin(sweep*2.),-.4-.18*sweep*sweep)
+		var hand_pos=Vector3(-.242+.14*sweep,-.195+.115*sin(sweep*2.),-.485-.18*sweep*sweep)
 		var orientation=Basis.from_euler(Vector3(.29-.57*sweep,PI-.13,-.34+.42*sweep))
 		throwing_hand.global_transform=v*Transform3D(orientation.scaled_local(Vector3.ONE*.39),hand_pos*.39)
 	for hand in hands:
@@ -503,6 +503,13 @@ func camera_step(dt,handling=-1.):
 		var progress=1.-reload_time/reload_duration
 		var motion=sin(PI*progress) if reload_time>0. and equip not in [5,KURIER] else 0.
 		var pos=Vector3((.212+weight*.012)*s,-.184-weight*.024,-.389+weight*.064)
+		# Only the largest foreground silhouettes need more space. Blend back
+		# to the common close view below without changing the lens or the art.
+		match MODEL[equip]:
+			2: pos+=Vector3(.022*s,-.019,-.05)
+			8: pos+=Vector3(.038,-.029,-.086)
+			11: pos+=Vector3(.014,-.012,-.03)
+			12: pos+=Vector3(.049,-.038,-.096)
 		if hands.size()==1 and MODEL[equip] in [0,5,6]:
 			# Frame the two wrists together, preserving the existing camera guides.
 			pos=Vector3(.17,-.163,-.408)

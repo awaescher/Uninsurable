@@ -25,6 +25,10 @@ static var sliding:PhysicsMaterial
 static var cloth_contact:PhysicsMaterial
 var rag_time=0.
 var prop
+# The close-up artwork is exaggerated for the camera. All visible bodies,
+# including reflections and the photo avatar, share one size per model.
+const WORLD_SIZE={0:.66,2:.59,3:.72,4:.72,5:.60,6:.54,7:.69,8:.49,10:.71,11:.70,12:.65}
+var wardrobe=0
 var layer=1
 var rest={}
 var last_height=0.
@@ -81,7 +85,8 @@ func bind(node,role,manager):
 	if kind==0 or kind==1:
 		prop=Node3D.new()
 		skeleton.add_child(prop)
-		var asset=load("res://art/arc%d.glb"%(12 if heavy else 2 if kind==1 else 0)).instantiate()
+		wardrobe=12 if heavy else 2 if kind==1 else 0
+		var asset=load("res://art/arc%d.glb"%wardrobe).instantiate()
 		prop.add_child(asset)
 		if heavy:
 			rotor=asset.find_child("Rotor",true,false)
@@ -93,20 +98,27 @@ func bind(node,role,manager):
 		gauntlet.visible=false
 		var support=asset.find_child("Support",true,false)
 		if support: support.visible=false
-		asset.position=Vector3(-.018,-.015,.064)
-		asset.rotation.x=0.
+		asset.transform=costume_transform()
 		for m in asset.find_children("*","MeshInstance3D",true,false):
 			m.layers=layer
 			if m.visible: preload("res://src/view_materials.gd").dress(m)
-		slice(prop,Vector3(-.02,-.018,.142),Vector3(.079,.093,.233),manager.hall.materials.iron)
-		slice(prop,Vector3(-.02,-.02,.261),Vector3(.027,.033,.01),manager.hall.materials.signal)
 		if paired:
 			offhand=prop.duplicate()
 			skeleton.add_child(offhand)
 
+func costume_transform():
+	# Resize about the hand, not the origin of the exported mesh. The
+	# holder itself must remain unscaled when a new animation replaces it.
+	var size=WORLD_SIZE[wardrobe]
+	var center=Vector3(0.,-.047,.033)
+	var origin=Vector3.ZERO if kind==4 else Vector3(-.018,-.006,.063)
+	return Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),origin+center*(1.-size))
+
 # Share only the prop geometry with the visitor's reflected/photo avatar.
 # The hands belong to the skeleton. Never copy a first-person sleeve.
-func visitor_loadout(hands):
+func visitor_loadout(hands,model):
+	wardrobe=model
+	var frame=costume_transform()
 	for old in [prop,offhand]:
 		if is_instance_valid(old): old.free()
 	prop=null
@@ -124,7 +136,7 @@ func visitor_loadout(hands):
 			preload("res://src/view_materials.gd").dress(copy)
 			copy.layers=layer
 			holder.add_child(copy)
-			copy.transform=source.transform
+			copy.transform=frame*source.transform
 
 func visitor_pose(field,look_pitch):
 	# The original visitor mesh faces local +Z, so its screen-right wrist
@@ -364,7 +376,9 @@ func hands(t,swing,move,crouch,stagger,breath):
 	center=pivot+Basis(Vector3.RIGHT,incline*ready)*(center-pivot)
 	center+=Vector3(.031,-.024,-.104)*tucked
 	if kind==1: center+=Vector3(.032,-.039,-.042)
-	if heavy: center+=Vector3(.032,-.164,-.133)
+	var long_pose=wardrobe in [3,4,7,10,11,12]
+	if long_pose:
+		center+=Vector3(.052,-.15,-.186) if wardrobe==12 else Vector3(.055,-.065,-.145)
 	for side in [-1.,1.]:
 		var k="R" if side>0. else "L"
 		var beat=side*swing
@@ -373,8 +387,9 @@ func hands(t,swing,move,crouch,stagger,breath):
 		var target=center+Vector3(.037*side,.012*side,-.014*side)
 		if paired:
 			target+=Vector3(side*(.132+.059*guard),-.065*guard-.029*side,.071*beat-.014*side)
-		elif heavy:
-			target+=Vector3(.064*side,-.015,.077-.077*side)
+		elif long_pose:
+			var reach=.19 if wardrobe in [4,11,12] else .245
+			target+=Vector3(.016*side,-.015,(reach if side<0. else .0)-.022)
 		var rot=Quaternion.from_euler(Vector3(-PI*.5+pitch,-side*(.136 if paired else .246),cant-side*.062))
 		var pole=Vector3(side*(.35+.31*ready+.065*side),-1.,-.39)
 		pose_chain(shoulder,"UpperArm"+k,"Elbow"+k,"Wrist"+k,target,pole,rot)
@@ -383,7 +398,7 @@ func hands(t,swing,move,crouch,stagger,breath):
 		var hand=skeleton.get_bone_global_pose(id.WristR)
 		var other=skeleton.get_bone_global_pose(id.WristL)
 		prop.rotation=Vector3(pitch,twist,cant)
-		prop.position=hand.origin if paired or heavy else (hand.origin+other.origin)*.5
+		prop.position=hand.origin if paired or long_pose else (hand.origin+other.origin)*.5
 		var grip=Vector3(.0,.104,.033) if kind==4 else Vector3(.018,.11,-.03)
 		prop.position+=prop.basis*grip
 		if paired:

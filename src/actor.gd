@@ -53,6 +53,7 @@ var flashes=0
 var last_zone=""
 var silhouette=preload("res://src/silhouette.gd").new()
 var props_glow
+var event_offset=Vector3.ZERO
 var startle_cd=.0
 var duck=.0
 var sidestep=.0
@@ -107,7 +108,8 @@ func setup(manager,k,p):
 		props_glow=MeshInstance3D.new()
 		props_glow.mesh=SphereMesh.new()
 		props_glow.material_override=game.effects.materials.trace
-		props_glow.position=Vector3(-.02,-.018,.67 if rig.heavy else .39 if k==1 else .335)
+		event_offset=Vector3(-.02,-.018,.67 if rig.heavy else .39 if k==1 else .335)
+		props_glow.position=rig.costume_transform()*Vector3(0.,-.003,.65 if rig.heavy else .39 if k==1 else .267)
 		props_glow.visible=false
 		props_glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rig.prop.add_child(props_glow)
@@ -262,10 +264,10 @@ func reach_step(dt,visible_now,flat,d):
 
 func action_step(dt,visible_now):
 	var paired_left=rig.paired and flashes%2==1
-	var point=props_glow.global_position
-	if rig.paired:
-		point=(rig.offhand if paired_left else rig.prop).global_transform*props_glow.position
-	warn.global_position=point
+	var frame=(rig.offhand if paired_left else rig.prop).global_transform
+	# Keep the visual light on the resized art without scaling simulation events.
+	var point=frame*event_offset
+	warn.global_position=frame*props_glow.position
 	warn.light_energy=maxf(0.,warn.light_energy-dt*82.)
 	props_glow.visible=warn.light_energy>2.
 	if visible_now:

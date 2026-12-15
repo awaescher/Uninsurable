@@ -7,6 +7,8 @@ var game
 var player
 var count=0
 var failed=false
+var art={}
+var world_scale={}
 
 func _initialize():
 	run.call_deferred()
@@ -107,8 +109,32 @@ func inspect(piece,label):
 	expect(area>.001 and volume>.0 and weighted.is_finite() and reversed<area*.01,label+" outward surfaces")
 	return weighted/maxf(area,.0001)
 
+# Inspect the same global transforms the Unreal bridge submits. Cancel
+# translation and rotation only, so a scaled parent still affects the test.
+func world_accessory(rig,holder,model,source,label):
+	var remaining=source.duplicate()
+	var frame=holder.global_transform.orthonormalized().affine_inverse()
+	var bounds=AABB()
+	for piece in meshes(holder):
+		if not piece.is_visible_in_tree(): continue
+		expect(piece.layers==rig.layer and piece.mesh in remaining,label+" unique world accessory")
+		remaining.erase(piece.mesh)
+		var pose=frame*piece.global_transform
+		var size=pose.basis.get_scale()
+		if not world_scale.has(model): world_scale[model]=size.x
+		expect(size.is_equal_approx(Vector3.ONE*world_scale[model]),label+" same scale across pieces, sides and actors")
+		var part=pose*piece.mesh.get_aabb()
+		bounds=bounds.merge(part) if bounds.has_volume() else part
+	expect(remaining.is_empty() and holder.is_visible_in_tree(),label+" complete world accessory")
+	if not world_scale.has(model): return
+	expect(world_scale[model]>=.45-.001 and world_scale[model]<=.85+.001,label+" world scale independent of eye art")
+	var span=bounds.size[bounds.size.max_axis_index()]
+	var height=rig.rest.Head.y*rig.skeleton.global_basis.y.length()
+	expect(span>0. and span<height*(.25 if model in [0,2,5,6,8] else .6),label+" bounds relative to avatar")
+
 func variant(slot):
 	var previous=player.hands.duplicate()
+	var previous_world=[player.rig.prop,player.rig.offhand]
 	player.switch_to(slot)
 	player.swap=0.
 	player.camera_step(DT)
@@ -119,11 +145,14 @@ func variant(slot):
 	# The bridge must never submit the old sleeves along with the new pair.
 	for old in previous:
 		expect(not is_instance_valid(old.node) or not old.node.is_visible_in_tree(),label+" retired sleeves")
+	for old in previous_world:
+		expect(not is_instance_valid(old) or not old.is_visible_in_tree(),label+" retired world accessories")
 	expect(player.hands.size()==(2 if paired else 1) and paired==is_instance_valid(rig.offhand),label+" pose count")
 	var supported=slot!=player.NOVA and not paired
 	var right=Vector3.ZERO
 	for hand in player.hands:
 		var model=hand.node.get_child(0)
+		expect(model.global_basis.get_scale().is_equal_approx(Vector3.ONE*.39),label+" independent eye scale")
 		var expected=[]
 		var gloves=[]
 		for piece in meshes(model):
@@ -156,10 +185,8 @@ func variant(slot):
 				player.camera_step(DT)
 		# The avatar shares accessories. Its hands belong to the skeleton.
 		var holder=rig.prop if hand.side>0 else rig.offhand
-		for copy in meshes(holder):
-			expect(copy.layers==4 and copy.mesh in expected,label+" photo accessory")
-			expected.erase(copy.mesh)
-		expect(expected.is_empty() and holder.is_visible_in_tree(),label+" complete photo costume")
+		if hand.side>0: art[player.MODEL[slot]]=expected
+		world_accessory(rig,holder,player.MODEL[slot],expected,label)
 	if player.action.glove:
 		for t in [.0,.26,.48,.65,.90,1.]:
 			player.reload_time=player.reload_duration*(1.-t)
@@ -169,7 +196,10 @@ func variant(slot):
 			if t==.48: quick_pose(label+" during hand swap",false)
 	game.photo.begin()
 	expect(game.state=="photo" and game.camera.cull_mask&4 and not game.camera.cull_mask&8 and not game.field.world_glove.visible,label+" photo isolation")
+	expect(rig.layer==4 and rig.skin.layers==4 and rig.skin.is_visible_in_tree() and rig.face.layers==4 and rig.face.is_visible_in_tree(),label+" visible photo avatar")
+	expect(rig.prop.is_visible_in_tree() and (not paired or rig.offhand.is_visible_in_tree()),label+" visible photo accessories")
 	game.photo.finish()
+	expect(game.camera.cull_mask&8 and not (game.camera.cull_mask&4),label+" photo avatar excluded from eye layer")
 	if slot!=player.NOVA:
 		quick_pose(label,paired)
 
@@ -270,6 +300,12 @@ func run():
 		field_pose()
 	for role in 4:
 		var actor=game.spawn(0 if role==0 else 1,Vector3(role,0.,0.),role)
+		var rig=actor.rig
+		var model=[0,2,2,12][role]
+		var label="NPC "+str(role)
+		expect(rig.layer==16 and (is_instance_valid(rig.offhand)==(role==2)),label+" world layer and accessory count")
+		world_accessory(rig,rig.prop,model,art[model],label)
+		if rig.offhand: world_accessory(rig,rig.offhand,model,art[model],label+" left")
 		var hidden=0
 		for piece in meshes(actor.rig.skeleton):
 			if costume(piece):
