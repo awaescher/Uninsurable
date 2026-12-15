@@ -15,6 +15,10 @@ The levels, props, rigs and motion are built in the project. The references for 
 * `tools/rig.py`, `models.py`, `props.py`, `hands.py` and `field.py` generate the characters, skins, gloves and equipment. An early experiment used meshes by Mint. The shipped characters were built independently. Animation is computed in the game.
 * The project's own sound generators include `tools/forge.py`, `contacts.py`, `door.py`, `field_audio.py`, `skim.py`, `water.py`, `folio.py` and `venues.py`. They produce music, ambience, door and impact sounds, room responses, movement and time effects, `skim`, `wade`, `splash`, `surge`, `folio`, `felt`, `veneer`, `rainhouse`, `thunder` and `pulse`. The 16-second club loop is an original composition. The remaining contributions are listed below.
 
+## First-person art in 0.9.15
+
+The Uninsurable project reshaped the thumbs, fingers, cuffs and open hand and created supporting glove poses in `tools/hands.py`, `tools/field.py`, `tools/models.py` and `tools/casing.py`. The updated models are `art/arc*.glb` and `art/palm.glb`. The leather response in `shaders/glove.gdshader` and `Unreal/Tools/materials.py` uses the same sources credited below. No new external assets were added.
+
 ## First-person art in 0.9.14
 
 The Uninsurable project created the glove patterns, sleeves, silhouettes, inlays and hardware in Blender with `tools/hands.py`, `tools/casing.py`, `tools/field.py`, `tools/props.py` and `tools/models.py`. The output is `art/palm.glb` and `art/arc*.glb`, including the four left-hand variants. `tools/patina.py` bakes local visibility and edge wear into a second texture channel. No external model or animation was added.

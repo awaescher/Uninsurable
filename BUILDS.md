@@ -1,5 +1,23 @@
 # Uninsurable · Build log
 
+## 0.9.15 · A steadier pair of hands
+
+### New
+
+- Reshaped the leather around the thumbs, knuckles and wrists and softened the highlights. A second glove now sits below the primary hand on the single Argos, Aureus and Adler. Paired poses and the open hand use separate silhouettes.
+- Switching poses now hides the outgoing arms immediately. Unreal preserves the vertical field of view as the screen widens. The room and the foreground use the same vertical angle.
+
+### Try it
+
+1. Start in Lobby and compare the single Argos at 16:9 and 32:9. The sides of the room should open up while the hands keep their height.
+2. Switch between single and paired poses. Open the time field, enter photo mode, then return to the first-person view. Check the contours of both thumbs and the transition at the cuff.
+
+### Verification and limits
+
+- Godot 4.7.2 on an M4 Max passed 1,270 view art checks including transitions at 30 and 90 Hz. The source suite also passed across all seven rooms. Scripted Godot capture has a known warning about seven texture handles on exit.
+- Staged Unreal 5.9 Editor captures at 2560 × 720 measured 72° vertically for the room and foreground, 51° in the close view and 52° in photo mode. The packaged review now checks five views at both 1280 × 720 and 2560 × 720.
+- These are local Mac builds. The tests use rendered viewports. A physical 32:9 monitor, Windows and Linux remain untested.
+
 ## 0.9.14 · Cut and stitched
 
 ### New
