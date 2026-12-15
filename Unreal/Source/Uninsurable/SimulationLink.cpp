@@ -46,7 +46,8 @@ bool FSimulationLink::Launch()
     if (!Silent) Driver += TEXT(" --audio-driver WASAPI");
 #endif
     const bool Column = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
-    const bool Wardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe"));
+    const bool Wardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe")) ||
+        FParse::Param(FCommandLine::Get(), TEXT("UninsurableFraming"));
     if (Column || Wardrobe) Driver += TEXT(" --fixed-fps 60");
     FString Args = FString::Printf(TEXT("%s --max-fps 120 -- --link=%d --session=%s"),
         *Driver, Listener->GetPortNo(), *Session);

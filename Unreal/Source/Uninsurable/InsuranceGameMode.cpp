@@ -6,9 +6,12 @@
 #include "SimulationLink.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "InputKeyEventArgs.h"
+#include "SceneView.h"
 #include "UnrealClient.h"
 #include "RenderUtils.h"
 #include "RHIStats.h"
@@ -19,6 +22,10 @@
 
 namespace
 {
+// The simulation sends a vertical angle. Unreal stores a horizontal angle
+// at the camera's reference aspect, then maps it onto the live viewport.
+constexpr float ReferenceAspect = 16.f / 9.f;
+
 FString KeyName(FKey Key)
 {
     static const TMap<FKey, FString> Special{
@@ -53,7 +60,8 @@ struct FInsuranceSession
     bool IsTour = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"));
     const bool IsColumn = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
     const bool IsWardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe"));
-    bool IsTest = IsColumn || IsWardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
+    const bool IsFraming = FParse::Param(FCommandLine::Get(), TEXT("UninsurableFraming"));
+    bool IsTest = IsColumn || IsWardrobe || IsFraming || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
     bool Captured = false;
     bool UsingPaths = false;
     bool PathsUnavailable = false;
@@ -71,6 +79,10 @@ struct FInsuranceSession
         Eye = World->SpawnActor<ACameraActor>();
         UCameraComponent* Camera = Eye->GetCameraComponent();
         Camera->SetConstraintAspectRatio(false);
+        Camera->SetAspectRatio(ReferenceAspect);
+        Camera->bOverrideAspectRatioAxisConstraint = true;
+        Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainYFOV);
+        Camera->SetEnableFirstPersonFieldOfView(false);
         Camera->SetEnableFirstPersonScale(true);
         Camera->SetFirstPersonScale(.44f);
         Player.SetViewTarget(Eye);
@@ -111,22 +123,61 @@ struct FInsuranceSession
         State = NewState;
     }
 
-    void Review(uint8 Map)
+    void CheckFraming(const FString& Id, float VerticalFov) const
+    {
+        // Check the final projection, including the local player's axis rules.
+        // Capture only settled poses so the camera cache has caught up.
+        const ULocalPlayer* Local = Player.GetLocalPlayer();
+        FSceneViewProjectionData Data;
+        if (!Local || !Player.PlayerCameraManager ||
+            !Local->GetProjectionData(Player.GetWorld()->GetGameViewport()->Viewport, Data) ||
+            !Data.IsValidViewRectangle())
+        {
+            UE_LOG(LogTemp, Error, TEXT("Missing projection for %s"), *Id);
+            return;
+        }
+        const FIntRect& Rect = Data.GetConstrainedViewRect();
+        const FMinimalViewInfo& View = Player.PlayerCameraManager->GetCameraCacheView();
+        const double ProjectionY = Data.ProjectionMatrix.M[1][1];
+        const double WorldY = FMath::RadiansToDegrees(2. * FMath::Atan(1. / ProjectionY));
+        const double EyeY = FMath::RadiansToDegrees(2. * FMath::Atan(1. / (ProjectionY * View.CalculateFirstPersonFOVCorrectionFactor())));
+        UE_LOG(LogTemp, Display, TEXT("Uninsurable framing %s %dx%d source %.3f world %.3f first %.3f"),
+            *Id, Rect.Width(), Rect.Height(), VerticalFov, WorldY, EyeY);
+        if (Rect != Data.GetViewRect() || !FMath::IsNearlyEqual(WorldY, double(VerticalFov), .05) ||
+            !FMath::IsNearlyEqual(EyeY, WorldY, .05))
+            UE_LOG(LogTemp, Error, TEXT("Unexpected framing for %s"), *Id);
+    }
+
+    void Review(uint8 Map, float VerticalFov)
     {
         if (!IsTest && !IsTour) return;
-        const auto Capture = [](const FString& Id)
+        const auto Capture = [this, VerticalFov](const FString& Id)
         {
+            if (IsFraming) CheckFraming(Id, VerticalFov);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                 FPaths::ScreenShotDir()/ (TEXT("Review-")+Id+TEXT(".png"))), false, false);
         };
-        if (IsWardrobe)
+        if (IsWardrobe || IsFraming)
         {
             // Drive the normal input path and let the pose and temporal history settle.
             if (Frames == 28) Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n"));
-            if (Frames == 55) Capture(TEXT("pose-0"));
+            if (Frames == 55) Capture(IsFraming ? TEXT("frame-single") : TEXT("pose-0"));
             if (Frames == 58) Link.Send(TEXT("K 1 Y\n"));
-            if (Frames == 86) Capture(TEXT("pose-open"));
+            if (Frames == 86) Capture(IsFraming ? TEXT("frame-open") : TEXT("pose-open"));
             if (Frames == 89) Link.Send(TEXT("K 0 Y\n"));
+            if (IsFraming)
+            {
+                if (Frames == 112) Link.Send(TEXT("B 1 2\n"));
+                if (Frames == 130) Capture(TEXT("frame-near"));
+                if (Frames == 133) Link.Send(TEXT("B 0 2\n"));
+                if (Frames == 148) Link.Send(TEXT("K 1 P\nK 0 P\n"));
+                if (Frames == 164) Capture(TEXT("frame-photo"));
+                if (Frames == 167) Link.Send(TEXT("K 1 P\nK 0 P\n"));
+                if (Frames == 171) Link.Send(TEXT("K 1 1\nK 0 1\n"));
+                if (Frames == 196) Capture(TEXT("frame-pair"));
+                if (Frames == 202) Quit();
+                return;
+            }
             constexpr int32 Keys[] = {1,2,2,3,3,4,4,5,6,7,8,9,0};
             const int32 Step = Frames - 112;
             constexpr int32 Interval = 25;
@@ -223,11 +274,12 @@ struct FInsuranceSession
         PointerMode(NewState);
         int32 W,H;
         Player.GetViewportSize(W,H);
-        const float Aspect = H ? float(W)/H : 16.f/9.f;
         Eye->SetActorLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
         UCameraComponent* Camera = Eye->GetCameraComponent();
+        // MaintainYFOV applies the viewport aspect once, even during a resize.
+        // Using W/H here as well would halve the on-screen height at 32:9.
         Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
-            FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*Aspect)));
+            FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*ReferenceAspect)));
         FSceneLights::Grade(Camera, Map, Quality, Indirect, Hurt, Speed);
         if (Percentage != Scale)
         {
@@ -261,7 +313,7 @@ struct FInsuranceSession
             FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
         }
         const bool Fullscreen = Player.GetWorld()->GetGameViewport()->IsFullScreenViewport();
-        Review(Map);
+        Review(Map, Fov);
         Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen), int32(CanTrace), int32(CanTracePaths && !PathsUnavailable)));
         return true;
     }

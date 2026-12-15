@@ -6,6 +6,7 @@ import os
 import plistlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -82,12 +83,14 @@ def render():
     source = root / "Library/Application Support/Epic/Uninsurable/Saved/Screenshots/Mac"
     for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
                          ("wardrobe", ["-UninsurableWardrobe"]),
-                         ("column", ["-UninsurableColumn", "-LogCmds=LogStreaming Verbose"])]:
+                         ("column", ["-UninsurableColumn", "-LogCmds=LogStreaming Verbose"]),
+                         ("standard", ["-UninsurableFraming"]), ("wide", ["-UninsurableFraming"])]:
+        width = 2560 if label == "wide" else 1280
         path = LOGS / (label + ".log")
         start = time.time()
         with path.open("w") as out:
             subprocess.run([app / "Contents/MacOS/Uninsurable", "-Unattended", "-NoSound", "-NoSplash",
-                            "-Windowed", "-ResX=1280", "-ResY=720", "-NoScreenMessages", "-stdout",
+                            "-Windowed", f"-ResX={width}", "-ResY=720", "-NoScreenMessages", "-stdout",
                             "-FullStdOutLogOutput", "-RenderOffscreen", *flags],
                            stdout=out, stderr=subprocess.STDOUT, check=True, timeout=600, env=environment)
         log = path.read_text(errors="replace")
@@ -104,6 +107,15 @@ def render():
                 if set(re.findall(r"Uninsurable \d+ map (\d) " + state, log)) != set("0123456"):
                     raise ValueError(f"Missing room in {state}")
             ids = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
+        elif label in ("standard", "wide"):
+            expected = {"frame-single": 72, "frame-open": 72, "frame-near": 51, "frame-photo": 52, "frame-pair": 72}
+            ids = list(expected)
+            frames = re.findall(r"Uninsurable framing ([\w-]+) (\d+x\d+) source ([\d.]+) world ([\d.]+) first ([\d.]+)", log)
+            if [x[0] for x in frames] != ids or "map 0 photo" not in log:
+                raise ValueError(f"Incomplete camera sequence in {path}")
+            for name, size, *angles in frames:
+                if size != f"{width}x720" or any(abs(float(a) - expected[name]) > .05 for a in angles):
+                    raise ValueError(f"Incorrect projection in {path} for {name}: {size}, {angles}")
         elif label == "wardrobe":
             ids = [f"pose-{i}" for i in range(14)] + ["pose-open", "pose-quick"]
             poses = re.findall(r"Wardrobe pose (\w+)", log)
@@ -140,7 +152,13 @@ def render():
             picture = source / f"Review-{stem}.png"
             if picture.stat().st_mtime < start or picture.stat().st_size < 100000:
                 raise ValueError(f"Stale or blank frame {picture}")
-            shutil.copyfile(picture, LOGS / picture.name)
+            with picture.open("rb") as png:
+                png.seek(16)
+                if struct.unpack(">II", png.read(8)) != (width, 720):
+                    raise ValueError(f"Unexpected output size in {picture}")
+            output = LOGS / label if label in ("standard", "wide") else LOGS
+            output.mkdir(exist_ok=True)
+            shutil.copyfile(picture, output / picture.name)
         print("Unreal", label, len(ids), "fresh frames")
 
 
