@@ -180,6 +180,7 @@ func switch_to(slot):
 	flash_time=0.
 	flash.light_energy=0.
 	for h in hands:
+		h.node.hide()
 		h.node.queue_free()
 	hands.clear()
 	equip=posmod(slot,NAMES.size())
@@ -493,11 +494,18 @@ func camera_step(dt,handling=-1.):
 		hand.rate+=(-529.*hand.kick-32.*hand.rate)*handling
 		hand.kick=clampf(hand.kick+hand.rate*handling,-.29,1.94 if equip==5 else 1.67)
 		var s=hand.side
+		# With the field or a quick gesture up, no spare left sleeve
+		# should enter the camera, including the edges of a wide view.
+		var replaced=throwing_hand.visible and (s<0. or (hands.size()==1 and hand.support!=null))
+		hand.node.visible=not replaced and game.field.amount<.42
 		var r=hand.kick
 		var weight=float(MODEL[equip] in [2,3,4,7,10,11,12])
 		var progress=1.-reload_time/reload_duration
 		var motion=sin(PI*progress) if reload_time>0. and equip not in [5,KURIER] else 0.
 		var pos=Vector3((.212+weight*.012)*s,-.184-weight*.024,-.389+weight*.064)
+		if hands.size()==1 and MODEL[equip] in [0,5,6]:
+			# Frame the two wrists together, preserving the existing camera guides.
+			pos=Vector3(.17,-.163,-.408)
 		var sight=aim*aim*(3.-2.*aim)
 		var cycle=bob+(PI if s<0. else 0.)
 		var life=body_time*2.7
@@ -524,8 +532,8 @@ func camera_step(dt,handling=-1.):
 		if windup>0. and not quick and equip==NOVA:
 			pos+=Vector3(-.083*sweep,.075*sin(sweep*PI),.075*sin(sweep*PI)-.17*sweep*sweep)
 			rot.x+=.64*sin(sweep*PI)-.21*sweep
-		elif (cooking or windup>0.) and quick: pos.y-=.52 if s<0. or hand.support else .095
-		pos.y-=game.field.amount*.51
+		elif throwing_hand.visible: pos.y-=.095
+		pos.y-=smoothstep(.0,.42,game.field.amount)*.51
 		rot.x-=game.field.amount*.42
 		hand.node.global_transform=v*Transform3D(Basis.from_euler(rot).scaled_local(Vector3.ONE*.39),pos*.39)
 		if hand.rotor:

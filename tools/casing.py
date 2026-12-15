@@ -149,7 +149,13 @@ def spine(y0,y1,z,x,metal,center):
 def furniture(k,span,w,h,body,trim_mat):
     # Carved undersides, pinched through the middle and flared toward the
     # near end. Retains the shared space occupied by the glove in every pose.
-    cloth([(0,-.038,-.135,.038,.045),(0,-.041,-.05,.034,.044),(0,-.079,.004,.031,.042)],black)
+    # Tuck the buried skin inside the contour. On the narrow version
+    # the previous loft protruded across the inlay in the camera view.
+    if k==0:
+        cloth([(0,-.038,-.135,.033,.041),(0,-.044,-.068,.031,.043),
+               (0,-.056,-.035,.023,.042),(0,-.064,-.018,.021,.040)],ink)
+    else:
+        cloth([(0,-.038,-.135,.038,.045),(0,-.041,-.05,.034,.044),(0,-.079,.004,.031,.042)],black)
     contour([(5,w*.71,-h*.33,13,5,6),(-16,w,-h*.44,18,8,7),
              (-span*.57,w,-h*.44,18,8,7),(-span*.89,w*.84,-h*.34,14,7,9),
              (-span*.95,w*.72,-h*.25,16,6,6)],ink,2.1)

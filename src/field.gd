@@ -372,8 +372,8 @@ func update(dt,real):
 			mat.set_shader_parameter("ripple",Vector2(amount,clock))
 	palm.visible=amount>0. or rebound>.03
 	if palm.visible:
-		var a=smoothstep(.0,1.,amount)
-		var pos=Vector3(.255-.049*a,-.43+.335*a+.004*sin(clock*2.7),-.29-.187*a-.108*rebound)
+		var a=smoothstep(.28,1.,amount)
+		var pos=Vector3(.255-.049*a,-.58+.485*a+.004*sin(clock*2.7),-.29-.187*a-.108*rebound)
 		var rot=Vector3(.35-.33*a-.26*rebound,.09,-.38+.27*a)
 		palm.global_transform=g.camera.global_transform*Transform3D(Basis.from_euler(rot).scaled_local(Vector3.ONE*.41),pos*.41)
 	# Physics enters slow motion one tick before Engine.time_scale changes.

@@ -263,6 +263,10 @@ oAO = saturate(ao);
 oLight = glow + col*sFinish.b;
 return saturate(col);
 """
+        if self.family == "Nappa":
+            # Broad room lights must leave the dark hide and creases readable.
+            outputs["oSpecular"] = (TYPE.CMOT_FLOAT1, PROP.MP_SPECULAR)
+            end = "oSpecular = lerp(.19,.34,ao);\n" + end
         if self.translucent:
             outputs["oAlpha"] = (TYPE.CMOT_FLOAT1, PROP.MP_OPACITY)
             end = "oAlpha = saturate(opacity);\n" + end
@@ -528,7 +532,7 @@ def costume():
     # This keeps knots, grain and scratches in place on both hands when
     # switching between close-up, reflection and third-person views.
     for family, textile, scale, response, relief in (
-        ("Nappa", "Leather", 1.64, 2.45, .74),
+        ("Nappa", "Leather", 1.64, 2.45, .89),
         ("Tailoring", "Wool", 3.65, 3.3, .46)
     ):
         s = Surface(family)

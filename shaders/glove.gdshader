@@ -18,7 +18,7 @@ void fragment(){
     float crease = 1.-visibility;
     ALBEDO = pigment * (.51+grain*(weave ? 3.3 : 2.45)+.15*pores) * (1.-.64*crease);
     ROUGHNESS = clamp(finish_roughness+(surface.g-.51)*.25+.14*(pores-.5)+crease*.15,.27,.87);
-    SPECULAR = weave ? .21 : .41;
+    SPECULAR = weave ? .21 : mix(.19,.34,surface.r*visibility);
     NORMAL_MAP = micro;
     NORMAL_MAP_DEPTH = weave ? .49 : .83;
     AO = surface.r*visibility;

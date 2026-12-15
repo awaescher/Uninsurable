@@ -8,33 +8,72 @@ def palm():
     pat.build()
     sleeve_parts=objects.copy()
     objects.clear()
-    shape=Last([(-11,46,-128,30,39),(-8,37,-100,33,45),(-6,24,-79,33,48),
-                (-3,12,-51,32,55),(-2,6,-24,31,59),(0,3,-4,27,61),
-                (0,3,14,23,60),(0,3,22,18,55),(0,3,27,10,46)],
-               (0,1,0),.82,soft_folds)
+    # Let the heel of the hand narrow into the cuff. The knuckle ridge
+    # rolls toward the little finger, with a shallower arch at the index.
+    def arch(t,a):
+        return soft_folds(t,a) - 6.8*sin(a)*cos(a)*t**2
+    shape=Last([(-11,46,-128,29,39),(-8,37,-100,31,43),(-6,24,-79,31,43),
+                (-4,15,-53,30,50),(-2,10,-31,29,55),(-1,7,-11,25,57),
+                (0,4,3,23,59),(0,1,13,19,53),(1,-1,22,10,46),
+                (1,-3,26,4,39)],(0,1,0),.88,arch)
     shape.close(pat,hide,36)
     back_panel(pat,shape,True)
-    # Splay, length, curl and knuckle heights differ for every digit.
-    for i,(x,reach,dx,curl,width) in enumerate([
-            (-43,87,-35,31,12.4),(-16,113,-14,22,14.4),
-            (13,123,7,17,15.2),(43,112,29,27,14.2)]):
-        base=(1,11,13,10)[i]
-        route=[(x+dx*t+1.9*sin(pi*t), 2-1.2*i-curl*t*t+6*sin(pi*t),
-                base+reach*t) for t in (0.,.16,.33,.41,.62,.72,.92,1.)]
-        # Blend each finger to the back through a raised knuckle.
-        pad=Last([(x*.92,6,-13,15,width*.82),(x,7,7,16,width*1.18),
-                  (x+dx*.13,4,base+16,15,width*1.03),
-                  (x+dx*.19,3,base+26,11,width*.81)],(0,1,0),.91)
-        pad.close(pat,hide,18)
-        digit(pat,route,width,(0,1,0),True)
-    thumb=Last([(27,0,-80,15,20),(39,-6,-59,24,32),(51,-11,-40,26,33),
-                (63,-19,-29,22,25),(79,-27,-20,15,17)],(0,1,0),.92,soft_folds)
-    thumb.close(pat,hide,24)
-    seam=thumb.patch(pat,gusset,.12,.87,1.36,2.1,.04)
-    pat.sew(lambda t:seam(-.81,.12+.75*t),11,.53)
-    digit(pat,[(57,-16,-41),(69,-21,-31),(82,-27,-20),(94,-32,-11),
-               (107,-39,-1),(116,-47,9),(122,-54,19),(123,-59,26)],
-          17.6,(0,1,1),True)
+
+    def phalanges(path,width,front=(0,1,0)):
+        # Loft a slightly squared fingernail bed over the rounded pad. The
+        # distal pad rotates into the palm and wraps over the end seam.
+        a,b,c,d=map(Vector,path)
+        tip=(d-c).normalized()
+        end=d-tip*(width*.81)
+        sections=[
+            (a.lerp(b,-.29),.43,.58),(a.lerp(b,-.14),1.02,1.10),
+            (a,1.16,1.07),(a.lerp(b,.23),1.01,.98),(a.lerp(b,.61),.92,.93),
+            (a.lerp(b,.86),.92,.93),(b,1.04,1.01),
+            (b.lerp(c,.22),.94,.97),(b.lerp(c,.61),.80,.84),
+            (b.lerp(c,.86),.82,.85),(c,.91,.89),
+            (c.lerp(end,.48),.82,.83),(end,.76,.80),
+            (end.lerp(d,.55),.64,.72),(end.lerp(d,.88),.35,.49),
+            (d,.06,.12)]
+        pad=Last([(*p,width*h,width*w) for p,h,w in sections],front,.88)
+        def nearest(joint):
+            return min(zip(pad.lengths,pad.frames),key=lambda f:(f[1][0]-joint).length)[0]
+        bend,nail=nearest(b),nearest(c)
+        def crease(t,q):
+            # Two irregular folds following the bent joints, a shallower
+            # crease near the nail. Keep the fingertip clean.
+            y=t-bend+.014*cos(2*q-.3)
+            z=t-nail+.016*sin(2*q+.6)
+            return (1.08*math.exp(-237*y*y)*cos(y*88)
+                    +.81*math.exp(-349*z*z)*cos(z*93))*cos(q)**2
+        pad.ripple=crease
+        pad.close(pat,hide,20)
+        for sign in (-1,1):
+            pat.cord([pad.at(.33+.56*j/22,sign*(1.05+.06*cos(.49*j)),-.24)
+                      for j in range(23)],.49,gusset)
+
+    # Joint positions are authored separately for each digit. The index
+    # leads while the other fingertips relax into a curved fan.
+    for path,width in [
+            ([(-43,-3,-6),(-65,-7,37),(-78,-17,58),(-88,-31,78)],11.9),
+            ([(-16,3,4),(-30,-1,57),(-38,-10,90),(-44,-22,111)],13.9),
+            ([(13,6,9),(10,4,65),(8,-4,101),(7,-17,127)],14.5),
+            ([(42,5,7),(54,2,58),(61,-5,89),(65,-14,111)],13.5)]:
+        x,y,z=path[0]
+        knuckle=Last([(x*.82,8,-20,11,width*.81),(x*.95,y+6,z,15,width*1.01),
+                      (x,y+4,z+10,15,width),
+                      (*Vector(path[0]).lerp(Vector(path[1]),.49),12,width*.87)],
+                     (0,1,0),.95)
+        knuckle.close(pat,hide,20)
+        phalanges(path,width)
+
+    # A saddle fills the web between thumb and index and meets the heel
+    # of the hand. Turn the thumb pad in toward the opposing fingers.
+    saddle=Last([(32,2,-69,14,16),(43,-3,-48,23,24),(53,-9,-30,22,23),
+                 (58,-11,-17,18,20),(59,-12,-6,12,13),
+                 (55,-11,4,10,8),(49,-9,12,6,5)],(0,1,0),.90,soft_folds)
+    saddle.close(pat,hide,24)
+    phalanges([(39,-5,-55),(67,-17,-22),(92,-32,-1),(108,-50,21)],
+              17.1,(0,1,.75))
     pat.build()
     for obj in objects+sleeve_parts:
         obj.location.x*=-1
@@ -54,7 +93,7 @@ def classic(k):
     dot=mat("pearl","eab478",.33,.16,.68)
     length=.988 if k==7 else .428
     datum=.078 if k==7 else .092
-    main_glove()
+    main_glove(k)
     cloth([(0,-.041,-.137,.039,.045),(0,-.059,-.069,.037,.052),(0,-.084,-.014,.038,.059)],walnut if k==7 else black)
     if k==7:
         contour([(23,31,-26,21,12,8),(2,45,-45,47,17,13),
@@ -137,8 +176,4 @@ def classic(k):
     batch("Shroud")
     export("arc"+str(k))
     if k==6:
-        for obj in bpy.context.scene.objects:
-            if obj.type=='MESH':
-                for vert in obj.data.vertices:vert.co.x*=-1
-                obj.data.flip_normals()
-        export('arc6_left')
+        mirror_view("arc"+str(k)+"_left")

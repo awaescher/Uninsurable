@@ -132,7 +132,7 @@ def view(k):
         furniture(k,length*1000,w*520,h*1000,body,trim_mat)
         batch("Housing")
         if k==12: whorl()
-    main_glove()
+    main_glove(k)
     if k in [2,4,11,12]: support(k,length,w,h)
     if k==8:
         # Nova. A segmented ceramic shell, enamel band and off-axis silhouette.
@@ -166,11 +166,7 @@ def view(k):
     batch('Shroud')
     export('arc'+str(k))
     if k in [0,2,5]:
-        for obj in bpy.context.scene.objects:
-            if obj.type=='MESH':
-                for vert in obj.data.vertices:vert.co.x*=-1
-                obj.data.flip_normals()
-        export('arc'+str(k)+'_left')
+        mirror_view("arc"+str(k)+"_left")
 os.makedirs('art',exist_ok=True)
 import sys
 selection=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
