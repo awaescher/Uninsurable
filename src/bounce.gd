@@ -113,6 +113,7 @@ func trace():
 	if voxel: field.fill(Color(0,0,0,0))
 	var lamps=[]
 	for s in hall.sections.values():
+		if s.kind=="fitout" and s.parts.is_empty(): continue
 		if s.kind=="light":
 			lamps.append(s)
 		elif s.kind in ["pillar","wall","floor","roof","bay","desk","lift","wreck","seat","fitout"]:

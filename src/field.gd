@@ -46,14 +46,7 @@ func setup(manager):
 	for mesh in palm.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mesh.layers=8
-		for i in mesh.mesh.get_surface_count():
-			var key=mesh.get_active_material(i).resource_name.to_lower()
-			if key in ["leather","gabardine"]:
-				var cloth=ShaderMaterial.new()
-				cloth.shader=preload("res://shaders/glove.gdshader")
-				preload("res://src/rig.gd").leather_maps(cloth)
-				cloth.set_shader_parameter("weave",key=="gabardine")
-				mesh.set_surface_override_material(i,cloth)
+		preload("res://src/view_materials.gd").dress(mesh)
 	world_glove=palm.find_child("Palm",true,false).duplicate()
 	world_glove.layers=4
 	world_glove.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -125,6 +118,7 @@ func visuals(shot):
 	var trail=MeshInstance3D.new()
 	trail.mesh=trail_mesh
 	trail.material_override=trail_material
+	trail.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	trail.visible=false
 	trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(trail)
@@ -378,8 +372,8 @@ func update(dt,real):
 			mat.set_shader_parameter("ripple",Vector2(amount,clock))
 	palm.visible=amount>0. or rebound>.03
 	if palm.visible:
-		var a=smoothstep(.0,1.,amount)
-		var pos=Vector3(.255-.049*a,-.43+.335*a+.004*sin(clock*2.7),-.29-.187*a-.108*rebound)
+		var a=smoothstep(.28,1.,amount)
+		var pos=Vector3(.255-.049*a,-.58+.485*a+.004*sin(clock*2.7),-.29-.187*a-.108*rebound)
 		var rot=Vector3(.35-.33*a-.26*rebound,.09,-.38+.27*a)
 		palm.global_transform=g.camera.global_transform*Transform3D(Basis.from_euler(rot).scaled_local(Vector3.ONE*.41),pos*.41)
 	# Physics enters slow motion one tick before Engine.time_scale changes.

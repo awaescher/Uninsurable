@@ -66,7 +66,7 @@ func pool(fx,center,trauma,monster):
 		liquid=ImageTexture.create_from_image(image)
 	var decal=Decal.new()
 	decal.texture_albedo=liquid
-	decal.cull_mask=1|2
+	decal.cull_mask=preload("res://src/render_layers.gd").SURFACES
 	decal.normal_fade=.81
 	decal.size=Vector3(.09,.17,.14)
 	h.collider.add_child(decal)
@@ -102,7 +102,7 @@ func imprint(fx,hit,size,dense=false,stamp=null):
 		tile.size=Vector3(size,.224,size*.93)
 		tile.upper_fade=.16
 		tile.lower_fade=.22
-	tile.cull_mask=1|2
+	tile.cull_mask=preload("res://src/render_layers.gd").SURFACES
 	tile.normal_fade=.63
 	var n=hit.normal.normalized()
 	hit.collider.add_child(tile)

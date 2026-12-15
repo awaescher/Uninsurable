@@ -96,25 +96,24 @@ func cut(h,host,panel,frame,point,n,wear,source=Vector3.ZERO):
 	var key=Vector3i(aim.floor())
 	var column=host.kind=="pillar"
 	if column and not source.is_zero_approx(): key=contact_cell(panel,local,normal,key)
+	var direct=column and not source.is_zero_approx()
+	var threshold=.68 if direct else (1.94 if column else 1.46)
 	var buildup=panel.fatigue.get(key,0.)+wear
-	panel.fatigue[key]=buildup
-	var threshold=1.94 if column else 1.46
-	# Resolve exposed stone locally. The first chip advances into the
-	# contact patch, the second widens the cavity along the broken rim.
-	# The exposed contact drives a continuous channel, including the back half.
-	var direct=false
-	if column and not source.is_zero_approx():
-		var entry=frame.basis.orthonormalized().transposed()*source
-		var axis=entry.abs().max_axis_index()
-		direct=true
-		threshold=.71
-		normal=AXES[axis]*signf(entry[axis])
-	if buildup<threshold: return
-	panel.fatigue[key]=buildup-threshold if column else .0
-	var releases=2 if column else (3 if wear>=1.3 else 2)
-	if direct: releases=5 if wear>=1.05 else 2
-	var primary=Vector3i(-1,-1,-1)
-	for k in releases:
+	if buildup<threshold:
+		panel.fatigue[key]=buildup
+		return
+	panel.fatigue.erase(key)
+	if column:
+		# A face shedding its finish can chip the backing directly underneath,
+		# but must never dig out an unrelated cell behind an existing hole.
+		if direct:
+			var travel=-(frame.basis.inverse()*source)*Vector3(grid)
+			channel(h,host,panel,frame,point,n,key,travel.normalized(),wear>=1.4)
+		elif not panel.voids.has(key):
+			release_cell(h,host,panel,frame,key,n)
+		finish_cut(h,host,panel,frame,n)
+		return
+	for k in (3 if wear>=1.3 else 2):
 		var score=INF
 		var cell=Vector3i(-1,-1,-1)
 		for y in range(maxi(0,key.y-1),mini(grid.y,key.y+2)):
@@ -124,31 +123,115 @@ func cut(h,host,panel,frame,point,n,wear,source=Vector3.ZERO):
 					if panel.voids.has(v): continue
 					var d=Vector3(v)+Vector3.ONE*.5-aim
 					var projection=d.dot(normal)
-					var error=d.length_squared()+projection*projection*(-.67)+maxf(0.,projection)*2.+absf(d.y)*.46
-					if direct:
-						# Stay on adjacent stone. Do not remove invisible cells
-						# somewhere across the pillar once this patch is open.
-						if k==0:
-							if d.length_squared()>2.45: continue
-							error=-1. if v==key else d.length_squared()+maxf(0.,projection)*2.
-						else:
-							var edge=Vector3(v-primary)
-							var along=-edge.dot(normal)
-							if along>1.5 and along<2.5 and edge.length_squared()<4.01 and wear>=1.05:
-								if not panel.voids.has(v+Vector3i(normal)): continue
-								error=-.5
-							elif edge.length_squared()>1.01: continue
-							elif along>.5:
-								error=-1.
-							elif absf(edge.dot(normal))<.5:
-								error=d.length_squared()
-							else: continue
+					var error=d.length_squared()-projection*projection*.67+maxf(0.,projection)*2.+absf(d.y)*.46
 					if error<score:
 						score=error
 						cell=v
 		if cell.x<0: break
-		if k==0: primary=cell
 		release_cell(h,host,panel,frame,cell,n)
+
+const STEPS=[Vector3i.RIGHT,Vector3i.LEFT,Vector3i.BACK,Vector3i.FORWARD,Vector3i.UP,Vector3i.DOWN]
+
+func inside(cell:Vector3i,grid:Vector3i) -> bool:
+	return cell.x>=0 and cell.y>=0 and cell.z>=0 and cell.x<grid.x and cell.y<grid.y and cell.z<grid.z
+
+# Walk the actual local grid from the struck triangle. Count intact cells
+# only, never jump a seam to meet a quota, and keep the path on oblique hits.
+func channel(h,host,panel,frame,point,n,key,travel:Vector3,strong):
+	var grid:Vector3i=panel.grid
+	var cell:Vector3i=key
+	var entry=(frame.affine_inverse()*point+Vector3.ONE*.5)*Vector3(grid)
+	var origin=Vector3(cell)+(entry-Vector3(cell)).clampf(.001,.999)
+	var step=Vector3i(travel.sign())
+	var pace=Vector3(INF,INF,INF)
+	var edge=pace
+	for i in 3:
+		if absf(travel[i])<.00001: continue
+		pace[i]=absf(1./travel[i])
+		edge[i]=(cell[i]+int(step[i]>0)-origin[i])/travel[i]
+	var path:Array[Vector3i]=[]
+	var quota=5 if strong else 3
+	var axis=-1
+	while inside(cell,grid) and path.size()<quota:
+		if not panel.voids.has(cell):
+			path.append(cell)
+			release_cell(h,host,panel,frame,cell,n)
+		axis=edge.min_axis_index()
+		if edge[axis]==INF: break
+		cell[axis]+=step[axis]
+		edge[axis]+=pace[axis]
+	# A ray on a rough grid seam can graze two cells at once. Free the
+	# overlapping edge along the cut so a paper-thin tooth cannot seal it.
+	var along=travel.abs().max_axis_index()
+	for part in path:
+		var t=(part[along]+.5-entry[along])/travel[along]
+		var at_cell=entry+travel*t-Vector3(part)
+		for j in 3:
+			if j==along or absf(travel[j])>.24: continue
+			var distance=absf(at_cell[j]-.5)
+			if distance<.345 or distance>.72: continue
+			var rim=part
+			rim[j]+=1 if at_cell[j]>.5 else -1
+			if inside(rim,grid) and not panel.voids.has(rim): release_cell(h,host,panel,frame,rim,n)
+	if strong:
+		# Spall only the lip of an actual channel. Alternating the chipped
+		# side avoids an identical rectangular slot on every exposed face.
+		var side=Vector3i.RIGHT if absf(travel.z)>absf(travel.x) else Vector3i.BACK
+		if (key.x+key.y+key.z)%2: side=-side
+		for i in mini(2,path.size()):
+			var neighbor=path[i]+side
+			if not inside(neighbor,grid): neighbor=path[i]-side
+			if not panel.voids.has(neighbor): release_cell(h,host,panel,frame,neighbor,n)
+	if path.is_empty() or inside(cell,grid) or axis==1 or host.get("natural",false): return
+	# Knock out the small patch of back facing where the new channel ends.
+	# Top/bottom breaks never reach through the next storey.
+	var d=(frame.basis*(travel/Vector3(grid))).normalized()
+	var outward=frame.basis[axis].normalized()*step[axis]
+	var travel_dot=d.dot(outward)
+	if travel_dot<.001: return
+	var at=point+d*((host.size[axis]*.5-(point-host.p).dot(outward))/travel_dot)
+	var index=h.corners.facing(h,host,at,outward)
+	if index<0: return
+	var face=h.structure_model.faces
+	face.strike(h,host,at,outward,1.08,false,"return_edge",index)
+	h.game.effects.spall(at,outward,.91,false,-d,host.parts[index][0])
+
+# Inspect only the vertical lines containing actual damage. An untouched
+# line reaches both ends and anchors every component sharing a face with it.
+# A floating island touches neither end and breaks into debris of its own.
+func finish_cut(h,host,panel,frame,n):
+	if host.kind!="pillar" or not panel.has("lines"): return
+	var grid:Vector3i=panel.grid
+	if panel.lines.size()<3 or (panel.rows.size()==1 and panel.lines.size()<grid.x*grid.z): return
+	var connected=panel.lines.size()<grid.x*grid.z
+	var seen={}
+	for line in panel.lines:
+		for y in grid.y:
+			var start=Vector3i(line.x,y,line.y)
+			if seen.has(start) or panel.voids.has(start): continue
+			var group:Array[Vector3i]=[start]
+			seen[start]=true
+			var ends=0
+			var i=0
+			while i<group.size():
+				var cell=group[i]
+				i+=1
+				if cell.y==0: ends|=1
+				if cell.y==grid.y-1: ends|=2
+				for offset in STEPS:
+					var v=cell+offset
+					if not inside(v,grid) or seen.has(v) or panel.voids.has(v): continue
+					if not panel.lines.has(Vector2i(v.x,v.z)):
+						ends=3
+						continue
+					seen[v]=true
+					group.append(v)
+			if ends==3: connected=true
+			if ends==0:
+				for v in group: release_cell(h,host,panel,frame,v,n)
+	if not connected:
+		host.severed=true
+		host.bias=-n*Vector3(.32,0.,.32)
 
 func release_cell(h,host,panel,frame,cell,n):
 	if panel.voids.has(cell): return
@@ -164,10 +247,10 @@ func release_cell(h,host,panel,frame,cell,n):
 		if not panel.has("rows"): panel.rows={}
 		panel.rows[cell.y]=panel.rows.get(cell.y,0)+1
 		var fraction=float(panel.rows[cell.y])/(grid.x*grid.z)
-		if fraction>=.88: host.severed=true
+		if not panel.has("lines"): panel.lines={}
+		panel.lines[Vector2i(cell.x,cell.z)]=true
 		host.section_loss=maxf(host.get("section_loss",0.),fraction)
 		host.integrity=minf(host.get("integrity",1.),1.-fraction)
-		if host.get("severed",false): host.bias=-n*Vector3(.32,0.,.32)
 
 func corner(c,dims):
 	var p=Vector3(c)/Vector3(dims)-Vector3.ONE*.5
@@ -192,7 +275,9 @@ func hewn(c,grid):
 # stone, then split shared edges along an irregular, repeatable contour.
 # The same edge may be reached from two different face directions.
 func chipped_rim(panel):
+	var natural=panel.get("natural",false)
 	var grid=panel.grid
+	var origin=panel.get("origin",Vector3.ZERO)
 	var rim={}
 	for cell in panel.voids:
 		for i in 8:
@@ -207,26 +292,38 @@ func chipped_rim(panel):
 				count+=1
 				sum+=Vector3.ONE*.5-Vector3(offset)
 			if count==0: continue
-			var code=Vector3(vertex)+panel.origin
-			var chipped=hewn(vertex,grid)
+			var code=Vector3(vertex)+origin
+			var chipped=hewn(vertex,grid) if natural else corner(vertex,grid)
 			var noise=Vector3(sin(code.dot(Vector3(61,23,17))),sin(code.dot(Vector3(11,31,13))),sin(code.dot(Vector3(17,7,5))))
-			var shift=(sum*(.61/count)+noise*.104)/Vector3(grid)
+			var pull=.61 if natural else .39+.19*absf(noise.x)
+			var shift=(sum*(pull/count)+noise*(.104 if natural else .072))/Vector3(grid)
 			if vertex.y==0 or vertex.y==grid.y: shift.y=0.
-			rim[vertex]=chipped+shift
+			# Keep the rim inside the original shell. A missing neighbor
+			# draws solid shared corners away from a rectangular silhouette.
+			if not natural:
+				for a in 3:
+					var bound=.24/grid[a]
+					var center=float(vertex[a])/grid[a]-.5
+					chipped[a]=clampf(chipped[a]+shift[a],center-bound,center+bound)
+				rim[vertex]=chipped.clampf(-.5,.5)
+			else: rim[vertex]=chipped+shift
 	return rim
 
 func jagged(a,b,va,vb,grid,origin):
 	var code=Vector3(va+vb)+origin
-	var edge=b-a
+	var edge=(b-a)*Vector3(grid)
 	var noise=Vector3(sin(code.dot(Vector3(11,17,31))),sin(code.dot(Vector3(17,7,13))),sin(code.dot(Vector3(31,29,19))))
-	var offset=noise.slide(edge.normalized())*minf(.018,edge.length()*.19)
+	# Use cell units, even for a long, thin wall. The offset is
+	# orientation independent so faces meet at the exact same point.
+	var offset=noise.slide(edge.normalized())*minf(.101,edge.length()*.123)/Vector3(grid)
 	if va.y==vb.y and (va.y==0 or va.y==grid.y): offset.y=0.
-	return (a+b)*.5+offset
+	return ((a+b)*.5+offset).clampf(-.5,.5)
 
 func rebuild(panel):
 	rebuilt+=1
 	var natural=panel.get("natural",false)
-	var rim=chipped_rim(panel) if natural else {}
+	var rim=chipped_rim(panel)
+	var origin=panel.get("origin",Vector3.ZERO)
 	var grid=panel.grid
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -258,24 +355,46 @@ func rebuild(panel):
 							broken=true
 						else: quad.append(hewn(vertex,grid) if natural else corner(vertex,grid))
 					var mid=(quad[0]+quad[1]+quad[2]+quad[3])*.25
-					if inner: mid-=Vector3(step)*(.13+.15*absf(sin(float(x*7+y*11+z))))/grid[axis]
+					# Fracture planes do not converge at identical cell centers. The
+					# recess and its mineral tone are fixed in the original course.
+					var shades=PackedColorArray()
+					var face_color=Color.WHITE
 					if broken:
+						var code=Vector3(c)+origin+Vector3(step)*.5
+						var grain=sin(code.dot(Vector3(29.3,17.1,43.7)))
+						var skew=sin(code.dot(Vector3(15.7,6.1,21.1)))
+						mid+=(quad[1]-quad[3])*(.078*grain)+(quad[0]-quad[2])*(.062*skew)
+						var recess=(.111+.087*skew) if inner else (.043+.034*grain)
+						if inner or axis!=1: mid-=Vector3(step)*recess/grid[axis]
+						# Encode shallow, pale shoulders and darker interior
+						# facets in the same stream as the chipped cladding.
+						if inner: face_color=Color(.49,1.,1.,.52+grain*.092)
+						var lip=Color(.105,1.,1.,.71+grain*.047) if axis!=1 else Color.WHITE
+						var cavity=Color(.36,1.,1.,.6+grain*.075)
 						var contour=[]
 						for i in 4:
 							var j=(i+1)%4
 							contour.append(quad[i])
-							if rim.has(keys[i]) or rim.has(keys[j]):
-								contour.append(jagged(quad[i],quad[j],keys[i],keys[j],grid,panel.origin))
+							var split=rim.has(keys[i]) or rim.has(keys[j])
+							if inner:
+								shades.append(cavity)
+								shades.append(cavity)
+							else:
+								shades.append(lip if rim.has(keys[i]) else Color.WHITE)
+								shades.append(lip if split else Color.WHITE)
+							if split:
+								contour.append(jagged(quad[i],quad[j],keys[i],keys[j],grid,origin))
 							else: contour.append((quad[i]+quad[j])*.5)
 						quad=contour
 						# contact_cell groups four triangles per lookup entry.
 						panel.facets.append(Vector3(c))
+					else: st.set_color(Color.WHITE)
 					for i in quad.size():
-						var a=quad[i]
-						var b=quad[(i+1)%quad.size()]
-						var norm=(a-mid).cross(b-mid).normalized()
-						st.set_color(Color(.52,1.,1.,.51) if inner else Color.WHITE)
-						for p in [mid,b,a]:
+						var j=(i+1)%quad.size()
+						var norm=(quad[i]-mid).cross(quad[j]-mid).normalized()
+						for k in [-1,j,i]:
+							var p=mid if k<0 else quad[k]
+							if broken: st.set_color(face_color if k<0 else shades[k])
 							if natural and not inner and axis!=1:
 								st.set_normal(Vector3(p.x,0.,p.z).normalized().lerp(norm,.16).normalized())
 							else: st.set_normal(norm)

@@ -13,27 +13,43 @@ def inlay(x,y,z,radius,material):
     finish(finish_obj,material)
 
 def lacquer(cy,width,height,span,z):
-    wood=mat('rosewood','8d4324',.32)
-    grain=mat('stripe','582916',.38)
-    box((0,cy,z),(width,span,height),wood,.017)
+    y=cy*1000
+    x=width*500
+    h=height*500
+    z=z*1000
+    contour([(y+span*t,x*w,z-h*b,z+h*a,x*.2,x*.32) for t,w,a,b in
+             [(500,.71,.75,.66),(452,.84,.97,.94),(351,1,1,1),
+              (-349,1,1,1),(-482,.89,.97,.88),(-500,.78,.85,.67)]],oiled,3.2)
+    for side in (-1,1):
+        for j in range(2):
+            v=z-h*.48+j*4
+            relief('side',side*(x-.3),side*(x+.48),[(y-span*282,v),(y-span*192,v+2),
+                   (y+span*208,v+2),(y+span*258,v)],walnut,.13)
+
+
+def flourish(z,x,y,metal):
+    # Tapered laurel leaves in relief. Draw the curve on a shallow inset.
     for s in (-1,1):
-        for j in range(7):
-            box((s*width*.499,cy,z+(j-3)*.004),(.001,span*(.57+j*.028),.0014),grain,.0004,(.017*sin(j),0,0))
-        for j in range(12):
-            box((s*(.026+.001*sin(j)),cy-span*.32+j*.009,z+height*.497),(.008,.002,.001),grain,.0003,(0,0,s*.45))
+        for i in range(10):
+            a=y-10*i
+            b=x+5*sin(pi*i/10)
+            relief("top",z-.4,z+.88,[(s*b,a),(s*(b+5),a-2),(s*(b+9),a-10),
+                   (s*(b+2),a-7)],metal,.21)
+
 
 def donner():
     red=mat('vermilion','fa271b',.29)
     gold=mat('gold','f7bd4c',.23,.54)
     blue=mat('blued','394258',.2,.73)
     lacquer(.012,.099,.074,.205,-.054)
-    box((0,-.078,-.007),(.132,.169,.069),titan,.02)
-    box((0,-.076,.023),(.12,.153,.018),blue,.008)
+    contour([(13,41,-33,17,10,13),(4,61,-42,27,11,16),(-42,66,-44,27,10,16),
+             (-134,66,-44,27,10,16),(-161,55,-38,21,9,9)],titan,3.8)
+    contour([(1,45,19,32,4,3),(-23,52,19,32,4,3),(-133,52,19,32,4,3),
+             (-150,46,19,32,4,3)],blue,1.7)
+    flourish(32,18,-22,brass)
     for s in (-1,1):
-        box((s*.062,-.074,.003),(.011,.14,.037),brass,.005)
-        box((s*.048,-.073,.033),(.002,.124,.002),gold,.0006)
-        for i in range(6):
-            box((s*(.019+i*.003),-.026-i*.013,.033),(.014,.002,.002),brass,.0006,(0,0,s*.59))
+        escutcheon(s,66,-84,-6,86,40,brass,blue)
+        relief("top",31.6,33,[(s*44,-8),(s*47,-11),(s*47,-128),(s*44,-145)],patina,.3)
         rod((s*.064,-.127,-.014),(s*.071,-.127,-.014),.012,edge,n=32)
         rod((s*.071,-.127,-.014),(s*.072,-.127,-.014),.006,gold,n=24)
     box((0,-.056,.035),(.021,.071,.009),edge,.004)
@@ -71,7 +87,9 @@ def kurier():
     copper=mat('copper','ed7f3b',.25,.48)
     lacquer(-.047,.098,.09,.234,-.048)
     lacquer(-.346,.105,.082,.496,-.031)
-    box((0,-.152,.008),(.09,.29,.037),black,.012)
+    contour([(8,34,-22,14,7,9),(-14,46,-16,27,10,5),(-144,46,-17,27,10,5),
+             (-253,46,-17,27,10,5),(-299,31,-8,24,7,6)],iron_blue,3)
+    coin(0,8,-2,10,ink,patina)
     for s in [-1,1]:
         box((s*.044,-.139,.032),(.015,.243,.059),titan,.006)
         box((s*.044,-.124,.062),(.009,.186,.004),plate,.001)
@@ -86,8 +104,10 @@ def kurier():
     box((0,-.658,.06),(.009,.022,.053),black,.002)
     box((0,-.658,.086),(.005,.024,.006),mint,.001)
     batch('Housing')
-    box((0,-.144,.062),(.067,.177,.024),ceramic,.007)
-    for j in range(9):box((0,-.082-j*.014,.075),(.035,.005,.003),edge,.001)
+    contour([(-54,24,43,69,7,6),(-76,34,48,74,8,6),(-218,34,48,74,8,6),
+             (-233,29,46,69,6,4)],ceramic,1.8)
+    spine(-78,-214,74,22,black,iron_blue)
+    flourish(75.6,2,-86,brass)
     rod((-.046,-.186,.041),(-.079,-.186,.057),.008,plate,n=16)
     bulb((-.08,-.186,.057),(.015,.018,.014),titan)
     batch('Shroud')
@@ -116,22 +136,20 @@ def kurier():
     export('arc10')
 
 def reload_glove():
-    # A left-hand pinch pose about a shared contact point. Coordinates
-    # here follow the runtime pose so the glove can track either insert.
-    def pts(path):
-        return [(x,-z,y) for x,y,z in path]
-    sleeve(*pts([(.52,-.19,-.18),(.171,.052,-.014)]))
-    sweep(pts([(.179,.05,-.015),(.121,.06,-.008),(.09,.058,.012),(.064,.046,.017)]),
-          [.054,.063,.056,.046],leather,.82,.055,28)
+    # The moving pose uses the same sewn patterns as the raised hand.
+    pat=Pattern()
+    sleeve(pat,(520,180,-190),(171,14,52))
+    shape=Last([(184,16,48,36,39),(149,11,56,39,45),(115,4,60,35,52),
+                (91,-10,57,31,55),(68,-18,49,22,49)],(0,1,1),.85,soft_folds)
+    shape.close(pat,hide,28)
+    back_panel(pat,shape)
     for i in range(4):
-        x=.037+i*.022
-        y=.01*i
-        finger(pts([(x+.02,.06,.021),(x+.002,.058,.04),(x-.013,.051,.056),
-                (x-.028,.032,.066),(x-.037,.012+y,.066),(x-.039,-.005+y,.06),
-                (x-.04,-.011+y,.049),(x-.038,-.012+y,.044)]),.013-.0006*i)
-    finger(pts([(.115,.05,-.023),(.086,.045,-.029),(.073,.035,-.033),(.061,.025,-.037),
-                (.052,.008,-.039),(.04,.002,-.04),(.022,.002,-.04),(.016,.006,-.04)]),.016)
-    for i in range(3):
-        sweep(pts([(.155,.077,-.033+i*.02),(.11,.104,-.03+i*.021),(.074,.096,-.017+i*.019)]),
-              [.004,.009,.006],fabric,.54,.04,14)
+        x=37+i*22
+        y=10*i
+        digit(pat,[(x+20,-21,60),(x+2,-40,58),(x-13,-56,51),
+                   (x-28,-66,32),(x-37,-66,12+y),(x-39,-60,-5+y),
+                   (x-40,-49,-11+y),(x-38,-44,-12+y)],13-.6*i,(0,0,1))
+    digit(pat,[(115,23,50),(86,29,45),(73,33,35),(61,37,25),
+               (52,39,8),(40,40,2),(22,40,2),(16,40,6)],16,(0,1,0),True)
+    pat.build()
     batch("LoadingGlove")

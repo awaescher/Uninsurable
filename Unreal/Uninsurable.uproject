@@ -1,0 +1,14 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.9",
+    "Category": "Games",
+    "Modules": [{"Name":"Uninsurable","Type":"Runtime","LoadingPhase":"Default"}],
+    "Plugins": [
+        {"Name":"ProceduralMeshComponent","Enabled":true},
+        {"Name":"PythonScriptPlugin","Enabled":true,"TargetAllowList":["Editor"]},
+        {"Name":"EditorScriptingUtilities","Enabled":true,"TargetAllowList":["Editor"]},
+        {"Name":"AndroidFileServer","Enabled":false},
+        {"Name":"ModelContextProtocol","Enabled":false},
+        {"Name":"ModelingToolsEditorMode","Enabled":false}
+    ]
+}

@@ -36,9 +36,24 @@ func weld_depth(data:Array):
 	source.shadow_mesh=depth.commit()
 	return source
 
-func gravel(h):
-	if not aggregate_mesh:
-		aggregate_mesh=weld_depth(h.game.effects.chip_source)
+# Embedded aggregate has shorter, uneven cleavage planes than falling
+# panel corners. Keep the same twelve triangles per grain in both engines.
+func gravel():
+	if aggregate_mesh: return aggregate_mesh
+	var band=PackedVector3Array([
+		Vector3(.51,.06,-.02),Vector3(.34,-.03,.29),Vector3(-.23,-.09,.39),
+		Vector3(-.47,.05,.1),Vector3(-.36,.1,-.28),Vector3(.17,-.05,-.4)])
+	var high=Vector3(-.13,.37,-.08)
+	var low=Vector3(.18,-.36,.13)
+	var shape=SurfaceTool.new()
+	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
+	shape.set_smooth_group(-1)
+	for i in band.size():
+		var a=band[i]
+		var b=band[(i+1)%band.size()]
+		for p in [high,a,b,low,b,a]: shape.add_vertex(p)
+	shape.generate_normals()
+	aggregate_mesh=weld_depth(shape.commit_to_arrays())
 	return aggregate_mesh
 
 func add_to(h,s):
@@ -79,17 +94,21 @@ func add_to(h,s):
 	var debris=MultiMeshInstance3D.new()
 	debris.multimesh=MultiMesh.new()
 	debris.multimesh.transform_format=MultiMesh.TRANSFORM_3D
-	debris.multimesh.mesh=gravel(h)
+	debris.multimesh.mesh=gravel()
 	debris.multimesh.instance_count=4*210
 	debris.material_override=h.materials.rubble
 	for side in 4:
 		var b=Basis(Vector3.UP,side*PI*.5)
 		for i in 210:
-			var scale=rng.randf_range(.024,.146)
-			var pos=b*Vector3(rng.randf_range(-.734,.734),rng.randf_range(-.738,.738),rng.randf_range(.622,.766))
+			var size=rng.randf()
+			var scale=.021+.082*size*size
+			# Bury the center inside the concrete. Chips used to float
+			# outside the exposed face, even over intact sections.
+			var inset=scale*rng.randf_range(.036,.264)
+			var pos=b*Vector3(rng.randf_range(-.726,.726),rng.randf_range(-.738,.738),.735-inset)
 			var rot=Basis.from_euler(Vector3(rng.randf(),rng.randf(),rng.randf())*PI)
 			s.grain_pos.append(pos)
-			debris.multimesh.set_instance_transform(side*210+i,Transform3D(rot.scaled(Vector3.ONE*scale),pos))
+			debris.multimesh.set_instance_transform(side*210+i,Transform3D(rot.scaled_local(Vector3(1.,.67+.27*size,1.1-.33*size)*scale),pos))
 	debris.scale=Vector3(depth,1.,depth)
 	s.body.add_child(debris)
 	s.aggregate=debris
@@ -177,7 +196,7 @@ func add_wall(h,s):
 	var aggregate=MultiMeshInstance3D.new()
 	var grit=MultiMesh.new()
 	grit.transform_format=MultiMesh.TRANSFORM_3D
-	grit.mesh=gravel(h)
+	grit.mesh=gravel()
 	grit.instance_count=195
 	for i in grit.instance_count:
 		var r=rng.randf_range(.017,.077)
@@ -189,6 +208,9 @@ func add_wall(h,s):
 	aggregate.transform=rods.transform
 	s.body.add_child(aggregate)
 	s.aggregate=aggregate
+
+func bend_profile(y:float,center:float)->float:
+	return (1.-smoothstep(.0,.44,absf(y-center)))*(1.-smoothstep(.57,.8,absf(y)))
 
 # Bend a touched bar once. Unaffected steel remains in the same GPU batch.
 var bends=0
@@ -218,14 +240,30 @@ func reveal(s,point,n):
 			transform=candidate
 	if target<0: return
 	var center=(transform.affine_inverse()*point).y
-	var offset=transform.basis.inverse()*(-n*.122+Vector3.DOWN*.026)
+	var offset:Vector3=transform.basis.inverse()*(-n.normalized()*.122+Vector3.DOWN*.026)
+	offset.y=0. # Deflect across the bar without stretching the ribs along its axis.
+	# The outer array's duplicate still shares every packed channel with
+	# the straight template used by all other rods in this room.
 	var data=steel_source.duplicate()
-	var positions=data[Mesh.ARRAY_VERTEX]
+	var positions:PackedVector3Array=data[Mesh.ARRAY_VERTEX].duplicate()
+	var normals:PackedVector3Array=data[Mesh.ARRAY_NORMAL].duplicate()
+	var y=INF
+	var inward=0.
+	var slope=0.
 	for i in positions.size():
 		var v=positions[i]
-		var inward=(1.-smoothstep(.0,.44,absf(v.y-center)))*(1.-smoothstep(.57,.8,absf(v.y)))
+		if v.y!=y:
+			y=v.y
+			inward=bend_profile(y,center)
+			if inward>0.: slope=(bend_profile(y+.001,center)-bend_profile(y-.001,center))/.002
+		if inward<=0.: continue
 		positions[i]=v+offset*inward
+		# Inverse transpose of the local shear keeps the highlights on the bend.
+		var normal=normals[i]
+		normal.y-=normal.dot(offset)*slope
+		normals[i]=normal.normalized()
 	data[Mesh.ARRAY_VERTEX]=positions
+	data[Mesh.ARRAY_NORMAL]=normals
 	var bent=MeshInstance3D.new()
 	bent.mesh=ArrayMesh.new()
 	bent.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)

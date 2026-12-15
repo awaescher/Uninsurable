@@ -4,7 +4,7 @@
 
 [**Noto Sans CJK JP Regular**](https://github.com/notofonts/noto-cjk/blob/main/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf) © 2014–2021 Adobe (http://www.adobe.com/). Distributed under the [SIL Open Font License 1.1](i18n/OFL.txt). The game uses a renamed subset, `i18n/UninsurableUI.otf`, for interface fallback and signs. The source font SHA-256 is `68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5`. To regenerate the subset after editing the translations, run `python3 tools/subset_font.py NotoSansCJKjp-Regular.otf` with fontTools (tested with 4.69.1).
 
-The logo, floor plan, screenshots and animation are project work. The pictures in the README are staged Godot captures. In 0.9.7 the lobby sequence uses the game's surface damage, lights and falling debris. The 601 game files in `art/` match version 0.9.6.
+The logo, floor plan, screenshots and animation are project work. The pictures in the README are staged Godot captures. In 0.9.7 the lobby sequence uses the game's surface damage, lights and falling debris. Through 0.9.8 the 601 files in `art/`, including import settings, matched version 0.9.6. In 0.9.8 the project added procedural bindings in `src/archive.gd` and `shaders/spines.gdshader`. The new split boards use the existing project textures and wood shaders in `src/venue.gd`, `shaders/teak.gdshader` and `shaders/library_joinery.gdshader`.
 
 ## Architecture, characters and sound design
 
@@ -14,6 +14,40 @@ The levels, props, rigs and motion are built in the project. The references for 
 * The stone and water in Therma use the existing Concrete Wall 006 maps and mineral texture, procedural cracks, caustics and waves. The office skyline, screens, fabric, paper, grass and glass use custom shaders and geometry. `art/pumice.tres` is the project's procedural noise field for dust, mist and vapor.
 * `tools/rig.py`, `models.py`, `props.py`, `hands.py` and `field.py` generate the characters, skins, gloves and equipment. An early experiment used meshes by Mint. The shipped characters were built independently. Animation is computed in the game.
 * The project's own sound generators include `tools/forge.py`, `contacts.py`, `door.py`, `field_audio.py`, `skim.py`, `water.py`, `folio.py` and `venues.py`. They produce music, ambience, door and impact sounds, room responses, movement and time effects, `skim`, `wade`, `splash`, `surge`, `folio`, `felt`, `veneer`, `rainhouse`, `thunder` and `pulse`. The 16-second club loop is an original composition. The remaining contributions are listed below.
+
+## The visitor in 0.9.18
+
+[OpenAI image generation](https://openai.com/) in Codex edited the original Uninsurable portrait from [v0.9.17](https://github.com/awaescher/Uninsurable/blob/v0.9.17/art/visitor_face.png) under the applicable [OpenAI terms](https://openai.com/policies/terms-of-use/). The new `art/visitor_face.png` replaces the smiling expression with relaxed cheeks and a closed mouth. The source and registration details are in `tools/portraits.md`.
+
+The Uninsurable project modelled the head, hair, ears, neck and fitted sunglasses in `tools/visitor.py`, `tools/portraits.py` and `tools/rig.py`. Blender exported `art/portrait_2.glb` and `art/visitor.glb`. The project supplies the surface shading in `shaders/skin.gdshader` and `Unreal/Tools/materials.py`. No external model or eyewear texture was used.
+
+## Previous visitor source at v0.9.17
+
+[OpenAI image generation](https://openai.com/) in Codex generated the original fictional adult portrait in `art/visitor_face.png` for Uninsurable under the applicable [OpenAI terms](https://openai.com/policies/terms-of-use/). That version used the original image unchanged. The Uninsurable project mapped its colour and eye detail to a new sculpt in `tools/portraits.py`, updated the collar and removed the glasses in `tools/tailoring.py`, and regenerated `art/portrait_2.glb` and `art/visitor.glb` with Blender. Godot and Unreal use the same portrait. The five other faces still use `art/portraits.png`.
+
+## Character work in 0.9.16
+
+The Uninsurable project modelled the new coat, glasses, hair and facial detail in `tools/tailoring.py`, `tools/portraits.py` and `tools/rig.py` and exported `art/visitor.glb` and `art/portrait_2.glb` in Blender. The existing face atlas and fabric and leather scans retain the sources and terms listed under Character work in 0.9.9 and Surface maps. The changes to prop scale and poses reuse the original project meshes. No new external assets were added.
+
+## First-person art in 0.9.15
+
+The Uninsurable project reshaped the thumbs, fingers, cuffs and open hand and created supporting glove poses in `tools/hands.py`, `tools/field.py`, `tools/models.py` and `tools/casing.py`. The updated models are `art/arc*.glb` and `art/palm.glb`. The leather response in `shaders/glove.gdshader` and `Unreal/Tools/materials.py` uses the same sources credited below. No new external assets were added.
+
+## First-person art in 0.9.14
+
+The Uninsurable project created the glove patterns, sleeves, silhouettes, inlays and hardware in Blender with `tools/hands.py`, `tools/casing.py`, `tools/field.py`, `tools/props.py` and `tools/models.py`. The output is `art/palm.glb` and `art/arc*.glb`, including the four left-hand variants. `tools/patina.py` bakes local visibility and edge wear into a second texture channel. No external model or animation was added.
+
+The project adapted the existing Poly Haven CC0 scans Fabric Leather 01, Metal Plate 03 and Poly Wool Herringbone listed under Surface maps. The files are `art/pbr/fabric_leather_01_*`, `art/pbr/metal_plate_03_*` and `art/pbr/poly_wool_herringbone_*`. Colour, relief and roughness are combined with the new bake in `shaders/glove.gdshader`, `shaders/finish.gdshader` and `Unreal/Tools/materials.py`. The grain in `shaders/rosewood.gdshader` and its Unreal counterpart uses the project's mineral pattern.
+
+## Character work in 0.9.9
+
+* The Uninsurable project made the 3D geometry, weights and motion with Blender and Godot. `tools/rig.py`, `tools/tailoring.py` and `tools/undead.py` replace `art/visitor.glb` and the four sets `art/usher*.glb`, `art/sentinel*.glb`, `art/hollow*.glb` and `art/feral*.glb`. Each set includes the regular body and the ElbowL, ElbowR, KneeL, KneeR, Spine and Multi variants. `tools/portraits.py` produces `art/portrait_0.glb` through `art/portrait_5.glb`. These original meshes have no separate stock model license.
+* [OpenAI image generation](https://openai.com/) in Codex generated the original six fictional male faces for this project in `art/portraits.png`. The output is used under the applicable OpenAI terms. The repository records the exact prompt and checksum in `tools/portraits.md`. The shader maps the original image onto the human heads and blends it with procedural pigment. The two creatures use project geometry, vertex colours and procedural surface detail. `src/rig.gd` and `shaders/skin.gdshader` reuse the project's mineral noise and the two CC0 fabric sets credited below.
+* `tools/vocal_motion.py` derives jaw animation in `src/vocal_motion.gd` from the existing recordings in `art/voices/`. Their authors and licenses are listed in the voice credits below. The sound files are unchanged.
+
+## Character motion and import in 0.9.10
+
+The Uninsurable project implemented procedural foot placement, gaze and turns in `src/footwork.gd`, `src/attention.gd` and `src/rig.gd`. The Godot import settings for the four Spine and four Multi meshes above and the Hollow and Feral ElbowL meshes preserve their original disconnected geometry at all distances. The source models, textures, animation inputs and audio are unchanged. This work adds no third-party assets.
 
 ## Surface maps
 
@@ -81,4 +115,12 @@ The 63 edited clips in `art/voices/` use the following recordings. `tools/voices
 
 ## Engine
 
+The optional Mac renderer uses [Unreal Engine 5.9](https://www.unrealengine.com/) by Epic Games, Inc. under the [Unreal Engine license](https://www.unrealengine.com/eula/unreal). Unreal® Engine, Copyright 1998–2026, Epic Games, Inc. All rights reserved. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+
+The Unreal variant bundles the unmodified Godot 4.7.2 release runtime as `Content/Simulation/Simulation` with a local ad hoc signature. The game pack and the Godot variant use the same project assets credited above. `Unreal/Tools/materials.py` imports the surface maps, mineral, verde, portraits and fallout images into the generated `Content/Surfaces` library. The project creates its own Unreal material graphs and adapts normal maps during import. It uses Unreal's bundled UI typefaces with the project's Noto subset as fallback. No sample game content is required.
+
 [Godot Engine](https://godotengine.org/) 4.7.2. See the [MIT license and notices for bundled components](https://godotengine.org/license/).
+
+In 0.9.12 the project adapts the window and diffuser patterns from `src/hall.gd` and the stone, metal and pane shading in `shaders/` to Unreal material graphs in `Unreal/Tools/materials.py`. The updated surfaces reuse the credited stone, marble, concrete, metal, leather and mineral textures. The hemisphere used for room fill is generated in `Unreal/Source/Uninsurable/SceneLights.cpp`. No additional third-party assets are included.
+
+In 0.9.13, the project adapts its own water and book shaders (`shaders/bath_water.gdshader`, `shaders/thermal.gdshaderinc` and `shaders/spines.gdshader`) for Unreal in `Unreal/Tools/materials.py`. The cut surfaces, floors and carpets reuse the concrete, marble and herringbone scans credited above. The new dust, splash, spark and debris effects in `src/ue_particles.gd` use project geometry and procedural masks. No third-party assets were added or replaced.

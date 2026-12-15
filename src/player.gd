@@ -87,6 +87,8 @@ var shots=0
 var ammo=CAP.duplicate()
 var lift_key=false
 var queued_jump=false
+var jump_buffer=.0
+var vault=preload("res://src/vault.gd").new()
 var queued_dive=false
 var queued_slide=false
 var queued_fire=false
@@ -155,6 +157,7 @@ func setup(manager):
 	add_child(throwing_hand)
 	for m in throwing_hand.find_children("*","MeshInstance3D",true,false):
 		m.layers=8
+		preload("res://src/view_materials.gd").dress(m)
 		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	throwing_hand.visible=false
 	switch_to(game.selection)
@@ -177,6 +180,7 @@ func switch_to(slot):
 	flash_time=0.
 	flash.light_energy=0.
 	for h in hands:
+		h.node.hide()
 		h.node.queue_free()
 	hands.clear()
 	equip=posmod(slot,NAMES.size())
@@ -190,21 +194,7 @@ func switch_to(slot):
 		model.rotation.y=PI
 		for mesh in model.find_children("*","MeshInstance3D",true,false):
 			mesh.layers=8
-			for surface in mesh.mesh.get_surface_count():
-				var key=mesh.get_active_material(surface).resource_name.to_lower()
-				if key.begins_with("leather") or key.begins_with("gabardine"):
-					var glove=ShaderMaterial.new()
-					glove.shader=preload("res://shaders/glove.gdshader")
-					rig.leather_maps(glove)
-					glove.set_shader_parameter("weave",key.begins_with("gabardine"))
-					mesh.set_surface_override_material(surface,glove)
-				elif key.begins_with("rosewood"):
-					var timber=ShaderMaterial.new()
-					timber.shader=preload("res://shaders/rosewood.gdshader")
-					timber.set_shader_parameter("flecks",preload("res://art/mineral.png"))
-					mesh.set_surface_override_material(surface,timber)
-				elif mesh.get_active_material(surface).metallic>.39 and not mesh.get_active_material(surface).emission_enabled:
-					mesh.set_surface_override_material(surface,coat_material(mesh.get_active_material(surface)))
+			preload("res://src/view_materials.gd").dress(mesh)
 			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var piece=model.find_child("Shroud",true,false)
 		var glint=MeshInstance3D.new()
@@ -223,7 +213,7 @@ func switch_to(slot):
 		var support=model.find_child("Support",true,false)
 		if support and equip in PAIRS.values(): support.hide()
 		hands.append({"support":support,"guide":guide,"tip":model.find_child("AimTip",true,false),"rotor":model.find_child("Rotor",true,false),"slider":model.find_child("Slider",true,false),"node":wrapper,"part":piece,"side":1 if i==0 else -1,"kick":0.,"rate":0.,"light":glint})
-	rig.visitor_loadout(hands)
+	rig.visitor_loadout(hands,MODEL[equip])
 	action.bind(self,hands[0])
 	swap=.26
 	reload_time=0.
@@ -257,6 +247,11 @@ func look(mouse):
 	yaw-=d.x
 	pitch=clamp(pitch-d.y,-1.47,1.47)
 	sway=(sway+d*.13).limit_length(.055)
+
+func noise(radius):
+	for actor in game.enemies:
+		if is_instance_valid(actor) and not actor.inactive():
+			actor.attention.listen(actor,position,radius)
 
 func step(dt):
 	var raw=dt/Engine.time_scale
@@ -326,7 +321,7 @@ func step(dt):
 	last_ground=.085 if grounded else max(0.,last_ground-move_dt)
 	lean=move_toward(lean,float(down(KEY_E))-float(down(KEY_Q)),dt*6.6)
 	aim=move_toward(aim,float(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and reload_time<=0 and not holding and not cooking),real*7.9)
-	if queued_dive and dash<=0. and last_ground>0. and dive_recovery<=0.:
+	if queued_dive and not vault.active and dash<=0. and last_ground>0. and dive_recovery<=0.:
 		dash_dir=wish if moving else -look_basis.z
 		dash=.64
 		dive_focus=.53
@@ -343,7 +338,7 @@ func step(dt):
 	queued_slide=false
 	wall=0.
 	if grounded: wall_time=0.
-	if not grounded and run and dash<=0. and wall_time<1.38 and axis.y<0:
+	if not grounded and not vault.active and run and dash<=0. and wall_time<1.38 and axis.y<0:
 		for side in [-1,1]:
 			var start=position+Vector3.UP
 			var h=game.ray(start,start+look_basis.x*side*.73,1)
@@ -353,22 +348,29 @@ func step(dt):
 				wall_time+=move_dt
 				game.stat("wall",move_dt)
 				break
-	if queued_jump:
-		if wall!=0.:
+	# Coyote time runs on the world clock. A short pre-landing key press
+	# uses real input time, so slow motion cannot queue a jump for seconds.
+	jump_buffer=maxf(.0,jump_buffer-raw)
+	if queued_jump and velocity.y<=.0 and dash<=.0: jump_buffer=.12
+	if queued_jump or jump_buffer>.0:
+		if queued_jump and wall!=0.:
 			velocity=wall_normal*4.8+Vector3.UP*6.-look_basis.z*6.
 			wall_time=1.5
 			wall=0.
-		elif last_ground>0. and dash<=0.:
-			velocity.y=6.7
+			jump_buffer=.0
+		elif last_ground>0. and dash<=0. and not vault.active:
+			if not (grounded and run and axis.y<0. and slide<=.0 and not down(KEY_C) and vault.begin(self,wish)):
+				velocity.y=6.7
 			slide=0.
 			last_ground=0.
+			jump_buffer=.0
 		queued_jump=false
 	if dash>0.:
 		dash=max(0.,dash-move_dt)
 		if dash==0.: dive_recovery=.35
 	slide=max(0.,slide-move_dt)
 	var fast=dash>0. or slide>0.
-	crouch=fast or down(KEY_C)
+	crouch=fast or (down(KEY_C) and not vault.active)
 	if not crouch and shape.shape.height<1.8:
 		crouch=not game.ray(position+Vector3.UP*.88,position+Vector3.UP*1.83,1).is_empty()
 	var target=1. if crouch else 1.8
@@ -385,26 +387,36 @@ func step(dt):
 	velocity.z=move_toward(velocity.z,target_vel.z,move_dt*accel)
 	velocity.y-=move_dt*(15.7 if dash>0. else 19.8)
 	if wall!=0.: velocity.y=max(-.78,velocity.y)
-	speed=Vector2(velocity.x,velocity.z).length()
+	if vault.active: vault.guide(self,move_dt)
+	var before=position
+	var requested=Vector2(velocity.x,velocity.z).length()
+	if not grounded: falling=maxf(falling,-velocity.y)
 	velocity*=move_dt/dt
 	stair_offset=minf(.42,stair_offset+preload("res://src/footing.gd").move(self,dt))
 	velocity*=dt/move_dt
-	rig.travel_step(move_dt,velocity,1.)
-	running=move_toward(running,clampf(speed*.156,0.,1.) if grounded or wall!=0. else 0.,move_dt*5.)
-	high_speed=move_toward(high_speed,float(run and not fast and aim<.1),move_dt*6.)
-	if not grounded: falling=max(falling,-velocity.y)
-	if grounded or wall!=0.:
+	# Count metres actually travelled after sliding and stair correction.
+	# Depenetration, dives and air time cannot generate walking cadence.
+	var motion=((position-before)*Vector3(1.,.0,1.)/move_dt).limit_length(requested)
+	speed=motion.length()
+	var walking=grounded and is_on_floor() and not fast
+	rig.travel_step(move_dt,(motion if walking else Vector3.ZERO)+Vector3.UP*velocity.y,1.)
+	running=move_toward(running,clampf(speed*.156,0.,1.) if walking or wall!=0. else 0.,move_dt*5.)
+	high_speed=move_toward(high_speed,float(run and not fast and aim<.1)*smoothstep(1.,6.,speed),move_dt*6.)
+	if walking or wall!=0.:
 		bob+=speed*move_dt*lerpf(2.59,1.64,high_speed)
-		if bob-last_step>PI and not fast:
-			last_step=bob
+		if bob-last_step>PI:
+			last_step+=PI
 			foot_force=.75
+			noise(12. if run else 6.)
 			game.sound.foot(game,self,-9.8 if run else -12.,1.075 if run else .965)
 	if not grounded and is_on_floor():
-		impulse.x-=.024*game.shake
-		game.thump(clampf(falling*.048,.09,.55),.21,.109)
+		if falling>1.3:
+			noise(11.)
+			game.thump(clampf(falling*.048,.09,.55),.21,.109)
+			foot_force=.45
+			last_step=bob
+			game.sound.foot(game,self,-6.8,.81)
 		falling=0.
-		foot_force=1.5
-		game.sound.foot(game,self,-6.8,.81)
 	if position.y< -2.35 or abs(position.x)>10.25 or abs(position.z)>20.65:
 		game.finish(false,"END_ABYSS")
 		return
@@ -450,7 +462,7 @@ func camera_step(dt,handling=-1.):
 	height=lerp(height,eye_target,min(dt*12.5,1.))
 	roll=lerp(roll,-lean*.19+wall*.23+dash_dir.dot(horizontal.x)*dash*.52,min(dt*11.,1.))
 	view.fov=lerp(72.,51.,aim)+min(1.,speed/10.)*4.+dash*8.
-	var p=position+Vector3.UP*(height-stair_offset+(.029*sin(2*bob)*running-.023*foot_force)*game.shake)
+	var p=position+Vector3.UP*(height-stair_offset+(.029*sin(2*bob)*running-.023*foot_force-.102*rig.compression)*game.shake)
 	var offset=horizontal.x*lean*.51
 	if abs(lean)>.01:
 		var h=game.ray(p,p+offset,1)
@@ -475,18 +487,32 @@ func camera_step(dt,handling=-1.):
 	var sweep=0. if cooking else 1.-windup/.215
 	throwing_hand.visible=(cooking or windup>0.) and quick
 	if throwing_hand.visible:
-		var hand_pos=Vector3(-.21+.14*sweep,-.17+.115*sin(sweep*2.),-.4-.18*sweep*sweep)
+		var hand_pos=Vector3(-.242+.14*sweep,-.195+.115*sin(sweep*2.),-.485-.18*sweep*sweep)
 		var orientation=Basis.from_euler(Vector3(.29-.57*sweep,PI-.13,-.34+.42*sweep))
 		throwing_hand.global_transform=v*Transform3D(orientation.scaled_local(Vector3.ONE*.39),hand_pos*.39)
 	for hand in hands:
 		hand.rate+=(-529.*hand.kick-32.*hand.rate)*handling
 		hand.kick=clampf(hand.kick+hand.rate*handling,-.29,1.94 if equip==5 else 1.67)
 		var s=hand.side
+		# With the field or a quick gesture up, no spare left sleeve
+		# should enter the camera, including the edges of a wide view.
+		var replaced=throwing_hand.visible and (s<0. or (hands.size()==1 and hand.support!=null))
+		hand.node.visible=not replaced and game.field.amount<.42
 		var r=hand.kick
 		var weight=float(MODEL[equip] in [2,3,4,7,10,11,12])
 		var progress=1.-reload_time/reload_duration
 		var motion=sin(PI*progress) if reload_time>0. and equip not in [5,KURIER] else 0.
 		var pos=Vector3((.212+weight*.012)*s,-.184-weight*.024,-.389+weight*.064)
+		# Only the largest foreground silhouettes need more space. Blend back
+		# to the common close view below without changing the lens or the art.
+		match MODEL[equip]:
+			2: pos+=Vector3(.022*s,-.019,-.05)
+			8: pos+=Vector3(.038,-.029,-.086)
+			11: pos+=Vector3(.014,-.012,-.03)
+			12: pos+=Vector3(.049,-.038,-.096)
+		if hands.size()==1 and MODEL[equip] in [0,5,6]:
+			# Frame the two wrists together, preserving the existing camera guides.
+			pos=Vector3(.17,-.163,-.408)
 		var sight=aim*aim*(3.-2.*aim)
 		var cycle=bob+(PI if s<0. else 0.)
 		var life=body_time*2.7
@@ -513,8 +539,8 @@ func camera_step(dt,handling=-1.):
 		if windup>0. and not quick and equip==NOVA:
 			pos+=Vector3(-.083*sweep,.075*sin(sweep*PI),.075*sin(sweep*PI)-.17*sweep*sweep)
 			rot.x+=.64*sin(sweep*PI)-.21*sweep
-		elif (cooking or windup>0.) and quick: pos.y-=.52 if s<0. or hand.support else .095
-		pos.y-=game.field.amount*.51
+		elif throwing_hand.visible: pos.y-=.095
+		pos.y-=smoothstep(.0,.42,game.field.amount)*.51
 		rot.x-=game.field.amount*.42
 		hand.node.global_transform=v*Transform3D(Basis.from_euler(rot).scaled_local(Vector3.ONE*.39),pos*.39)
 		if hand.rotor:
@@ -568,6 +594,7 @@ func fire():
 	ammo[equip]-=1
 	var hand=hands[shots%hands.size()]
 	shots+=1
+	noise(22.)
 	cooldown+=CADENCE[equip]
 	match equip:
 		DONNER:
@@ -627,15 +654,3 @@ func injure(amount):
 	game.sound.play("hit",-7.,.46)
 	impulse.x+=.029*game.shake
 	if hp<=0: game.finish(false,"END_SIGNAL")
-
-func coat_material(base):
-	var finish=ShaderMaterial.new()
-	finish.shader=preload("res://shaders/finish.gdshader")
-	finish.set_shader_parameter("finish_map",preload("res://art/pbr/metal_plate_03_Diffuse.jpg"))
-	finish.set_shader_parameter("form",preload("res://art/pbr/metal_plate_03_nor_gl.jpg"))
-	finish.set_shader_parameter("response",preload("res://art/pbr/metal_plate_03_arm.jpg"))
-	finish.set_shader_parameter("wear",preload("res://art/mineral.png"))
-	finish.set_shader_parameter("pigment",base.albedo_color)
-	finish.set_shader_parameter("metal",base.metallic)
-	finish.set_shader_parameter("chrome",base.resource_name.begins_with("iceChrome"))
-	return finish

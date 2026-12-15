@@ -33,8 +33,8 @@ func _ready():
 	mirror.gui_disable_input=true
 	add_child(mirror)
 	mirror_cam=Camera3D.new()
-	camera.cull_mask=1|2|8|16
-	mirror_cam.cull_mask=1|4|16
+	camera.cull_mask=preload("res://src/render_layers.gd").EYE
+	mirror_cam.cull_mask=preload("res://src/render_layers.gd").MIRROR
 	mirror_cam.near=.075
 	mirror_cam.far=85.
 	mirror.add_child(mirror_cam)
@@ -948,6 +948,9 @@ func shutdown():
 	env.ssr_enabled=false
 	env.ssil_enabled=false
 	env.ssao_enabled=false
+	# The dummy driver still drains on an audio thread. With fixed FPS
+	# a quarter second of simulation can elapse in a few milliseconds.
+	var drain_until=Time.get_ticks_msec()+(0 if sound.quiet else 280)
 	sound.stop_all()
 	if is_instance_valid(hall):
 		if hall.venue: hall.venue.close(hall)
@@ -959,6 +962,8 @@ func shutdown():
 	mirror.queue_free()
 	await get_tree().process_frame
 	await get_tree().create_timer(.28,true,false,true).timeout
+	while Time.get_ticks_msec()<drain_until:
+		await get_tree().process_frame
 	get_tree().quit(exit_code)
 
 func save_frame(file):

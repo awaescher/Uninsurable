@@ -12,6 +12,7 @@ var detached=0
 var dents=0
 var rng=RandomNumberGenerator.new()
 var indices=PackedInt32Array()
+var rear_fan=PackedInt32Array()
 var jitter=PackedVector2Array()
 var open_cells=0
 var cladding_hits=0
@@ -30,6 +31,13 @@ func _init():
 				var a=x+y*SIDE
 				if rng.randf()<.5: indices.append_array(PackedInt32Array([a,a+SIDE,a+1,a+1,a+SIDE,a+SIDE+1]))
 				else: indices.append_array(PackedInt32Array([a,a+SIDE,a+SIDE+1,a,a+SIDE+1,a+1]))
+
+	# An unpunctured back is planar. Keep all perimeter samples for
+	# neighboring perforations but connect them to a single center.
+	for i in GRID:
+		for side in 4:
+			var a=[i,GRID+i*SIDE,SIDE*SIDE-1-i,(GRID-i)*SIDE][side]
+			rear_fan.append_array(PackedInt32Array([(SIDE*SIDE)>>1,a,a+[1,SIDE,-1,-SIDE][side]]))
 
 func strike(h,s,p,n,wear,scatter,style="",part_index=-1,source=Vector3.ZERO):
 	var selected
@@ -260,6 +268,13 @@ func stamp(panel,face,uv,radius,depth,patch=PackedVector2Array(),thickness=0.,br
 		end=end.max(Vector2i((corner/step).ceil())).min(count)
 	var core_r=radius*.87
 	var removed=0
+	# Keep the edge profile separate from structural wear. A chipped
+	# border cannot count as another impact or change a later breakout.
+	var notch=panel.veneer and face==panel.skin
+	var perimeter=PackedInt32Array()
+	var width=count.x+1
+	var mask=PackedByteArray()
+	if notch: mask.resize(width*(count.y+1))
 	for y in range(start.y,end.y+1):
 		for x in range(start.x,end.x+1):
 			var coord=Vector2(x,y)
@@ -288,8 +303,51 @@ func stamp(panel,face,uv,radius,depth,patch=PackedVector2Array(),thickness=0.,br
 					elif not panel.veneer: loss=minf(.59 if panel.get("core",false) else .094,loss)
 					cuts[key][k]=minf(limit,loss)
 					if prior<limit and loss>=limit: new_hole=true
-			if new_hole: removed+=1
+			if new_hole:
+				removed+=1
+				if notch:
+					var slot=y*width+x
+					mask[slot]=1
+					perimeter.append(slot)
+	if not perimeter.is_empty():
+		chip_edge(panel.sides[face],perimeter,mask,width,limit,panel.get("origin",Vector3.ZERO))
 	panel.loss=panel.get("loss",0.)+float(removed)/(count.x*count.y)
+
+# Fracture shoulders follow the missing cells, including holes that meet
+# across patch borders. Neighboring blocks share the same shoulder samples.
+# Rows of pale chips narrow and widen without consuming any gameplay RNG.
+func chip_edge(surface,edge:PackedInt32Array,mask:PackedByteArray,width:int,limit:float,origin:Vector3):
+	if not surface.has("lip"): surface.lip={}
+	var dims:Vector2i=surface.dims
+	var phase=origin.dot(Vector3(13.71,7.53,4.27))
+	var cap=minf(.021,limit*.29)
+	var height=dims.y*GRID
+	for slot in edge:
+		var y=slot/width
+		var x=slot%width
+		if x>0 and x<width-1 and y>0 and y<height and mask[slot-1] and mask[slot+1] and mask[slot-width] and mask[slot+width]: continue
+		var width_noise=sin(x*.63+y*.29+phase)+.61*sin(y*1.38-x*.46+phase)
+		var reach=3 if width_noise>.84 else (2 if width_noise>-.48 else 1)
+		for dir in [Vector2i.RIGHT,Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN]:
+			var q=Vector2i(x,y)
+			for i in reach:
+				q+=dir
+				if q.x<=0 or q.y<=0 or q.x>=width-1 or q.y>=height or mask[q.y*width+q.x]: break
+				var noise=sin(q.x*61.7+q.y*25.63+phase)
+				var amount=cap*(.70+.29*noise)*(1.-float(i)/reach)
+				for by in range((q.y-1)>>3,(q.y>>3)+1):
+					for bx in range((q.x-1)>>3,(q.x>>3)+1):
+						var key=Vector2i(bx,by)
+						var k=q.x-bx*GRID+(q.y-by*GRID)*SIDE
+						if not surface.cuts.has(key):
+							var pristine=PackedFloat32Array()
+							pristine.resize(SIDE*SIDE)
+							surface.cuts[key]=pristine
+						if not surface.lip.has(key):
+							var shelf=PackedFloat32Array()
+							shelf.resize(SIDE*SIDE)
+							surface.lip[key]=shelf
+						surface.lip[key][k]=maxf(surface.lip[key][k],amount)
 
 func flush():
 	for panel in dirty.values():
@@ -364,13 +422,14 @@ func rebuild(panel):
 				var through=panel.veneer and f==panel.skin
 				# An entire missing patch has no vertices, backing or collision.
 				# Keep the edge patches at full resolution for the fractured rim.
+				var punctured=false
 				if through:
 					var empty=true
 					var limit=panel.size[axis]-.0005
 					for depth in depths:
-						if depth<limit:
-							empty=false
-							break
+						if depth<limit: empty=false
+						else: punctured=true
+						if punctured and not empty: break
 					if empty:
 						holes+=1
 						continue
@@ -382,6 +441,11 @@ func rebuild(panel):
 				normals.resize(next)
 				colours.resize(next)
 				var field:PackedFloat32Array=depths
+				if through and surface.has("lip"):
+					var shoulder=surface.lip.get(Vector2i(x,y))
+					if shoulder!=null:
+						field=field.duplicate()
+						for j in STRIDE: field[j]=maxf(field[j],shoulder[j])
 				for k in STRIDE:
 					var pt:Vector3=origin+offsets[k]
 					var depth=field[k]
@@ -391,7 +455,14 @@ func rebuild(panel):
 					colours[top]=Color.WHITE
 					vertices[top+STRIDE]=pt-normal*depth/thickness
 					normals[top+STRIDE]=normal
-					colours[top+STRIDE]=Color(.08 if depth<.003 else .52,1.,1.,1.-clampf(.18+depth*contrast,0.,1.))
+					var pale=.08 if depth<.003 else .52
+					var cover=1.-clampf(.18+depth*contrast,0.,1.)
+					if through and depth>.0:
+						# Loose grit catches light on the shoulder. Keep even
+						# the back of a torn tile above absolute black.
+						pale=lerpf(.09,.52,clampf(depth*47.,0.,1.))
+						cover=maxf(.19,cover)
+					colours[top+STRIDE]=Color(pale,1.,1.,cover)
 					if through:
 						vertices[top+2*STRIDE]=pt-normal
 						normals[top+2*STRIDE]=-normal
@@ -408,10 +479,12 @@ func rebuild(panel):
 					tris.append(start+ia)
 					tris.append(start+ib)
 					tris.append(start+ic)
-					if through:
+					if punctured:
 						tris.append(base+STRIDE*2+ia)
 						tris.append(base+STRIDE*2+ic)
 						tris.append(base+STRIDE*2+ib)
+				if through and not punctured:
+					for k in rear_fan: tris.append(base+STRIDE*2+k)
 	if holes>0 and not panel.has("pierced"):
 		open_cells+=1
 		panel.pierced=true

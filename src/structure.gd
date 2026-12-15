@@ -80,7 +80,7 @@ func apply_hit(h,s,pos,n,energy,scatter,fracture_style,source_dir,part_index):
 			s.hp-=wear
 			return s.hp<=0.
 		# A missing facade cannot break a standing post. Only the visible
-		# core grid can sever it. Separate load events still use erode().
+		# core grid can sever it. Blast loads are handled separately.
 		if s.kind=="pillar": return s.get("severed",false)
 		return erode(s,pos,wear)
 	# Furniture and glass are separate from the building frame.
@@ -94,13 +94,12 @@ func apply_hit(h,s,pos,n,energy,scatter,fracture_style,source_dir,part_index):
 	h.game.sound.surface(s.kind,pos,load,scatter,h.clock)
 	return false
 
-# Slice the pillar into horizontal bands. Loss in one band cannot be added
-# to distant hits above or below it. A spent cell offers diminishing returns.
+# Surface wear of walls and slabs. Posts use the actual grid exclusively.
 func erode(s,pos,wear):
+	if s.kind=="pillar": return s.get("severed",false)
 	var q=(s.body.to_local(pos)/s.size+Vector3.ONE*.5).clampf(0.,.9999)
-	var pillar=s.kind=="pillar"
-	var band=floori(q.y*4.) if pillar else 0
-	var uv=Vector2(q.x,q.z) if s.kind in ["pillar","floor","roof"] else Vector2(q.x,q.y)
+	var band=0
+	var uv=Vector2(q.x,q.z) if s.kind in ["floor","roof"] else Vector2(q.x,q.y)
 	if s.kind in ["wall","bay"] and s.size.z>s.size.x: uv.x=q.z
 	if not s.has("slices"): s.slices={}
 	if not s.slices.has(band):
@@ -111,7 +110,6 @@ func erode(s,pos,wear):
 	var nearest=-1
 	var distance=INF
 	var loss=0.
-	var eccentricity=Vector2.ZERO
 	for i in N*N:
 		var center=Vector2(i%N+.5,floori(i/float(N))+.5)
 		var d=center.distance_squared_to(uv*N)
@@ -119,32 +117,19 @@ func erode(s,pos,wear):
 			distance=d
 			nearest=i
 		loss+=plane[i]
-		if pillar: eccentricity+=(center/float(N)-Vector2(.5,.5))*plane[i]
 	if nearest<0: return true
-	var resistance={"pillar":3.4,"floor":1.27,"roof":3.25,"bay":1.62,"wall":1.55,"lift":1.46}[s.kind]
-	if pillar and s.get("core_loss",0.)>6.: resistance*=.74
+	var resistance={"floor":1.27,"roof":3.25,"bay":1.62,"wall":1.55,"lift":1.46}[s.kind]
 	var delta=minf(1.-plane[nearest],wear/(resistance*(1.+distance*.022)))
 	plane[nearest]+=delta
 	loss+=delta
 	var fraction=1.-loss/float(N*N)
 	s.integrity=minf(s.get("integrity",1.),fraction)
-	if pillar:
-		s.bias=Vector3(eccentricity.x,0,eccentricity.y)/maxf(1.,N*N-loss)
-		var demand=.29+.072*(1.-s.p.y/8.)+minf(.072,s.bias.length()*.27)
-		return fraction<demand
 	return fraction<(.33 if s.kind in ["roof","floor"] else .47)
 
 func shock(s):
 	# A second event or pre-existing critical damage can finish a weakened post.
 	if s.get("shaken",false) or s.get("integrity",1.)<.56: return true
 	s.shaken=true
-	if not s.has("slices"): s.slices={}
-	var weak_band=PackedFloat32Array()
-	weak_band.resize(N*N)
-	weak_band.fill(.59)
-	if s.slices.has(2):
-		for i in N*N: weak_band[i]=maxf(weak_band[i],s.slices[2][i])
-	s.slices[2]=weak_band
 	s.core_loss=maxf(7.,s.get("core_loss",0.))
 	s.integrity=minf(.41,s.get("integrity",1.))
 	return false

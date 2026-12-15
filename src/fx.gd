@@ -122,6 +122,7 @@ func puff(p,vel,sz,col,life):
 	var cloud=MeshInstance3D.new()
 	cloud.mesh=quad
 	cloud.material_override=materials.dust
+	cloud.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cloud.position=p
 	cloud.scale=Vector3.ONE*sz*.25
@@ -403,9 +404,9 @@ var powder=preload("res://src/powder.gd").new()
 var slams=0
 var aftermath=0.
 
-func drop_shaft(stack,bias):
+func drop_shaft(stack,bias,settle_first=false):
 	var shaft=preload("res://src/shaft.gd").new()
-	shaft.prepare(self,stack,bias)
+	shaft.prepare(self,stack,bias,settle_first)
 	shafts.append(shaft)
 
 func distance_to_fall(p,a,b):
@@ -440,6 +441,7 @@ func slam(a,b,r):
 	var h=game.hall
 	for s in h.sections.values():
 		if s.p.y>2.*r+.38 or s.kind not in ["glass","frame","trim","desk","fitout","seat","light","wall","bay","pillar","lift"]: continue
+		if s.kind=="fitout" and s.parts.is_empty(): continue
 		if distance_to_fall(s.p,a,b)>r+minf(1.,s.size.length()*.47): continue
 		if s.kind in ["glass","frame","trim","desk","fitout","seat","light"]:
 			h.remove_section(s.id,s.p,Vector3.UP,true)
@@ -449,7 +451,7 @@ func slam(a,b,r):
 			var impact=s.p+n*s.size*.5
 			aftershocks.append([s.id,impact,n])
 			# Twenty times the structural wear of a single secondary Nova contact.
-			if s.kind in ["bay","wall","pillar"]:
+			if s.kind in ["bay","wall"]:
 				for j in 19:
 					if h.structure_model.erode(s,impact,1.52):
 						h.remove_section(s.id,impact,n,true)
@@ -698,6 +700,7 @@ func outage(p,n,powered):
 	var shower_node=MultiMeshInstance3D.new()
 	shower_node.multimesh=arc_mesh
 	shower_node.material_override=materials.arc
+	shower_node.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	shower_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shower_node.position=p+n*.085
 	shower_node.set_instance_shader_parameter("push",n)
@@ -951,6 +954,7 @@ func prepare_pipeline(temporary=false):
 	var glow=MultiMeshInstance3D.new()
 	glow.multimesh=arc_mesh
 	glow.material_override=materials.arc
+	glow.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glow.scale=Vector3.ONE*.00015
 	tray.add_child(glow)
@@ -982,6 +986,8 @@ func launch_nova(view,quick,fuse):
 	ball.add_child(shape)
 	var model=preload("res://art/arc8.glb").instantiate()
 	model.find_child("Gauntlet",true,false).visible=false
+	for piece in model.find_children("*","MeshInstance3D",true,false):
+		if piece.visible: preload("res://src/view_materials.gd").dress(piece)
 	model.position=Vector3(0,-.021,-.052)
 	ball.add_child(model)
 	ball.position=view*Vector3(-.118 if quick else .142,-.12,-.31)
@@ -1096,6 +1102,8 @@ func detonate(point):
 			aftershocks.append([s.id,center+off,n])
 	for s in h.sections.values():
 		if s.p.distance_squared_to(point)>19.36: continue
+		# An assembly reacting in venue.blast owns the motion of its parts.
+		if s.get("blast_protected",false) or (h.venue and h.venue.protect_blast(s)): continue
 		if s.kind in ["light","fitout"] or s.has("pane"):
 			h.remove_section(s.id,s.p,s.p.direction_to(point),false)
 		elif s.kind in ["bay","wall","lift"]:

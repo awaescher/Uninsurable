@@ -11,6 +11,7 @@ var rail_losses=0
 var walk_cells={}
 var arches=[]
 var terrace=[]
+var terrace_posts=[]
 const EAVE=9.6
 const WING=6.4
 const BAYS=24
@@ -56,6 +57,9 @@ func structure_materials(h):
 	h.materials.bark.set_shader_parameter("trunk",true)
 	h.materials.stem=h.materials.bark
 
+func bar(h,a,b,width,key,host,hp=1.6):
+	return super.bar(h,a,b,width,key,host,maxf(hp,3.42))
+
 func window(h,zone,p,dim,b,host):
 	var sheet=pane_at(h,p,dim,b,host)
 	if not windows.has(zone): windows[zone]=[]
@@ -64,12 +68,13 @@ func window(h,zone,p,dim,b,host):
 
 # Side aisle posts carry the springers of the barrel vault.
 func arcade(h):
+	var ties=[]
 	columns(h,2,"limestone","burnished")
 	for j in ROWS.size():
 		for side in [-1,1]:
 			var id=h.columns[Vector2i(side,j)]
 			var p=Vector3(side*piers,3.2,ROWS[j])
-			var s=bar(h,p,p+UP*(EAVE-3.2),.27,"post",id,4.7)
+			var s=bar(h,p,p+UP*(EAVE-3.2),.27,"post",id,11.8)
 			s.thin=false
 			arches.append(s.id)
 			caps[j][0 if side<0 else 1]=s.id
@@ -92,15 +97,18 @@ func arcade(h):
 				h.part(foot,UP*(.701-i*.078),Vector3(1.38-.086*i,.084,1.38-.086*i),"moulding" if i%2 else "burnished")
 			lantern(h,p-X*side*.73-UP*1.04,id,Color("ffb762"),2.54)
 			if j<4:
-				var tie=bar(h,p+UP*6.23,p+UP*6.23+D*6.4,.175,"rib",s.id,2.4)
+				var tie=bar(h,p+UP*6.23,p+UP*6.23+D*6.4,.175,"rib",s.id,4.7)
+				ties.append([tie,j,0 if side<0 else 1])
 				for edge in [0,1]:
 					var root=p+UP*6.14+D*6.4*edge
 					knee(h,root,D*(1-2*edge),2.93,2.4,tie.id)
-					knee(h,root-UP*6.37,D*(1-2*edge),2.54,.59,id)
+					knee(h,root-UP*6.37,D*(1-2*edge),2.54,.59,h.columns[Vector2i(side,j+edge)])
 				for k in 6:
 					h.part(tie,Vector3(.0,(k-2.5)*.995,.09),Vector3(.237,.089,.222),"gilt")
 			knee(h,p+UP*6.14,-X*side,2.18,1.45,s.id)
 			knee(h,p+UP*5.61,X*side,2.73,1.93,s.id)
+	for link in ties:
+		h.depend(link[0],[caps[link[1]][link[2]],caps[link[1]+1][link[2]]])
 
 # Curved cast-iron brackets, with independent collision segments for the arch.
 func knee(h,p,dir,span,rise,host):
@@ -122,11 +130,11 @@ func knee(h,p,dir,span,rise,host):
 func balustrade(h,a,b,host):
 	var delta=b-a
 	var at=a+UP*.96
-	var s=bar(h,at,b+UP*.96,.083,"wood",host,1.54)
+	var s=bar(h,at,b+UP*.96,.083,"wood",host,3.72)
 	s.finish="banister"
 	rod(h,s,a+UP*.86,b+UP*.86,.046)
 	rod(h,s,a+UP*.115,b+UP*.115,.062,"post",true)
-	var n=ceili(delta.length()/.275)
+	var n=maxi(1,roundi(delta.length()/.29))
 	for k in n+1:
 		var base=a.lerp(b,k/float(n))
 		var w=.066 if k==0 or k==n else .029
@@ -139,97 +147,262 @@ func balustrade(h,a,b,host):
 			h.part(s,s.body.to_local(base+UP*1.057),Vector3.ONE*.115,"finial")
 	return s
 
-func planks(h,p,width,length,host):
-	var s=item(h,p-UP*.095,Vector3(width-.006,.19,length-.006),"wood","timber",0.,host,3.41)
-	walkways[s.id]=s
-	for end in [-1,1]:
-		h.part(s,D*end*(length*.5-.064)-UP*.11,Vector3(width,.085,.116),"burnished")
-	return s
+# Adjacent pieces can carry one another but never act as foundations.
+# Only recheck neighbors of a lost member or mount. Each island needs
+# a continuous path to a live bearing, even if it still contains a cycle.
+var joints={}
+var bearings={}
+var watched={}
+var disturbed={}
+var released_spans=0
+var wall_posts={}
 
-func stairs(h,side,end,upper,anchor):
+func span(id):
+	joints[id]=[]
+
+func join(a,b):
+	if a==b or a<0 or b<0: return
+	joints[a].append(b)
+	joints[b].append(a)
+
+func bear(id,host):
+	if host<0: return
+	if not bearings.has(id): bearings[id]=[]
+	bearings[id].append(host)
+	if not watched.has(host): watched[host]=[]
+	watched[host].append(id)
+
+func lost_span(id):
+	for neighbor in joints.get(id,[]): disturbed[neighbor]=true
+	for neighbor in watched.get(id,[]): disturbed[neighbor]=true
+
+func settle_spans(h):
+	var held={}
+	for seed in disturbed:
+		if held.has(seed) or not h.sections.has(seed) or h.pending.has(seed): continue
+		var seen={seed:true}
+		var queue=[seed]
+		var i=0
+		var supported=false
+		while i<queue.size() and not supported:
+			var id=queue[i]
+			i+=1
+			for host in bearings.get(id,[]):
+				if h.sections.has(host) and not h.pending.has(host):
+					supported=true
+					break
+			if supported: break
+			for neighbor in joints[id]:
+				if held.has(neighbor):
+					supported=true
+					break
+				if seen.has(neighbor) or not h.sections.has(neighbor) or h.pending.has(neighbor): continue
+				seen[neighbor]=true
+				queue.append(neighbor)
+		if supported: held.merge(seen)
+		else:
+			for id in seen:
+				h.pending[id]=h.clock+rng.randf_range(.04,.15)
+				released_spans+=1
+	disturbed.clear()
+
+# Small independent boards use the same material batches as the whole deck.
+# Build the physical load paths from shared edges, excluding corner contacts,
+# the glass inlay, and boards which only overlap in plan on different floors.
+func join_decks(h):
+	for s in walkways.values():
+		if not s.has("board"): continue
+		var half=s.size*.5
+		for x in range(floori(s.p.x-half.x-.01),floori(s.p.x+half.x+.01)+1):
+			for z in range(floori(s.p.z-half.z-.01),floori(s.p.z+half.z+.01)+1):
+				for id in walk_cells.get(Vector2i(x,z),[]):
+					if id>=s.id or id in joints[s.id]: continue
+					var t=walkways[id]
+					if not t.has("board") or absf(t.p.y-s.p.y)>.01: continue
+					var overlap=(s.size+t.size)*.5-(s.p-t.p).abs()
+					if minf(overlap.x,overlap.z)>-.01 and maxf(overlap.x,overlap.z)>.05: join(s.id,id)
+		if s.p.y>4.: continue
+		var side=signi(roundi(s.p.x))
+		var station=clampi(roundi(s.p.z/6.4)+2,0,4)
+		if absf(absf(s.p.x)-piers)<half.x+.49 and absf(ROWS[station]-s.p.z)<half.z+.49:
+			bear(s.id,h.columns[Vector2i(side,station)])
+		if absf(s.p.x)+half.x>9.44:
+			var post=roundi(s.p.z/1.6)+12
+			if absf(s.p.z-(post-12)*1.6)<half.z+.08:
+				bear(s.id,wall_posts.get(Vector2i(side,post),-1))
+	for flight in flights:
+		for lane in 3:
+			var foot=flight.bottom[lane]
+			if flight.upper: join(foot,deck_at(flight.from+X*flight.offsets[lane]+UP*.08-D*.05))
+			else: bear(foot,h.floor_below(flight.from+X*flight.offsets[lane]))
+			var head=flight.top[lane]
+			join(head,deck_at(flight.to+X*flight.offsets[lane]+UP*.08+D*.05*signf(flight.to.z-flight.from.z)))
+
+func planks(h,p,width,length):
+	var nx=ceili(width/1.26)
+	var nz=roundi(length/.4)
+	var w=width/nx
+	var d=length/nz
+	var boards=[]
+	for i in nx:
+		var strip=[]
+		for j in nz:
+			var pos=p+Vector3((i+.5)*w-width*.5,-.095,(j+.5)*d-length*.5)
+			var s=h.section("fitout",pos,Vector3(w-.003,.19,d-.003),5.08)
+			s.finish="timber"
+			s.board=true
+			h.part(s,Z,s.size,"wood")
+			if j==0 or j==nz-1:
+				var end=-1. if j==0 else 1.
+				h.part(s,D*end*(d*.5-.064)-UP*.11,Vector3(w,.085,.116),"burnished")
+			walkways[s.id]=s
+			span(s.id)
+			strip.append(s)
+		boards.append(strip)
+	return boards
+
+func guard(h,board,axis,side):
+	var half=board.size*.5
+	var mid=board.p+UP*half.y+axis*side*(axis.dot(half)-.03)
+	var end=Vector3(axis.z,0.,axis.x)
+	var extent=end*(half.dot(end)+.0015)
+	balustrade(h,mid-extent,mid+extent,board.id)
+
+func stairs(h,side,end,upper):
 	var floor_y=3.2 if upper else 0.
 	var dz=1 if upper else -end
 	var x=side*(3.07 if upper else 7.94)
 	var width=1.89 if upper else 3.04
 	var first=Vector3(x,floor_y,9.6 if upper else 16.*end)
 	var ids=[]
-	for i in 4:
-		var center=first+Vector3(0.,.8,1.6*dz)*(i+.5)
-		var rot=X*(-dz*atan(.5))
-		var s=h.section("fitout",center-Basis.from_euler(rot).y*.091,Vector3(width,.182,sqrt(3.2)),3.52,rot)
-		h.depend(s,[anchor])
-		s.finish="timber"
-		h.part(s,Z,s.size,"wood")
-		for edge in [-1,1]:
-			var x_edge=edge*(width*.5-.057)
-			h.part(s,Vector3(x_edge,-.091,0.),Vector3(.108,.181,s.size.z),"lacquered")
-			h.part(s,Vector3(x_edge,-.18,0.),Vector3(.12,.046,s.size.z),"brass")
-		h.part(s,Vector3(0.,-.092,.12),Vector3(width,.085,.081),"burnished")
-		walkways[s.id]=s
-		ids.append(s.id)
-		for k in 5:
-			var step=center+Vector3(0.,.16*(k-2),.32*dz*(k-2))
-			h.part(s,s.body.to_local(step),Vector3(width,.158,.32),"wood",-rot)
-			h.part(s,s.body.to_local(step+Vector3(0.,.077,-dz*.144)),Vector3(width,.022,.035),"brass",-rot)
-		for edge in [-1,1]:
-			var c=center+X*edge*(width*.5-.049)
-			var extent=Vector3(0.,.4,.8*dz)
-			balustrade(h,c-extent,c+extent,s.id)
-	flights.append({"from":first,"to":first+Vector3(0.,3.2,6.4*dz),"parts":ids,"side":side,"upper":upper})
+	var sides=[]
+	var offsets=[-width/3.,0.,width/3.]
+	var previous=[]
+	var rot=X*(-dz*atan(.5))
+	var bottom=[]
+	for i in 10:
+		var row=[]
+		for lane in 3:
+			var center=first+Vector3(0.,.32,.64*dz)*(i+.5)+X*offsets[lane]
+			var s=h.section("fitout",center-Basis.from_euler(rot).y*.091,Vector3(width/3.,.182,sqrt(.512)),5.08,rot)
+			s.finish="timber"
+			s.step=true
+			h.part(s,Z,s.size,"wood")
+			for k in 2:
+				var step=center+Vector3(0.,.16*(k-.5),.32*dz*(k-.5))
+				h.tread(s,step,Vector3(width/3.,.158,.32),"wood")
+				h.part(s,s.body.to_local(step+Vector3(0.,.077,-dz*.144)),Vector3(width/3.,.022,.035),"brass",-rot)
+			if lane!=1:
+				var edge=lane-1
+				var x_edge=edge*(width/6.-.057)
+				h.part(s,Vector3(x_edge,-.091,0.),Vector3(.108,.181,s.size.z),"lacquered")
+				h.part(s,Vector3(x_edge,-.18,0.),Vector3(.12,.046,s.size.z),"brass")
+				var c=center+X*edge*(width/6.-.049)
+				var extent=Vector3(0.,.16,.32*dz)
+				balustrade(h,c-extent,c+extent,s.id)
+				if lane==0: sides.append(s.id)
+			else: ids.append(s.id)
+			walkways[s.id]=s
+			span(s.id)
+			if i>0: join(s.id,previous[lane])
+			else: bottom.append(s.id)
+			if lane>0: join(s.id,row.back())
+			row.append(s.id)
+		previous=row
+	flights.append({"from":first,"to":first+Vector3(0.,3.2,6.4*dz),"parts":ids,"sides":sides,"bottom":bottom,"top":previous,"offsets":offsets,"side":side,"upper":upper})
 
 func promenades(h):
 	for side in [-1,1]:
 		for i in BAYS:
 			var z=(i-11.5)*1.6
-			var row=clampi(roundi(z/6.4)+2,0,4)
-			var anchor=h.columns[Vector2i(side,row)]
 			var p=Vector3(5.2*side,3.2,z)
-			var deck=planks(h,p,2.4,1.6,anchor)
+			var deck=planks(h,p,2.4,1.6)
 			var open=absf(z)>9.6 and absf(z)<16.
-			if not open: planks(h,Vector3(7.94*side,3.2,z),3.08,1.6,anchor)
-			if open:
-				balustrade(h,Vector3(6.34*side,3.2,z-.8),Vector3(6.34*side,3.2,z+.8),deck.id)
-			if i in [2,21]: stairs(h,side,signi(roundi(z)),false,anchor)
-			if i==17: stairs(h,side,1,true,anchor)
-			var lip=Vector3(4.02*side,3.2,z)
-			if i not in [5,6,16,17]:
-				balustrade(h,lip-D*.8,lip+D*.8,deck.id)
-			h.part(deck,X*(-side*1.18)-UP*.059,Vector3(.131,.291,1.59),"rib")
-			h.part(deck,X*(-side*1.24)+UP*.02,Vector3(.041,.04,1.59),"gilt")
+			if not open: planks(h,Vector3(7.94*side,3.2,z),3.08,1.6)
+			else:
+				for s in deck[1 if side>0 else 0]: guard(h,s,X,side)
+			if i in [2,21]: stairs(h,side,signi(roundi(z)),false)
+			if i==17: stairs(h,side,1,true)
+			for s in deck[0 if side>0 else 1]:
+				if i not in [5,6,16,17]: guard(h,s,X,-side)
+				h.part(s,X*(-side*.58)-UP*.059,Vector3(.131,.291,.398),"rib")
+				h.part(s,X*(-side*.64)+UP*.02,Vector3(.041,.04,.398),"gilt")
 			if i in [16,17]:
-				var landing=planks(h,Vector3(3.*side,3.2,z),2.,1.6,deck.id)
-				var end=Vector3(2.04*side,3.2,z)
-				balustrade(h,end-D*.8,end+D*.8,landing.id)
-				if i==16: balustrade(h,end-D*.8,end-D*.8+X*side*1.96,landing.id)
-	# A framed glass band between the two solid wooden edges of the bridge.
+				var landing=planks(h,Vector3(3.*side,3.2,z),2.,1.6)
+				for s in landing[0 if side>0 else 1]: guard(h,s,X,-side)
+				if i==16:
+					for strip in landing: guard(h,strip[0],D,-1)
+	# The glass rests on a crossbar spanning the two inside wooden boards.
 	for i in 8:
 		var x=i-3.5
-		var anchor=h.columns[Vector2i(1 if i>=4 else -1,0 if i in [0,7] else 1)]
+		var bearings_at_ends=[]
 		for edge in [-1,1]:
 			var p=Vector3(x,3.2,-9.6+edge*1.22)
-			var deck=planks(h,p,1.,.76,anchor)
-			bridges.append(deck.id)
-			var rail=p+D*.34*edge
-			balustrade(h,rail-X*.5,rail+X*.5,deck.id)
-			if edge>0:
-				var beam=item(h,Vector3(x-.485,3.116,-9.6),Vector3(.061,.155,1.69),"rib","beam",0.,deck.id,2.)
-				var pane=window(h,"bridge",Vector3(x,3.189,-9.6),Vector2(.956,1.671),Basis(X,-PI*.5),beam.id)
-				walkways[pane.id]=pane
-				if i==4: hero.bridge=pane.id
-	# High viewing terrace spanning the entrance. Two flights rise from intermediate landings.
+			var deck=planks(h,p,1.,.76)[0]
+			var outer=deck[1 if edge>0 else 0]
+			bridges.append(outer.id)
+			guard(h,outer,D,edge)
+			bearings_at_ends.append(deck[0 if edge>0 else 1].id)
+		var beam=item(h,Vector3(x-.485,3.116,-9.6),Vector3(.061,.155,1.69),"rib","beam",0.,bearings_at_ends[0],3.7)
+		h.depend(beam,bearings_at_ends)
+		var pane=window(h,"bridge",Vector3(x,3.189,-9.6),Vector2(.956,1.671),Basis(X,-PI*.5),beam.id)
+		walkways[pane.id]=pane
+		if i==4: hero.bridge=pane.id
+	# High viewing terrace spanning the entrance. Both posts land on the promenade.
 	for i in 6:
 		var side=1 if i>=3 else -1
 		var p=Vector3((i-2.5)*1.6,6.4,17.41)
-		var s=planks(h,p,1.6,2.82,caps[4][0 if side<0 else 1])
-		terrace.append(s.id)
-		var end=p-D*1.36
-		if i in [2,3]:
-			balustrade(h,end-X*.8,end+X*.8,s.id)
-		if i in [0,5]: balustrade(h,p+X*.75*side-D*1.4,p+X*.75*side+D*1.4,s.id)
-		h.part(s,Vector3(0.,-.13,-1.34),Vector3(1.6,.245,.21),"lacquered")
+		var deck=planks(h,p,1.6,2.82)
+		terrace.append(deck[1 if side>0 else 0][1].id)
+		for strip in deck:
+			if i in [2,3]: guard(h,strip.front(),D,-1)
+			h.part(strip.front(),Vector3(0.,-.13,-.131),Vector3(.8,.245,.21),"lacquered")
 		if i in [0,5]:
-			bar(h,p-UP*.26,p-UP*3.22,.21,"post",s.id,3.1)
+			var edge=deck[1 if side>0 else 0]
+			for s in edge: guard(h,s,X,side)
+			var site=p+X*side*.32
+			var post=bar(h,site-UP*.19,site-UP*3.2,.21,"post",edge[3].id,4.7)
+			span(post.id)
+			join(edge[3].id,post.id)
+			post.foot=site-UP*3.04
+			terrace_posts.append(post)
 
+
+# Spatial buckets are shared by falling leaves, the rain and the path graph.
+# The sweep uses the actual plane of each ramp and spans the glass inset.
+func index_walkways():
+	for s in walkways.values():
+		var extent=(s.body.basis*s.size).abs()*.5+Vector3(.09,.0,.09)
+		for x in range(floori(s.p.x-extent.x),floori(s.p.x+extent.x)+1):
+			for z in range(floori(s.p.z-extent.z),floori(s.p.z+extent.z)+1):
+				var key=Vector2i(x,z)
+				if not walk_cells.has(key): walk_cells[key]=[]
+				walk_cells[key].append(s.id)
+
+func walk_height(s,p):
+	if s.has("pane"): return s.p.y+.009
+	var normal=s.body.basis.y
+	return s.p.y+(s.size.y*.5-normal.z*(p.z-s.p.z))/normal.y
+
+func deck_at(p):
+	var best=0.
+	var id=-1
+	for key in walk_cells.get(Vector2i(floori(p.x),floori(p.z)),[]):
+		var s=walkways.get(key)
+		if not s: continue
+		var height=walk_height(s,p)
+		if height<=best or p.y<height-.006: continue
+		var local=s.body.to_local(Vector3(p.x,height,p.z))
+		var half=s.size*.5
+		if s.has("board"):
+			# Shared seams have one owner. A leak reaching a missing board
+			# cannot be caught by the next board through the lookup tolerance.
+			if local.x< -half.x-.0016 or local.x>=half.x+.0014: continue
+			if local.z< -half.z-.0016 or local.z>=half.z+.0014: continue
+		elif absf(local.x)>half.x+.004 or absf(local.z)>half.z+.004 or absf(local.y)>half.y+.004: continue
+		best=height
+		id=s.id
+	return id
 
 # The crown and the two lower roofs have separate radii. All heights meet
 # the uprights at exactly the same stations, including the end fanlights.
@@ -242,12 +415,16 @@ func vault(i,z):
 	return Vector3(4.8*sin(angle),EAVE+4.62*cos(angle),z)
 
 func shell(h):
+	var lintels={}
+	var ribs=[]
+	var rails=[]
 	for side in [-1,1]:
 		for i in BAYS:
 			var z=(i-11.5)*1.6
 			var foot=wall(h,Vector3(side*9.51,.8,z),-PI*.5*side,"clay")
 			var c=Vector3(side*9.51,1.6,z)
-			var post=bar(h,c-D*.8,c-D*.8+UP*4.8,.108,"post",foot.id)
+			var post=bar(h,c-D*.8,c-D*.8+UP*4.8,.108,"post",foot.id,3.8)
+			wall_posts[Vector2i(side,i)]=post.id
 			for k in 3:
 				var pos=c+UP*(k+.5)*1.6
 				window(h,"side",pos,Vector2(1.575,1.57),Basis(UP,PI*.5),post.id)
@@ -256,6 +433,7 @@ func shell(h):
 			var top=Vector3(side*4.8,8.41,z)
 			var j=clampi(roundi(z/6.4)+2,0,4)
 			var transom=bar(h,top-D*.8,top+D*.8,.139,"rib",caps[j][0 if side<0 else 1])
+			lintels[Vector2i(side,i)]=transom.id
 			window(h,"clerestory",top+UP*.595,Vector2(1.58,1.18),Basis(UP,PI*.5),transom.id)
 			for k in [-.8,-.4,0.,.4]:
 				rod(h,transom,top+D*k,top+D*k+UP*1.19,.079 if k==-.8 else .025,"post",true)
@@ -264,6 +442,8 @@ func shell(h):
 		var z=(row-11.5)*1.6
 		var j=clampi(roundi(z/6.4)+2,0,4)
 		var primary=(row%4)==0
+		var rib=[]
+		var runners=[]
 		for k in 24:
 			var a=vault(k,z)
 			var b=vault(k+1,z)
@@ -271,8 +451,21 @@ func shell(h):
 			if k==3: b.y=8.41
 			if k==20: a.y=8.41
 			var host=caps[j][0 if k<12 else 1]
-			var edge=bar(h,a-D*.8,b-D*.8,.135 if primary else .053,"rib",host,2.4)
-			var rail=bar(h,a-D*.8,a+D*.8,.054 if k!=12 else .143,"post",edge.id)
+			var edge=bar(h,a-D*.8,b-D*.8,.135 if primary else .053,"rib",host,5.25 if primary else 3.28)
+			var rail=bar(h,a-D*.8,a+D*.8,.054 if k!=12 else .143,"post",edge.id,3.42)
+			# Rings run across the vault. The purlins connect successive rings.
+			# A missing pier only releases the part of the frame that is cut off.
+			for id in [edge.id,rail.id]:
+				span(id)
+				h.supports.erase(id)
+			if k in [4,19] and primary and row>=4: bear(edge.id,host)
+			if k in [0,23]: bear(edge.id,wall_posts[Vector2i(-1 if k==0 else 1,row)])
+			if k in [3,20]: bear(edge.id,lintels[Vector2i(-1 if k==3 else 1,row)])
+			if k not in [0,4,20]: join(edge.id,rib.back())
+			if row>0: join(edge.id,rails[row-1][k])
+			join(edge.id,rail.id)
+			rib.append(edge.id)
+			runners.append(rail.id)
 			var basis=Basis(a.direction_to(b),D,a.direction_to(b).cross(D))
 			var pane=window(h,"wing" if end else "vault",(a+b)*.5,Vector2(a.distance_to(b),1.596),basis,rail.id)
 			pane.roof_panel=true
@@ -293,15 +486,27 @@ func shell(h):
 			if k in [4,20] and row%4==0:
 				rod(h,rail,a-D*.8,a+D*.8,.145,"rib",true)
 
+		ribs.append(rib)
+		rails.append(runners)
+	for row in BAYS:
+		for k in 24:
+			var id=roof_glass[row*24+k]
+			var mounts={ribs[row][k]:1.,rails[row][k]:1.}
+			if row+1<BAYS: mounts[ribs[row+1][k]]=1.
+			if k not in [3,19,23]: mounts[rails[row][k+1]]=1.
+			h.structure_model.anchor(h,id,mounts,1.5/mounts.size())
+
 func end_glass(h):
 	ends(h,"E D E N","clay","burnished",3)
 	for side in [-1,1]:
 		var z=19.12*side
+		var posts={}
 		for i in range(-6,6):
 			var p=Vector3(i*1.6+.8,4.8,z)
 			var host=perimeter_supports[Vector2i(i,side)]
 			var height=4.8 if absf(p.x)<4.8 else 1.6
 			var post=bar(h,p-X*.8,p-X*.8+UP*height,.123,"post",host,2.1)
+			posts[i]=post.id
 			for k in int(height/1.6):
 				var center=p+UP*(.8+1.6*k)
 				window(h,"end",center,Vector2(1.595,1.595),Basis.IDENTITY,post.id)
@@ -321,7 +526,7 @@ func end_glass(h):
 				if k==3: b.y=8.41
 				if k==20: a.y=8.41
 			var p=Vector3((a.x+b.x)*.5,bottom,z)
-			var host=perimeter_supports[Vector2i(floori(p.x/1.6),side)]
+			var host=posts[floori(p.x/1.6)]
 			var mullion=bar(h,a,b,.124,"post",host)
 			if a.y-bottom>.001: rod(h,mullion,a,Vector3(a.x,bottom,z),.059,"rib",true)
 			var high=maxf(a.y,b.y)-bottom
@@ -329,7 +534,7 @@ func end_glass(h):
 			pane.profile=Vector2(a.y-bottom,b.y-bottom)
 			h.glazing.profile(h,pane)
 			if k==10 and side<0: hero.fan=pane.id
-		clock_face(h,Vector3(0.,7.53,z-side*.18),-side,perimeter_supports[Vector2i(0,side)])
+		clock_face(h,Vector3(0.,7.53,z-side*.18),-side,posts[0])
 
 func clock_face(h,p,side,host):
 	var plate=h.section("fitout",p,Vector3(2.94,2.94,.168),3.7)
@@ -430,9 +635,10 @@ func ironwork(h):
 				var width=3.12 if i==5 else 2.45
 				var center=Vector3(side*(4.59-width*.5),9.24,z)
 				var bar_left=bar(h,center-X*width*.5-D*3.2,center+X*width*.5-D*3.2,.079,"pipe",host)
-				bar(h,center-X*width*.5+D*3.2,center+X*width*.5+D*3.2,.079,"pipe",host)
+				var bar_right=bar(h,center-X*width*.5+D*3.2,center+X*width*.5+D*3.2,.079,"pipe",host)
 				var scale=Vector3(width,.91 if i!=5 else .713,6.4)
 				var s=item(h,center,scale,"linen","awning",0.,bar_left.id,1.)
+				h.structure_model.anchor(h,s.id,{bar_left.id:1.,bar_right.id:1.},.75)
 				if not forms.has(scale):
 					var faces=meshes.linen.get_faces()
 					for k in faces.size(): faces[k]*=scale

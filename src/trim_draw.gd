@@ -54,7 +54,7 @@ func track(fx,visual:MeshInstance3D,origin:Vector3):
 	var material=visual.material_override
 	if material is StandardMaterial3D:
 		if material.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or material.billboard_mode!=0 or material.next_pass: return
-	elif not (material is ShaderMaterial and material.shader==preload("res://shaders/onyx.gdshader")): return
+	elif not (material is ShaderMaterial and material.shader in [preload("res://shaders/onyx.gdshader"),preload("res://shaders/teak.gdshader"),preload("res://shaders/library_joinery.gdshader")]): return
 	if not batches.has(material): batches[material]=[]
 	var list=batches[material]
 	for group in list:

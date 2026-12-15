@@ -4,6 +4,21 @@ mkdir -p captures
 platform=${1:-Source}
 set -- "$platform" "${2:-.}"
 project=${2:-.}
+if test "$platform" = Source; then
+    for fixture in columns supports portraits seams gait treads awareness perception traversal view_art; do
+        log="$PWD/captures/$platform-$fixture"
+        more=""
+        if test "$fixture" = supports; then more="--atrium"; fi
+        if ! godot --headless --path "$project" --script "$PWD/tests/$fixture.gd" --fixed-fps 90 --quit-after 2650 \
+                --log-file "$log.log" -- --smoke --menu $more > "$log.txt" 2>&1 ||
+           ! grep -q "^$(printf '%s' "$fixture" | tr '[:lower:]' '[:upper:]') OK" "$log.txt" ||
+           grep -Eq 'ERROR|Error|FAIL|WARNING' "$log.txt"; then
+            tail -40 "$log.txt"
+            exit 1
+        fi
+        grep ' OK' "$log.txt"
+    done
+fi
 for level in Lobby Atrium Spa Office Eden Archive Neon; do
     more=""
     if test "$level" = Atrium; then more="--atrium"; fi
@@ -38,7 +53,7 @@ for level in Lobby Atrium Spa Office Eden Archive Neon; do
         esac
         log="$PWD/captures/$1-$level-$test_kind"
         case "$1" in
-            Mac) set -- "$1" "builds/Mac/Uninsurable.app/Contents/MacOS/Uninsurable" ;;
+            Mac) set -- "$1" "${UNINSURABLE_APP:-builds/Mac/Uninsurable.app}/Contents/MacOS/Uninsurable" ;;
             Linux|Windows) set -- "$1" godot --main-pack "builds/$1/Uninsurable.pck" ;;
             *) set -- "$1" godot --path "$project" ;;
         esac

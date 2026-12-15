@@ -86,25 +86,48 @@ func bottle(h,p,host):
 	h.part(b,UP*.482*height,Vector3(width*.46,.033,width*.46),"pipe")
 	bottles.append(b.id)
 
+func feet(h,s):
+	var weights={}
+	for x in [-.45,.45]:
+		for z in [-.45,.45]:
+			var tile=h.floor_below(s.p+Vector3(x*s.size.x,0.,z*s.size.z))
+			weights[tile]=weights.get(tile,0.)+1.
+	h.structure_model.anchor(h,s.id,weights,.5)
+
 func counter(h,side,z):
-	var host=h.floor_below(Vector3(8.76*side,0.,z))
-	var barbase=item(h,Vector3(6.54*side,.488,z),Vector3(.854,.976,5.51),"lip","timber",0.,-1,2.52)
-	var slab=item(h,barbase.p+UP*.562,Vector3(1.057,.162,5.621),"night","timber",0.,barbase.id,2.42)
-	for k in 38:
-		h.part(barbase,Vector3(-side*.443,0.,(k-18.5)*.142),Vector3(.038,.939,.028),"brass")
-	var rack=item(h,Vector3(side*9.013,1.52,z),Vector3(.127,3.04,5.53),"rack","frame",0.,host,2.43)
-	for y in range(3):
-		var shelf=item(h,Vector3(side*8.766,1.095+.582*y,z),Vector3(.531,.084,5.475),"enamel","frame",0.,rack.id,1.8)
-		for k in 25:
-			bottle(h,shelf.p+Vector3(rng.randf_range(-.121,.121),.054,(k-12)*.215+rng.randf_range(-.018,.018)),shelf.id)
-		strip_light(h,shelf.p+Vector3(-side*.254,-.047,0.),Vector3(.037,.038,5.399),shelf.id,(y+1)%3,2.26)
+	# Each bay carries its own slab, shelves, glassware and light strips.
+	var slabs=[]
+	var racks=[]
+	for bay in 3:
+		var mid=z+(bay-1)*1.84
+		var barbase=item(h,Vector3(6.54*side,.488,mid),Vector3(.854,.976,1.834),"lip","timber",0.,-1,2.52)
+		feet(h,barbase)
+		var slab=item(h,barbase.p+UP*.562,Vector3(1.057,.162,1.838),"night","timber",0.,barbase.id,2.42)
+		slabs.append(slab)
+		var flutes=12 if bay==1 else 13
+		for k in flutes:
+			h.part(barbase,Vector3(-side*.443,0.,(k-(flutes-1)*.5)*.142),Vector3(.038,.939,.028),"brass")
+		strip_light(h,barbase.p+Vector3(-side*.469,.398,0.),Vector3(.036,.073,1.804),barbase.id,0 if side<0 else 1,3.4/3.)
+		var rack=item(h,Vector3(side*9.013,1.52,mid),Vector3(.127,3.04,1.837),"rack","frame",0.,-1,2.43)
+		feet(h,rack)
+		racks.append(rack)
+	for y in 3:
+		for bay in 3:
+			var rack=racks[bay]
+			var shelf=item(h,Vector3(side*8.766,1.095+.582*y,rack.p.z),Vector3(.531,.084,1.825),"enamel","frame",0.,rack.id,1.8)
+			var count=9 if bay==1 else 8
+			for k in count:
+				var offset=(k-(count-1)*.5)*1.82/count
+				bottle(h,shelf.p+Vector3(rng.randf_range(-.121,.121),.054,offset+rng.randf_range(-.018,.018)),shelf.id)
+			strip_light(h,shelf.p+Vector3(-side*.254,-.047,0.),Vector3(.037,.038,1.799),shelf.id,(y+1)%3,2.26/3.)
 	for k in 6:
 		var stool=item(h,Vector3(side*5.287,.703,z+(k-2.5)*.883),Vector3(.429,.132,.429),"vinyl","chair")
 		h.part(stool,-UP*.327,Vector3(.082,.677,.082),"pipe")
 		h.part(stool,-UP*.662,Vector3(.391,.071,.391),"post")
 		secondary_shape(stool,-UP*.327,Vector3(.082,.677,.082))
-		if k%2==0: bottle(h,slab.p+D*(k-2.5)*.881+UP*.08,slab.id)
-	strip_light(h,barbase.p+Vector3(-side*.469,.398,0.),Vector3(.036,.073,5.412),barbase.id,0 if side<0 else 1,3.4)
+		if k%2==0:
+			var slab=slabs[k>>1]
+			bottle(h,Vector3(slab.p.x,slab.p.y+.08,z+(k-2.5)*.881),slab.id)
 
 func strip_light(h,p,size,host,num,power):
 	var s=h.section("light",p,size,.36)
@@ -177,6 +200,7 @@ func rig(h,p,host,num):
 	var fan=MeshInstance3D.new()
 	fan.mesh=QuadMesh.new()
 	fan.material_override=h.materials["cone"+str(num)]
+	fan.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	fan.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.body.add_child(fan)
 	var beams=[]

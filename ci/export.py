@@ -41,7 +41,7 @@ def godot(folder, *args, require=""):
         print(next(line for line in result.stdout.splitlines() if require in line))
 
 
-def prepare(project, version):
+def copy_resources(project, version):
     project.mkdir()
     for folder in ("art", "scenes", "shaders", "src", "i18n"):
         for path in (ROOT / folder).rglob("*"):
@@ -63,6 +63,10 @@ def prepare(project, version):
         if changes != count:
             raise ValueError(f"Missing version in {filename}")
         (project / filename).write_text(text)
+
+
+def prepare(project, version):
+    copy_resources(project, version)
     godot(project, "--import")
     godot(project, "--script", ROOT / "tests/start.gd", "--fixed-fps", "90", "--quit-after", "180", "--",
           "--smoke", "--menu", require="STARTUP OK")

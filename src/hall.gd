@@ -195,6 +195,14 @@ func section(kind, point, size, health, angle = Vector3.ZERO):
 	if kind in ["seat","glass","fitout"]: sections[next_id].thin=true
 	return sections[next_id]
 
+# The character capsule travels on a ramp. Record the actual flat tops
+# on that same support so a broken span also loses its footholds.
+func tread(s,center,size,key):
+	part(s,s.body.to_local(center),size,key,-s.body.rotation)
+	if not s.body.has_meta(&"treads"): s.body.set_meta(&"treads",[])
+	var tops=s.body.get_meta(&"treads")
+	tops.append(Vector3(center.z,center.y+size.y*.5,size.z*.5))
+
 func part(s, off, size, key, angle = Vector3.ZERO):
 	if not batches.has(key): batches[key] = []
 	var list = batches[key]
@@ -245,7 +253,7 @@ func bake_batches():
 		if fitout and key in ["chalk","lacquer","ash","steel","petrol","coal","coral","pewter"]:
 			mm.mesh=rounded
 		if key=="water":
-			mi.layers=2
+			mi.layers=preload("res://src/render_layers.gd").MIST
 			mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mm.mesh=PlaneMesh.new()
 			mm.mesh.size=Vector2.ONE
@@ -417,6 +425,19 @@ func ground():
 			if layout==1 and zi in [-10,7] and abs(p.x)<4.:
 				part(s,Vector3(0,.165,0),Vector3(1.599,.003,.035),"inlay")
 
+# Look across transparent panes, but stop at frames, opaque sheets and
+# fallen obstacles. Movement still collides with the glass itself.
+func window_view(eye,target):
+	var ignore=[]
+	var space=get_world_3d().direct_space_state
+	while true:
+		var ray=space.intersect_ray(PhysicsRayQueryParameters3D.create(eye,target,1|32|64,ignore))
+		if ray.is_empty(): return true
+		var section=sections.get(ray.collider.get_meta("section",-1))
+		if not section or not section.has("pane") or section.get("opaque",false): return false
+		ignore.append(ray.rid)
+	return false
+
 func floor_below(p):
 	return floor_ids.get(Vector2i(floori(p.x/1.6),floori(p.z/1.6)),-1)
 
@@ -574,6 +595,7 @@ func roof():
 					part(s,Vector3(0,-.326,1.28*k),Vector3(2.6,.14,.12),"bronze")
 				if i in [2,3] and j%2==i-2:
 					lamp(s,Vector3(0,-.83,0),high_color,theme_energy()*(19.5 if j%3!=1 else 11.),11.25,true,38.)
+					fixtures.back()[0].set_meta("luminous_area",Vector2(2.52,2.57))
 			else:
 				for k in range(-5,6): part(s,Vector3(k*.24,-.35,0),Vector3(.112,.19,3.2),"iron")
 				for k in [-1,1]: part(s,Vector3(1.25*k,-.48,0),Vector3(.058,.034,3.2),"amber")
@@ -763,7 +785,7 @@ func remove_section(id,pos,normal,chain):
 			if other.id!=id or chain: stack.append(other)
 		stack.sort_custom(func(a,b): return a.p.y<b.p.y)
 		if not stack.is_empty():
-			game.effects.drop_shaft(stack,s.get("bias",Vector3.ZERO))
+			game.effects.drop_shaft(stack,s.get("bias",Vector3.ZERO),s.get("severed",false))
 			for part_s in stack: release_section(part_s,true)
 	if sections.has(id):
 		if s.kind=="hanger": pendant.detach(self,pos)
@@ -1104,6 +1126,7 @@ func lobby():
 				if j%2==i-2:
 					lamp(s,Vector3(sx*.93,-.9,0),high_color,theme_energy()*(18. if j%3!=1 else 7.6),11.2,true,36.)
 					var light=s.body.get_child(-1)
+					light.set_meta("luminous_area",Vector2(1.326,2.84))
 					light.rotation=Vector3(-1.48,.67*sign(p.x),0)
 					light.light_volumetric_fog_energy=.21
 					lamp(s,Vector3(sx*.784,-.68,0),high_color,theme_energy()*.86,3.8)

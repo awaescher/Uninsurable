@@ -170,10 +170,12 @@ func impact(h,point,strength,kind):
 	var node=MultiMeshInstance3D.new()
 	node.multimesh=drops
 	node.material_override=spray
+	node.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	node.position=p
 	var crown=MeshInstance3D.new()
 	crown.mesh=curtain
 	crown.material_override=sheet
+	crown.layers=preload("res://src/render_layers.gd").REFLECTED_FX
 	node.add_child(crown)
 	for m in [node,crown]:
 		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

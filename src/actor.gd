@@ -1,5 +1,9 @@
 extends CharacterBody3D
 var game
+var attention=preload("res://src/attention.gd").new()
+var motion=Vector3.ZERO
+var windup=.0
+var reach=.0
 var behaviour=preload("res://src/behaviour.gd").new()
 var kind=0
 var variant
@@ -49,6 +53,7 @@ var flashes=0
 var last_zone=""
 var silhouette=preload("res://src/silhouette.gd").new()
 var props_glow
+var event_offset=Vector3.ZERO
 var startle_cd=.0
 var duck=.0
 var sidestep=.0
@@ -103,32 +108,36 @@ func setup(manager,k,p):
 		props_glow=MeshInstance3D.new()
 		props_glow.mesh=SphereMesh.new()
 		props_glow.material_override=game.effects.materials.trace
-		props_glow.position=Vector3(-.02,-.018,.67 if rig.heavy else .39 if k==1 else .335)
+		event_offset=Vector3(-.02,-.018,.67 if rig.heavy else .39 if k==1 else .335)
+		props_glow.position=rig.costume_transform()*Vector3(0.,-.003,.65 if rig.heavy else .39 if k==1 else .267)
 		props_glow.visible=false
 		props_glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rig.prop.add_child(props_glow)
 	add_child(warn)
-	rotation.y=PI
+	rotation.y=atan2(p.x,p.z) if absf(p.z)>9. else PI
 	voice=randf_range(.2,2.3)
 	timbre=[1.016,.86,.948,.803][behaviour.role]+game.sound.voices.rng.randf_range(-.023,.024)
 	left=randf()>.5
 	animate(0.,0.)
 
 func animate(dt,move):
-	var braced=not pursuing or cooldown<.48 or burst_left>0
-	rig.travel_step(dt,velocity,1. if braced else 0.)
+	var taking_cover=behaviour.state in ["rest","hide"]
+	rig.tucked=move_toward(rig.tucked,1. if taking_cover else .0,dt*5.7)
+	var braced=not taking_cover and (not pursuing or burst_left>0 or (cooldown<.48 and (attention.looking or exposed_time>0.)))
+	rig.travel_step(dt,motion,1. if braced else 0.)
 	if not monster and game.field.active and braced:
 		rig.take_aim=move_toward(rig.take_aim,1.,game.field.action_delta(dt)*3.)
 	steps=rig.travel
 	gait_speed=lerp(gait_speed,move,1.-exp(-dt*18.))
 	if steps-footstep>PI:
 		footstep=steps
-		game.sound.foot(game,self,-14.5,.8 if monster else 1.)
-	var reach=max(0.,1.-abs(cooldown-.22)*4.) if monster else 0.
+		if is_on_floor(): game.sound.foot(game,self,-14.5,.8 if monster else 1.)
 	var flinch=smoothstep(.0,.24,duck)
+	rig.glance=attention.lead
+	rig.shoulder_turn=attention.shoulder
 	if not monster:
 		rig.bank=behaviour.lean+sidestep*.18*flinch
-		rig.glance=sin(age*2.1+phase)*.046+sidestep*.24*flinch
+		rig.glance+=sin(age*2.1+phase)*.046+sidestep*.24*flinch
 	rig.animate(age,steps,gait_speed,stagger,reach,maxf(crouch,flinch*.73))
 
 func tick(dt):
@@ -152,65 +161,62 @@ func tick(dt):
 		return
 	startle_cd=maxf(.0,startle_cd-dt)
 	duck=maxf(.0,duck-dt)
-	var target=game.player.position
-	var v=target-position
-	var d=v.length()
-	var flat=Vector3(v.x,0,v.z).normalized()
-	var goal=flat
-	pursuing=d>8.5 or monster
-	var eye=position+Vector3.UP*(.88 if kind==3 else 1.38)
-	var path_clear=game.ray(eye,game.camera.position,1|32).is_empty()
-	if not path_clear and not monster and game.hall.fitout:
-		path_clear=game.hall.fitout.window_view(game,eye,game.camera.position)
+	var visible_now=attention.perceive(self,dt)
+	var target=game.player.position if visible_now else behaviour.known_position(self)
+	var delta=target-position
+	var d=delta.length()
+	var flat=(delta*attention.FLAT).normalized()
+	var goal=Vector3.ZERO
 	path_cd-=dt
-	var stairs=game.hall.venue.routes.steer(self,target) if game.layout==4 and (target.y>.09 or position.y>.09) else null
-	if game.hall.spa: stairs=game.hall.spa.steer(self,target)
-	if stairs!=null:
+	var stairs=attention.stairs(self,dt,target)
+	if stairs!=null or monster:
+		behaviour.sense(self,dt,visible_now)
 		pursuing=true
-		goal=stairs
-	elif monster:
-		if not path_clear or arrived>.24:
-			if path_cd<=0.:
-				waypoint=game.next_point(position,target)
-				path_cd=.31
-			goal=((waypoint-position)*Vector3(1.,0.,1.)).normalized()
-		elif d<1.38: goal=Vector3.ZERO
+		crouch=move_toward(crouch,.0,dt*4.)
+		if stairs!=null:
+			goal=stairs
+		else:
+			goal=hunt(dt,visible_now,flat,d)
 	else:
-		goal=behaviour.route(self,dt,path_clear,flat,d)
-	if age<.078: goal=Vector3.ZERO
-	for other in game.enemies:
-		if not is_instance_valid(other) or other.inactive() or other==self: continue
-		var delta=position-other.position
-		var length=delta.length()
-		if length<1.15: goal+=delta.normalized()*(1.15-length)*1.48
+		goal=behaviour.route(self,dt,visible_now,flat,d)
+	goal=attention.space(self,goal*attention.FLAT,dt,stairs!=null) if age>=.078 else Vector3.ZERO
 	stagger=max(0.,stagger-dt*3.)
-	var gait=(1.+.29*sin(phase+age*5.2)) if monster else 1.
-	if kind==3 and d<4.: gait*=1.24
+	var gait=stride_bias
+	if kind==2: gait*=1.+.22*sin(steps+phase)
+	if kind==3: gait*=1.+.11*cos(steps*2.+phase)+(.19 if visible_now and d<4. else 0.)
 	if not monster:
 		gait=stride_bias*(1.+.069*cos(steps*2.+phase)+.045*sin(age*3.+phase))
 		if duck>0.: gait*=.69
+	# Check a new sound before committing to another step. A familiar
+	# sequence of footsteps must not keep stopping a moving character.
+	if attention.notice>0. and not visible_now and not behaviour.searching and behaviour.memory<=0.:
+		gait*=.25
 	var wanted=goal.limit_length()*speed*gait*(1.-stagger)
-	intent=intent.move_toward(wanted,dt*(22. if wanted.length()<intent.length() else 9.4))
+	var brake=wanted.dot(intent)<intent.length_squared()
+	var acceleration=16. if kind==3 else 7.6 if rig.heavy else 9.4
+	intent=intent.move_toward(wanted,dt*acceleration*(1.63 if brake else 1.))
 	velocity=intent
 	velocity+=recoil_velocity
 	recoil_velocity*=exp(-dt*7.7)
 	velocity.y=last.y-15.6*dt
 	last=velocity
+	var before=position
 	preload("res://src/footing.gd").move(self,dt)
+	# Count motion after sliding. A blocked character should hold its
+	# stance, and physics depenetration should not count as a full stride.
+	motion=((position-before)*attention.FLAT/dt).limit_length((last*attention.FLAT).length())
+	motion.y=velocity.y
 	if is_on_floor(): last.y=0.
 	if is_on_wall(): arrived+=dt
 	else: arrived=max(0.,arrived-dt)
 	if position.y< -2. or abs(position.z)>21. or abs(position.x)>10.:
 		die(Vector3.DOWN,true)
 		return
-	var facing=flat
-	if not monster and not path_clear:
-		var known=behaviour.observed if behaviour.memory>0. else behaviour.approach
-		facing=((known-position)*Vector3(1.,0.,1.)).normalized()
-	if not monster and pursuing and intent.length_squared()>1. and burst_left==0 and cooldown>.38:
-		facing=facing.lerp(intent.normalized(),.7 if not path_clear else .36)
-	rotation.y=lerp_angle(rotation.y,atan2(-facing.x,-facing.z),1.-exp(-dt*(9.+stride_bias*2.)))
-	animate(dt,Vector2(velocity.x,velocity.z).length())
+	var focus=target if visible_now else behaviour.focus(self)
+	attention.orient(self,dt,focus,motion)
+	var incline=-atan2(focus.y-position.y,maxf(1.,d))
+	rig.incline=move_toward(rig.incline,clampf(incline,-.53,.56),dt*2.7)
+	animate(dt,(motion*attention.FLAT).length())
 	# Stillstand slows movement while the encounter keeps its cadence.
 	var action_dt=game.field.action_delta(dt) if not monster else dt
 	cooldown-=action_dt
@@ -219,25 +225,55 @@ func tick(dt):
 		voice=randf_range(3.,7.)
 		game.sound.voices.monster(self,"hunt")
 	if monster:
-		if d<1.88 and cooldown<=0 and path_clear and stagger<.3:
-			cooldown=1.18
-			game.player.injure([6.,12.,18.][game.difficulty])
-			game.sound.voices.monster(self,"rush")
+		reach_step(dt,visible_now,flat,d)
 	else:
-		action_step(action_dt,path_clear)
+		action_step(action_dt,visible_now)
+
+func hunt(dt,visible_now,flat,d):
+	if not visible_now or arrived>.18:
+		return behaviour.path(self,behaviour.known_position(self),dt)
+	# Feral approaches on an arc, Hollow closes with an uneven stride.
+	# Let the normal route planner take over around gaps and furniture.
+	var run=flat
+	if kind==3:
+		var side=1. if left else -1.
+		run=(flat+flat.cross(Vector3.UP)*side*.37*smoothstep(1.7,5.5,d)).normalized()
+	if game.hall.floor_below(position+run*1.1)<0:
+		return behaviour.path(self,behaviour.known_position(self),dt)
+	var stop=1.14 if kind==3 else 1.29
+	return run*smoothstep(stop,stop+.62,d)
+
+func reach_step(dt,visible_now,flat,d):
+	# A visible anticipation, one contact, then a short recovery. Recheck
+	# sight and facing at contact so the visitor can actually move away.
+	var close=visible_now and d<1.88 and -basis.z.dot(flat)>.69 and stagger<.3
+	if close:
+		# Seeing through the glass does not mean an arm can reach through it.
+		var shoulder=position+Vector3.UP*(.83 if kind==3 else 1.24)
+		close=game.ray(shoulder,game.player.position+Vector3.UP,1|64).is_empty()
+	if windup>0.:
+		windup=maxf(.0,windup-dt)
+		reach=move_toward(reach,1.,dt*6.8)
+		if windup<=0.:
+			if close: game.player.injure([6.,12.,18.][game.difficulty])
+			cooldown=.78 if kind==3 else 1.03
+	elif close and cooldown<=0.:
+		windup=.19 if kind==3 else .29
+		game.sound.voices.monster(self,"rush")
+	else: reach=move_toward(reach,.0,dt*3.4)
 
 func action_step(dt,visible_now):
 	var paired_left=rig.paired and flashes%2==1
-	var point=props_glow.global_position
-	if rig.paired:
-		point=(rig.offhand if paired_left else rig.prop).global_transform*props_glow.position
-	warn.global_position=point
+	var frame=(rig.offhand if paired_left else rig.prop).global_transform
+	# Keep the visual light on the resized art without scaling simulation events.
+	var point=frame*event_offset
+	warn.global_position=frame*props_glow.position
 	warn.light_energy=maxf(0.,warn.light_energy-dt*82.)
 	props_glow.visible=warn.light_energy>2.
 	if visible_now:
 		if not spotted and age>.5:
 			spotted=game.sound.voices.callout(self,"sight")
-		exposed_time=1.86
+		exposed_time=.35
 		last_sight=game.camera.position
 	else: exposed_time=maxf(0.,exposed_time-dt)
 	if behaviour.state in ["hide","rest","step","seek"]:
@@ -246,9 +282,12 @@ func action_step(dt,visible_now):
 	if behaviour.state=="show" and not visible_now:
 		burst_left=0
 		return
+	if not visible_now and exposed_time<=0.:
+		burst_left=0
+		return
+	if burst_left==0 and (not visible_now or -basis.z.dot(((last_sight-position)*attention.FLAT).normalized())<.78): return
 	if cooldown>0. or stagger>.27 or rig.take_aim<.89 or duck>.32: return
 	if burst_left==0:
-		if exposed_time<=0.: return
 		sequences+=1
 		burst_left=21 if behaviour.role==3 else randi_range(9,14) if rig.paired else randi_range(7,11) if kind==1 else randi_range(3,5)
 		burst_index=0
