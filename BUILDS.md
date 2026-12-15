@@ -1,5 +1,25 @@
 # Uninsurable · Build log
 
+## 0.9.14 · Cut and stitched
+
+### New
+
+- A continuous leather shell joins the fingers to the hand. Thumb panels, folded cuffs, piping, stitches and press studs are modelled in 3D. The open hand, support hand and replacement poses share the same finish.
+- Eleven original prop designs and four left-hand counterparts have distinct profiles, bevels, engraved inlays and finishes. A second texture channel darkens creases and picks out exposed edges as light moves across them.
+- Unreal gives leather, wool, painted metal and polished wood their own materials. A soft light reaches the foreground alone. The renderer requests short-range first-person self-shadows. Both editions still use the same animations, timing and simulation.
+
+### Try it
+
+1. Hold the time field in Lobby. Turn slowly from a lit panel towards a dark wall. Look for grain along the fingers and stitching across the cuff.
+2. Compare Argos with its paired pose. Check the chrome of Adler, the blue finish of Komet and the grain of Kurier in the same light.
+3. Switch to photo mode during the gesture. Orbit the avatar to check the wrist, then return to the first-person view.
+
+### Verification and limits
+
+- Godot 4.7.2 on an M4 Max passed 933 art checks covering projected poses, handedness, material assignment, both texture channels, normals, photo transitions and actor visibility. Staged Godot captures cover all 15 variants and the open hand. The standalone scripted capture still reports seven texture handles on exit.
+- The packaged Unreal 5.9 review adds a separate fixed-step sequence with 16 staged views. The Mac check compares the reported poses with the expected order, checks fresh captures and keeps the existing column sequence independent.
+- Both editions use original game art. The hand poses are authored meshes. They do not simulate deformable leather. These changes do not alter gameplay parameters. Windows and dedicated hardware ray tracing were not tested.
+
 ## 0.9.13 · Vault the wreckage
 
 ### New

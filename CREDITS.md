@@ -15,6 +15,12 @@ The levels, props, rigs and motion are built in the project. The references for 
 * `tools/rig.py`, `models.py`, `props.py`, `hands.py` and `field.py` generate the characters, skins, gloves and equipment. An early experiment used meshes by Mint. The shipped characters were built independently. Animation is computed in the game.
 * The project's own sound generators include `tools/forge.py`, `contacts.py`, `door.py`, `field_audio.py`, `skim.py`, `water.py`, `folio.py` and `venues.py`. They produce music, ambience, door and impact sounds, room responses, movement and time effects, `skim`, `wade`, `splash`, `surge`, `folio`, `felt`, `veneer`, `rainhouse`, `thunder` and `pulse`. The 16-second club loop is an original composition. The remaining contributions are listed below.
 
+## First-person art in 0.9.14
+
+The Uninsurable project created the glove patterns, sleeves, silhouettes, inlays and hardware in Blender with `tools/hands.py`, `tools/casing.py`, `tools/field.py`, `tools/props.py` and `tools/models.py`. The output is `art/palm.glb` and `art/arc*.glb`, including the four left-hand variants. `tools/patina.py` bakes local visibility and edge wear into a second texture channel. No external model or animation was added.
+
+The project adapted the existing Poly Haven CC0 scans Fabric Leather 01, Metal Plate 03 and Poly Wool Herringbone listed under Surface maps. The files are `art/pbr/fabric_leather_01_*`, `art/pbr/metal_plate_03_*` and `art/pbr/poly_wool_herringbone_*`. Colour, relief and roughness are combined with the new bake in `shaders/glove.gdshader`, `shaders/finish.gdshader` and `Unreal/Tools/materials.py`. The grain in `shaders/rosewood.gdshader` and its Unreal counterpart uses the project's mineral pattern.
+
 ## Character work in 0.9.9
 
 * The Uninsurable project made the 3D geometry, weights and motion with Blender and Godot. `tools/rig.py`, `tools/tailoring.py` and `tools/undead.py` replace `art/visitor.glb` and the four sets `art/usher*.glb`, `art/sentinel*.glb`, `art/hollow*.glb` and `art/feral*.glb`. Each set includes the regular body and the ElbowL, ElbowR, KneeL, KneeR, Spine and Multi variants. `tools/portraits.py` produces `art/portrait_0.glb` through `art/portrait_5.glb`. These original meshes have no separate stock model license.
