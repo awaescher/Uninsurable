@@ -80,6 +80,7 @@ func bind(node,role,manager):
 		face.material_override=mat
 		mat.set_shader_parameter("complexion",Color(TONES[likeness]))
 		mat.set_shader_parameter("portrait_atlas",preload("res://art/portraits.png"))
+		mat.set_shader_parameter("visitor_face",preload("res://art/visitor_face.png"))
 	skin.material_override=mat
 	manager.hall.bounce.bind(mat)
 	if kind==0 or kind==1:

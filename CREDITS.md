@@ -15,6 +15,10 @@ The levels, props, rigs and motion are built in the project. The references for 
 * `tools/rig.py`, `models.py`, `props.py`, `hands.py` and `field.py` generate the characters, skins, gloves and equipment. An early experiment used meshes by Mint. The shipped characters were built independently. Animation is computed in the game.
 * The project's own sound generators include `tools/forge.py`, `contacts.py`, `door.py`, `field_audio.py`, `skim.py`, `water.py`, `folio.py` and `venues.py`. They produce music, ambience, door and impact sounds, room responses, movement and time effects, `skim`, `wade`, `splash`, `surge`, `folio`, `felt`, `veneer`, `rainhouse`, `thunder` and `pulse`. The 16-second club loop is an original composition. The remaining contributions are listed below.
 
+## The visitor in 0.9.17
+
+[OpenAI image generation](https://openai.com/) in Codex generated the original fictional adult portrait in `art/visitor_face.png` for Uninsurable under the applicable [OpenAI terms](https://openai.com/policies/terms-of-use/). The original image is unmodified. The Uninsurable project mapped its colour and eye detail to a new sculpt in `tools/portraits.py`, updated the collar and removed the glasses in `tools/tailoring.py`, and regenerated `art/portrait_2.glb` and `art/visitor.glb` with Blender. Godot and Unreal use the same portrait. The five other faces still use `art/portraits.png`.
+
 ## Character work in 0.9.16
 
 The Uninsurable project modelled the new coat, glasses, hair and facial detail in `tools/tailoring.py`, `tools/portraits.py` and `tools/rig.py` and exported `art/visitor.glb` and `art/portrait_2.glb` in Blender. The existing face atlas and fabric and leather scans retain the sources and terms listed under Character work in 0.9.9 and Surface maps. The changes to prop scale and poses reuse the original project meshes. No new external assets were added.

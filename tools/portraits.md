@@ -1,10 +1,10 @@
 # Character sources
 
-The six heads in `art/portrait_0.glb` through `art/portrait_5.glb` use one original image for diffuse colour and eye detail. The project supplies the topology, landmark registration, deformation weights, hair, shaders and animation. There are no imported character meshes or motion clips. The creatures use the separate sculpting code in `tools/undead.py`.
+The six heads in `art/portrait_0.glb` through `art/portrait_5.glb` use two original images for diffuse colour and eye detail. Five faces share the original atlas. The visitor uses a separate texture. The project supplies the topology, landmark registration, deformation weights, hair, shaders and animation. There are no imported character meshes or motion clips. The creatures use the separate sculpting code in `tools/undead.py`.
 
 ## Rebuilding
 
-Run from the root with Blender 5.3 and the checked-in image. The full command rebuilds all 29 body meshes and all six human heads. To update just the heads, append `-- --portraits` to the Blender command. To rebuild the visitor body and its reserved portrait together, append `-- visitor --visitor-head`. The first six entries in `LANDMARKS` match the six squares of the existing atlas in reading order. Another generation will have different landmarks.
+Run from the root with Blender 5.3 and the checked-in images. The full command rebuilds all 29 body meshes and all six human heads. To update just the heads, append `-- --portraits` to the Blender command. To rebuild the visitor body and its reserved portrait together, append `-- visitor --visitor-head`. The first six entries in `LANDMARKS` match the six squares of the existing atlas in reading order. Another generation will have different landmarks.
 
 ```sh
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/rig.py
@@ -13,6 +13,12 @@ sh tests/check-batch.sh Source
 ```
 
 `tools/rig.py` exports vertex colours and two UV sets. The first set carries texture coordinates. In the second set X selects a material and Y carries vertex movement after the glTF vertical flip. The portrait uses signed eyelid travel in metres and the range from 1 to 2 for jaw weights. On Hollow and Feral, Y is the jaw weight from 0 to 1. The cloth variants have separate sealed islands for moving joints. Reusing the same portrait on its head bone prevents the identity changing when the body mesh changes.
+
+## The visitor in 0.9.17
+
+[OpenAI image generation](https://openai.com/) in Codex generated the original `art/visitor_face.png` for this project. The square 1254 × 1254 output is unchanged. Its SHA-256 is `ad93e48962f611401b9700a9765ea892e826644a1f7db397cee1de1ff4f39c48`. The brief called for a fictional adult with hazel eyes, dark swept hair, short stubble and a small asymmetric smile, lit evenly from the front.
+
+The eye centres in the source are near (476, 550) and (802, 548). The nose ends near row 806, the lips meet near row 909 and the chin ends around row 1180. Convert into the 512-unit cell by multiplying coordinates by 512 / 1254 and adding 1024 to X. The face and eye materials in both renderers expand the visitor's top-right cell to the full image. The other five cells retain their original coordinates and colours.
 
 ## Original atlas
 

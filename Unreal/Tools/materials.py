@@ -76,7 +76,7 @@ def textures():
            for suffix in ("Diffuse", "nor_gl", "arm")]
     jpg += [MARBLE + "_" + suffix for suffix in ("Color", "NormalGL", "Displacement", "Roughness")]
     sources = [ART / "pbr" / (name + ".jpg") for name in jpg]
-    sources += [ART / (name + ".png") for name in ("mineral", "verde", "portraits", "fallout")]
+    sources += [ART / (name + ".png") for name in ("mineral", "verde", "portraits", "visitor_face", "fallout")]
     return {path.stem: import_map(path) for path in sources}
 
 
@@ -762,12 +762,15 @@ def character():
     s = Surface("Character")
     uv = s.uv()
     s.args.update(sPart=s.uv(1), sVertex=s.node("VertexColor", 1, "RGB"))
+    s.args.update(sFaceUV=uv)
     s.sample("sAtlas", "portraits", uv)
+    s.sample("sHero", "visitor_face", s.scale(uv, "st*float2(3.,2.)-float2(2.,0.)"))
     s.sample("sNoise", "mineral", s.scale(uv, "st*4."))
     s.pbr("Wool", s.scale(uv, "st*2.7"), "w")
     s.pbr("Leather", s.scale(uv, "st*1.14"), "h")
     s.finish("""
 float part = round(sPart.x);
+float3 pigment = (sFaceUV.x>2./3. && sFaceUV.y<.5) ? sHero : sAtlas;
 col = sVertex;
 rough = .54;
 if(part==1.) {
@@ -797,12 +800,12 @@ if(part==1.) {
     col *= .78+.38*sNoise.g;
 } else if(part==7.) {
     float pore = sNoise.r-.5;
-    col = lerp(sTint*(.82+.17*sNoise.g+.14*sNoise.b),sAtlas,sVertex.r)*sVertex.g;
+    col = lerp(sTint*(.82+.17*sNoise.g+.14*sNoise.b),pigment,sVertex.r)*sVertex.g;
     col *= .89+.14*pore;
     n.xy = (sNoise.rg-.5)*.092;
     rough = .54+.085*pore-.12*sVertex.b;
 } else if(part==8.) {
-    col = sAtlas*sVertex.r;
+    col = pigment*sVertex.r;
     rough = .36;
 } else if(part==9.) {
     col = lerp(col,dot(col,float3(.31,.59,.10)).xxx,.56)*(.5+.79*sNoise.g);

@@ -8,6 +8,7 @@ uniform sampler2D hide_normal:hint_normal,repeat_enable,filter_linear_mipmap_ani
 uniform sampler2D hide_arm:repeat_enable,filter_linear_mipmap;
 uniform sampler2D noise_map:repeat_enable,filter_linear_mipmap;
 uniform float phase;
+uniform sampler2D visitor_face:source_color,repeat_disable,filter_linear_mipmap_anisotropic;
 uniform sampler2D portrait_atlas:source_color,repeat_disable,filter_linear_mipmap_anisotropic;
 uniform vec3 complexion:source_color=vec3(.46,.22,.13);
 // Lid closure, gaze shift, voice envelope, brow tension.
@@ -119,7 +120,9 @@ void fragment(){
         bool eye=part==8.;
         vec2 st=UV;
         if(eye) st.x+=expression.y;
-        vec3 sample_skin=texture(portrait_atlas,st).rgb;
+        // The visitor has the upper-right atlas cell to himself.
+        bool visitor=UV.x>2./3. && UV.y<.5;
+        vec3 sample_skin=visitor ? texture(visitor_face,st*vec2(3.,2.)-vec2(2.,0.)).rgb : texture(portrait_atlas,st).rgb;
         if(eye){
             colour=sample_skin*COLOR.r;
             rough=.36;

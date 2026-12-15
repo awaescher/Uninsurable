@@ -22,6 +22,19 @@ func deformation(mesh,portrait=false):
 		limits.y=maxf(limits.y,uv.y)
 	return limits
 
+# Both renderers use the same atlas cell to select the full-resolution face.
+func check_portrait_uv(mesh,visitor):
+	var arrays=mesh.surface_get_arrays(0)
+	var st=arrays[Mesh.ARRAY_TEX_UV]
+	var parts=arrays[Mesh.ARRAY_TEX_UV2]
+	var seen={}
+	for i in st.size():
+		var part=roundi(parts[i].x)
+		if part!=7 and part!=8: continue
+		seen[part]=true
+		if (st[i].x>2./3. and st[i].y<.5)!=visitor: return false
+	return seen.size()==2
+
 func run():
 	var game=load("res://scenes/atrium.tscn").instantiate()
 	root.add_child(game)
@@ -41,6 +54,8 @@ func run():
 		expect(anchor is BoneAttachment3D and anchor.bone_name=="Head","head follows pose")
 		expect(head.layers==r.skin.layers and head.layers==(4 if r.kind==4 else 16),"render layers")
 		expect(head.material_override==r.skin.material_override,"shared appearance")
+		expect(check_portrait_uv(head.mesh,r.kind==4),"face and eyes use the right portrait")
+		expect(head.material_override.get_shader_parameter("visitor_face")==preload("res://art/visitor_face.png"),"high-resolution visitor texture")
 		expect(not heads.has(head.mesh) and not identities.has(r.likeness),"distinct portrait")
 		identities[r.likeness]=true
 		heads.append(head.mesh)

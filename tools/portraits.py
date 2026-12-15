@@ -1,17 +1,18 @@
 """Six original heads for the Head attachment. Run through rig.py.
 
 The portrait texture is diffuse pigment. The skull, eyes, eyelids, ears,
-profile and hair are geometry. Landmarks are in pixels in portraits.png.
+profile and hair are geometry. Landmarks are in the 1536 by 1024 atlas
+coordinate system. The visitor owns the top right cell at full source detail.
 All modelling below is in millimetres, relative to the chin.
 """
 
 # centre, pupil separation / 2, eye height, nose base, mouth, chin, hairline
 LANDMARKS = [(260,67,218,316,370,480,69),(769,68,218,313,367,480,46),
-             (1290,67,220,321,373,475,86),(256,70,718,811,873,994,559),
+             (1284.5,66.5,224.5,329,371,482,78),(256,70,718,811,873,994,559),
              (768,72,719,815,874,997,514),(1296,68,722,828,883,979,576)]
 # cheek scale, mandible scale, nasal bridge, alar width, mouth width, haircut
 DRAFTS = [(1.,1.02,1.08,1.03,1.,9.),(1.02,1.,1.07,1.,1.06,3.8),
-          (.99,.965,.96,.96,1.,12.),(1.02,1.095,.84,1.24,1.13,5.),
+          (1.015,1.005,.92,1.,1.088,11.),(1.02,1.095,.84,1.24,1.13,5.),
           (1.,1.065,.97,1.08,1.12,0.),(1.01,1.,.79,.98,.93,10.)]
 # height, width to side, mid-plane, front depth, back depth
 SECTIONS = [
@@ -23,7 +24,7 @@ SECTIONS = [
     (166,73,8,86,88),(184,68,10,81,81),(204,53,11,65,68),
     (217,36,13,44,47),(223,18,14,24,26),(225,1,14,1,1)]
 SKINS = ['bc8264','c99074','b87b59','79442d','ad7052','be825c']
-HAIR = ['2a201c','604431','171519','1e181a','383133','18151a']
+HAIR = ['2a201c','604431','2e201c','1e181a','383133','18151a']
 
 
 def ramp(a,b,t):
@@ -72,10 +73,21 @@ def sculpt(index):
         px=scale*x
         if abs(x)>42:
             px=math.copysign(scale*42+(abs(x)-42)*(1.78 if index!=5 else 1.66),x)
+        if index==2:
+            # Follow the subtle off-centre smile and lift at the right corner.
+            px+=2.6*bell(z-48,28)
+            t-=1.9*(x/26)*bell(z-48,14)
+            t-=.58*(x/32)*bell(z-116,13)
         start=512 if index>2 else 0
         return (cx+px)/1536,1-max(start+4,min(start+507,t))/1024
     def brow(x):
+        if index==2:
+            return 129.5+.075*(x-13)-.005*(x-34)**2
         return 126.+.265*(x-13)-.009*(x-31)**2
+    def lip_curve(x):
+        if index==2:
+            return .45*bell(abs(x)-6,5)+3.6*(x/26)**2+.95*x/26
+        return .65*bell(abs(x)-6,5)-2*(x/26)**2
     def relief(x,z):
         a=abs(x)
         # Eye recess, upper and lower orbit, glabella, forehead, temples
@@ -83,6 +95,11 @@ def sculpt(index):
         d-=7.4*bell(a-27,24)*bell(z-brow(a),8.6)
         d-=3.9*bell(a,11)*bell(z-130,10)
         d+=1.2*bell(a-5,1.9)*bell(z-139,8)
+        if index==2:
+            # Relax the brow and lift the cheek under the outer canthus.
+            d*=.71
+            d-=2.4*bell(a-39,16)*bell(z-84,22)
+            d+=1.55*bell(a-30,4.2)*bell(z-54-x*.04,6.5)
         d+=2.6*bell(a-62,9)*bell(z-129,22)
         d-=6.9*cheek*bell(a-42,21)*bell(z-94-.24*(a-35),18)
         d-=3.5*bell(a-26,15)*bell(z-104+.07*a,5)
@@ -101,7 +118,7 @@ def sculpt(index):
         d+=2.1*bell(a-(18*ala+.37*(76-z)),2.3)*bell(z-61,16)
         d-=6.9*bell(a,33*mouth)*bell(z-54,18)
         d-=1.4*bell(a-4.1,2.1)*bell(z-63,7.2)
-        l=z-(48.+.65*bell(a-6,5)-2*(x/26)**2)
+        l=z-(48.+lip_curve(x))
         d-=4.1*bell(a,19*mouth)*bell(l-3.1,3.6)
         d+=1.8*bell(a,21*mouth)*bell(l,1.35)
         d-=5.1*bell(a,17*mouth)*bell(l+4.4,4.2)
@@ -128,8 +145,9 @@ def sculpt(index):
         if index==1:
             edge+=12*bell(abs(t)-.6,.24)
         if index==2:
-            edge+=9*bell(abs(t)-.82,.22)-5*bell(t+.16,.44)
-            edge+=9*bell(t-.63,.078)-12*bell(abs(t)-1.31,.10)
+            edge+=7*bell(abs(t)-.82,.22)-3*bell(t+.16,.44)+5*cos(3*t)
+            edge+=4.5*bell(t-.63,.11)-8*bell(abs(t)-1.31,.12)
+            edge+=1.3*sin(13*t)*bell(t,.85)+4*bell(abs(t)-1.23,.09)
             edge+=ramp(1.7,2.7,abs(t))*(6.+2.7*sin(t*8)+1.2*sin(36*t))
         if index==5:
             edge-=13*bell(t+.33,.42)
@@ -167,8 +185,9 @@ def sculpt(index):
             # speech the lower lip and chin pivot back towards the hinge.
             if z<=60 and cos(t)>.25:
                 span=1.-ramp(.42,1.,abs(x)/(25.*mouth))
-                if span>0.:
-                    h+=(.65*bell(abs(x)-6,5)-2*(x/26)**2)*span*bell(z-48,6)
+                if span>0. or (index==2 and abs(x)<39):
+                    curve=1.-ramp(22,39,abs(x)) if index==2 else span
+                    h+=lip_curve(x)*curve*bell(z-48,10 if index==2 else 6)
                     if bound: h+=bound*.058*span
                     y=surface(t,h,section(h))[1]
                 if z<48 or bound==-2:
@@ -182,6 +201,8 @@ def sculpt(index):
                     upper=bound>0 or z>116
                     a=1.-ramp(0,15,abs(z-116))
                     height=5.1*span if upper else -3.49*span
+                    if index==2:
+                        height=(5.65 if upper else -3.95)*span
                     h+=a*(height+u*.88)
                     y=surface(t,h,section(h))[1]
                     y-=span*(4.*a+1.64*bell(abs(z-116)-1.,1.3))
@@ -194,13 +215,16 @@ def sculpt(index):
                 coverage*=1.-ramp(152,184,z)
             else:
                 coverage*=1.-ramp(157,188,z+abs(x)*.25)
-            occlusion=1.-.26*bell(abs(x)-32,21)*bell(z-115,14)*ramp(.33,.73,cos(t))
+            occlusion=1.-(.10 if index==2 else .26)*bell(abs(x)-32,21)*bell(z-115,14)*ramp(.33,.73,cos(t))
             occlusion*=.43+.57*ramp(-4,20,z)
             if lift and z>30:
                 occlusion*=1.-.33*ramp(-14,4,z-hair_edge(t))
             occlusion*=.74+.26*ramp(-2,24,z) if index in [3,4] else 1.
+            follow=ramp(41,95,z)
+            if index==2:
+                follow+=.85*bell(z-48,15)*(1.-follow)
             row.append(point(place(x,y,h),(coverage,occlusion,wet,7,amt*.001),
-                             'Head',pigment(x,z+(h-z)*ramp(41,95,z))))
+                             'Head',pigment(x,z+(h-z)*follow)))
         if bound==2:
             row=[lo if vs[lo]==vs[hi] else hi for lo,hi in zip(eyes[-2],row)]
         if bound==1:
@@ -341,7 +365,7 @@ def sculpt(index):
                 fade=1-ramp(.0,.08+.29*side,v)
                 base=shade(hair,1.31+.46*cos(32*t+12*v)+.19*cos(80*t+9*v))
             boundary=(.69 if index in (1,3) else .43)+.19*sin(t*97.)
-            if index==2: boundary=.19+.12*side+.062*sin(t*97.)
+            if index==2: boundary=.47+.12*side+.14*sin(t*97.)
             row.append(point(place(*p),mix(base,skin,fade*boundary),'Head',(t*.083,v*.13)))
         rows.append(row)
     link(rows,True,False)
@@ -374,6 +398,22 @@ def sculpt(index):
                     row.append(point(pos,col,'Head',(t*.083+w*.004,u*.13)))
                 net.append(row)
             link(net,False,False)
+        # Scatter fine roots into the forehead and side fades. Keep their
+        # tips on the swept contour so the silhouette survives a profile view.
+        for i in range(396):
+            t=r(-1.43,1.43)
+            length=r(.075,.32)
+            sweep=(.19 if t>.64 else -.52)*(1.-ramp(.44,1.42,abs(t)))+.12*sin(t)
+            start=r(-4.3,.5)
+            root=[]
+            for j in range(6):
+                f=j/5
+                a=t+sweep*f*length+.012*sin(pi*f)
+                x,y,z=comb(a,length*f)
+                push=.45+.94*sin(pi*f)
+                root.append((place(x+push*sin(a),y-push*cos(a),z+start*(1-f)**3),
+                             .000045+.00022*sin(pi*f)))
+            tube(root,shade(hair,r(.8,2.4)),'Head',3)
     for i in range(248 if index!=3 else 122):
         t=r(-1.38,1.38);height=r(.21,.98) if index!=3 else r(.18,.42)
         strand=[]
@@ -384,6 +424,7 @@ def sculpt(index):
                 a=t+f*(.21 if t>.64 else -.48)*(1-ramp(.6,1.5,abs(t)))+.14*f*sin(t)
             x,y,z=comb(a,height*f)
             offset=sin(pi*f)*(.45 if index==3 else 1.)
+            if index==2: offset*=.79
             strand.append((place(x+2*sin(a)*offset,y-1.6*cos(a)*offset,z+1.7*offset-3.1*(1-f)**5),
                            .00009+.00047*offset))
         tube(strand,shade(hair,r(.63,1.62)),'Head',4)

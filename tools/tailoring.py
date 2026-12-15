@@ -207,6 +207,8 @@ def _jacket(role):
             roll+=.0015*sin(25*a+u*2)
             roll-=.021*_bell((1.-u)/.086)
             if visitor:
+                # Clear the animated neck at both sides of the turned edge.
+                roll+=.010*_bell((u-1.)/.12)*(1.-curve**3)
                 roll+=.003*sin(4*a+11*u)+.0012*sin(29*a)*_bell((u-.71)/.22)
             x=sin(a)*(.082-.011*u+roll)
             y=-t*(.088-.018*u+roll+(.014 if officer else .023)*curve**3)
@@ -447,43 +449,6 @@ def _coat_tails(s,side):
 def visitor_details():
     for s,side in [(-1,'L'),(1,'R')]:
         _coat_tails(s,side)
-        # A low brow, softened corners and a tapered lower rim. The bridge
-        # and both temple hinges end on the same curved surface as the glass.
-        frame=paint('353139',3)
-        enamel=paint('231f24',2)
-        def lens(u,a):
-            def soften(v,exponent):
-                return math.copysign(abs(v)**exponent,v)
-            dx=soften(cos(a),.68)
-            dz=soften(sin(a),.61 if sin(a)>0 else .78)
-            x=.034+u*(.0262*dx+.0015*dz)
-            z=1.670+u*(.0153*dz+.0017*dx-.001*dx*dx)
-            y=-.105+.021*(x/.065)**2+.0022*u*u-.002*dz*u
-            return s*x,y,z
-        net=[]
-        for j in range(1,10):
-            ring=[]
-            for i in range(52):
-                p=lens(j/9,-s*tau*i/52)
-                tint=clamp(.48+(p[2]-1.67)*31)
-                ring.append(point(p,mix(paint('332e29',3),paint('111c24',3),tint),'Head'))
-            net.append(ring)
-        link(net,True,False)
-        faces.append(tuple(reversed(net[0])))
-        rim=[vs[i] for i in net[-1]]
-        _edge(rim+[rim[0]],frame,'Head',.0012)
-        _edge([lens(1.02,pi*i/32) for i in range(33)],enamel,'Head',.00155)
-        hinge=lens(1.,.11)
-        tube([(hinge,.0021),((s*.067,-.079,1.676),.0028),
-              ((s*.074,-.056,1.678),.0025),((s*.077,-.029,1.677),.0019),
-              ((s*.077,-.013,1.675),.0019),((s*.074,.002,1.664),.0022)],frame,'Head',10)
-        _edge([hinge,(s*.067,-.079,1.678),(s*.074,-.056,1.68)],_pewter,'Head',.0006)
-        for t in (0.,.20):
-            x,y,z=lens(1.,t)
-            ell((x,y-.001,z),(.00087,.00075,.00087),_pewter,'Head',n=8)
-        _edge([lens(1.,pi-.19),(s*.004,-.105,1.676),(0.,-.106,1.677)],frame,'Head',.00145)
-        tube([(lens(1.,pi+.2),.001),((s*.01,-.096,1.663),.0013),
-              ((s*.011,-.092,1.658),.0021)],frame,'Head',8)
     # Split collar lifted above the shoulders at the back.
     rows=[]
     for i in range(7):
