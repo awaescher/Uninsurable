@@ -1,5 +1,13 @@
 # Uninsurable · Build log
 
+## 0.9.31 · Local camera movement and stone spray in Unreal
+
+The Unreal camera responds to mouse motion between simulation packets. Each update confirms the motion already included in the shared pose. Unreal also animates short-lived stone spray from compact emitter data. Godot retains the game simulation, collision bodies, damage and persistent debris. The standalone game keeps its previous controls and rendering.
+
+On Windows DX12, High with automatic ray tracing reuses Lumen radiance for rough reflections. Large 32∶9 displays use output-sized TSR history and an adjusted reflection sampling pattern. Try Lumen Cache under Reflections for additional speed on hardware with ray tracing. Cached reflections may miss details on procedural surfaces. The default retains hit lighting. Photo mode keeps full sampling.
+
+Windows checks cover four viewport ticks without new scene data, convergence after input confirmation, seven rooms, column damage, particle pose comparisons, photo mode and ten languages. The scripted captures use simulated input. Heavy simultaneous collapses still limit world updates. Cold graphics pipelines can cause startup delays. Physical mouse use, macOS and Linux remain unverified.
+
 ## 0.9.30 · Faster lighting on High in Unreal
 
 On Windows DX12 with hardware ray tracing, High now uses Unreal MegaLights for local lights and shares reflection samples between pixels. The game keeps hit lighting, the selected 3D resolution, all fixtures and the full debris simulation. Frozen fragments reuse their Unreal placements until they wake or leave the view. Godot gameplay is unchanged.
