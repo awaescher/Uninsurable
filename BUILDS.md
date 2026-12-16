@@ -1,5 +1,25 @@
 # Uninsurable · Build log
 
+## 0.9.24 · Less work as debris settles
+
+### New
+
+- Both editions reuse contact positions and pile heights and skip empty debris batches. Pile collisions still update after the last chip lands. The benchmark now fixes the separate gravel seed for repeatable comparisons. Regular play keeps its randomness.
+- The Unreal edition packs complete groups of instance and bone transforms together. Geometry, shadows, resolution and debris limits are unchanged.
+
+### Try it
+
+In Lobby, watch the falling fragments and inspect the settled pile in photo mode with P. Return to the menu, visit Therma and check reflections and ripples around the steps.
+
+### Verification and limits
+
+- Windows comparisons ran in A–B–B–A order on an RTX 4090. Godot at 3840 × 2160 matched all nine samples for debris, primitives and draws. The mean of the two median frame times in the last interval fell from 13.89 to 13.49 ms. The preceding interval rose from 14.11 to 14.40 ms.
+- The staged Unreal column test at 1280 × 720 reached the same 160 bends, 9,760 deposits and final displacement in each run. Packing full transforms produced identical bytes. The mean time through simulation steps 85–141 fell from 3.85 to 3.42 seconds. Individual frame times varied. These short runs do not establish an overall frame rate gain. Linux and macOS were not run.
+
+## 0.9.23 · Unreal desktop preview
+
+Extract the full Windows archive and open `Uninsurable.exe`. The packaged Windows tour, input, photo mode, destruction and column tests passed. Windows and Linux simulation packs passed the geometry checks on the Windows host. Native Linux rendering remains untested.
+
 ## 0.9.18 · A steady gaze
 
 ### New
