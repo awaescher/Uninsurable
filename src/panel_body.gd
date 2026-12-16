@@ -4,12 +4,12 @@ extends RigidBody3D
 signal fractured(tile,point,speed)
 signal struck(actor)
 signal touched(point,speed,mass_hit)
-var last_touch=-1.
+var last_touch:=-1.
 var struck_ids={}
-var previous_v=Vector3.ZERO
-var previous_w=Vector3.ZERO
-var broken=false
-var age=0.
+var previous_v:=Vector3.ZERO
+var previous_w:=Vector3.ZERO
+var broken:=false
+var age:=0.
 var plate
 var origin:Vector3
 var face:int
