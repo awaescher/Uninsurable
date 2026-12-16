@@ -7,6 +7,7 @@ const Rubble=preload("res://src/rubble_body.gd")
 
 class Binding:
 	var id:int
+	var mover:MeshInstance3D
 	var shape:int
 	var mesh:Mesh
 	var shader:Shader
@@ -27,6 +28,8 @@ var next_shape=1
 var next_instance=1
 var scene:Node
 var tracked:Dictionary[int,GeometryInstance3D]={}
+# Only nodes with an existing placement may move between full scene packets.
+var movers:Array[Binding]=[]
 # A settled shard already has a persistent placement in Unreal. Keep it
 # there until the body wakes, leaves the tree or changes visibility.
 var resting:Dictionary[int,Dictionary]={}
@@ -115,7 +118,19 @@ func sign_mesh(label:Label3D):
 	signs[label.get_instance_id()]=text
 	return text
 
+func append_movement(buf:StreamPeerBuffer):
+	for state in movers:
+		var node:=state.mover
+		if not is_instance_valid(node) or not node.is_visible_in_tree() or node.is_queued_for_deletion():
+			continue
+		var layers:=node.layers
+		if not (layers&last_mask) or (state.flags&1)!=((layers>>3)&1) or state.mesh!=node.mesh or state.skin!=node.skin:
+			continue
+		write_changes(buf,state,node.global_transform,null)
+		if state.skin: write_pose(buf,state,node,false)
+
 func append_frame(game,buf:StreamPeerBuffer,reset:bool):
+	movers.clear()
 	if scene!=game: observe(game)
 	var mask=game.camera.cull_mask if is_instance_valid(game.camera) else 0
 	if reset or last_mask!=mask:
@@ -178,6 +193,9 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 				write_changes(buf,previous,node.global_transform,batch)
 				if not (node is MeshInstance3D and retain_piece(source_id,node,parts)):
 					visible[source_id]=parts
+					if node is MeshInstance3D and (flags&1 or node.get_parent() is Rubble):
+						previous.mover=node
+						movers.append(previous)
 				instances.erase(source_id)
 				continue
 		var keep={}
@@ -189,7 +207,13 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 				particles.emit(node,Surface.shader_name(mat))
 				continue
 			write_surface(buf,used,parts,keep,node,mesh,i,mat,flags,node.global_transform,batch,count)
-		if not keep.is_empty(): visible[source_id]=keep
+		if not keep.is_empty():
+			visible[source_id]=keep
+			if node is MeshInstance3D and (flags&1 or node.skin or node.get_parent() is Rubble):
+				for i in keep:
+					var state:Binding=keep[i]
+					state.mover=node
+					movers.append(state)
 		if parts.is_empty(): instances.erase(source_id)
 	# Iterating all settled pieces or mutating the dictionary during its
 	# traversal both get costly in a pile. Wake/hide puts the node back.

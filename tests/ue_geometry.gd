@@ -24,7 +24,7 @@ func check(ok:bool,what:String):
 		failures+=1
 		push_error(what)
 
-func frame(reset=false):
+func frame(reset=false,movement=false):
 	if reset:
 		defs.clear()
 		vertices.clear()
@@ -37,7 +37,8 @@ func frame(reset=false):
 		poses.clear()
 	var b=StreamPeerBuffer.new()
 	var t=Time.get_ticks_usec()
-	geometry.append_frame(game,b,reset)
+	if movement: geometry.append_movement(b)
+	else: geometry.append_frame(game,b,reset)
 	var duration=Time.get_ticks_usec()-t
 	b.seek(0)
 	ops.clear()
@@ -162,6 +163,14 @@ func check_resting():
 	body.position.x+=1.
 	frame()
 	check(ops.has(3) and not geometry.resting.has(id) and geometry.tracked.has(id),"update waking piece")
+	body.position.z+=.5
+	frame(false,true)
+	check(ops.size()==1 and ops.has(3),"physics pose without a scene rebuild")
+	check(frame()==0,"full packet reuses the transmitted pose")
+	piece.hide()
+	body.position.z+=.5
+	check(frame(false,true)==0,"hidden piece waits for a full packet")
+	piece.show()
 	body.freeze=true
 	frame()
 	var mask=game.camera.cull_mask
@@ -172,6 +181,7 @@ func check_resting():
 	frame(true)
 	frame()
 	check(geometry.resting.has(id),"retain after camera reset")
+	check(not geometry.movers.has(geometry.resting[id][0]),"resting pieces leave movement packets")
 	body.free()
 	frame()
 	check(ops.has(6) and not geometry.resting.has(id) and not geometry.sleeping_nodes.has(id),"remove retained piece")
@@ -290,8 +300,9 @@ func stage():
 	check(flags.values().any(func(f):return f&1),"first person should resume")
 	var old=poses.duplicate()
 	actor.rig.skin.get_parent().set_bone_pose_rotation(0,Quaternion(Vector3.UP,.42))
-	frame()
-	check(poses!=old and not ops.has(1),"actor palette update")
+	frame(false,true)
+	check(poses!=old and ops.has(5) and not ops.has(1),"actor palette in a movement packet")
+	check(frame()==0,"full packet reuses the transmitted palette")
 	var selected
 	for n in game.find_children("*","MultiMeshInstance3D",true,false):
 		if not geometry.instances.has(n.get_instance_id()): continue

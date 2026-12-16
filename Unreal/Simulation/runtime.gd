@@ -34,6 +34,9 @@ var look_received=0
 var look_confirmed=0
 var view_pitch=0.
 var view_gain=0.
+var movement_budget=0
+var movement_time=0
+var physics_steps=0
 
 func confirm_look(player):
 	look_confirmed=look_received
@@ -69,6 +72,7 @@ func active_reflections():
 func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	process_priority=150
+	process_physics_priority=150
 	var port=0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--link="): port=int(arg.substr(7))
@@ -76,6 +80,7 @@ func _ready():
 	wardrobe_review="--ue-wardrobe" in OS.get_cmdline_user_args()
 	column_review="--ue-column" in OS.get_cmdline_user_args()
 	active=port>0 and session.length()==32
+	set_physics_process(active and OS.has_feature("windows") and not "--ue-review" in OS.get_cmdline_user_args())
 	if not active:
 		set_process(false)
 		return
@@ -183,6 +188,7 @@ func input_row(row,game):
 
 func stop(game):
 	set_process(false)
+	set_physics_process(false)
 	posts.clear()
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	geo=null
@@ -214,7 +220,40 @@ func write_four(v: Vector4):
 	buf.put_float(v.z)
 	buf.put_float(v.w)
 
+func write_look():
+	buf.put_u32(look_confirmed)
+	buf.put_float(view_pitch)
+	buf.put_float(view_gain)
+
+# During a collapse Godot may run eight physics ticks before its next idle
+# callback. Send real poses from those ticks without scanning the room, HUD,
+# batches or lights. Only a full scene ACK can unlock the next burst.
+func _physics_process(_dt):
+	physics_steps+=1
+	if movement_budget<=0 or physics_steps<2: return
+	var now:=Time.get_ticks_usec()
+	# Don't fill the socket faster than the viewport can consume it.
+	if now-movement_time<maxf(19000.,frame_ms*1300.): return
+	var game=get_tree().current_scene
+	if not is_instance_valid(game) or game.state!="live" or not is_instance_valid(game.hall) \
+			or last_room!=game.hall.get_instance_id() or game.camera.cull_mask!=geo.last_mask:
+		return
+	buf.clear()
+	buf.put_u32(0)
+	buf.put_u8(255) # reserved, ray mode 3 is never a full frame
+	Scene.write_transform(buf,game.camera.global_transform)
+	write_look()
+	buf.put_float(game.camera.fov)
+	geo.append_movement(buf)
+	buf.put_u8(0)
+	buf.seek(0)
+	buf.put_u32(buf.get_size()-4)
+	movement_time=now
+	movement_budget-=1
+	if peer.put_data(buf.data_array)!=OK: stop(game)
+
 func _process(_dt):
+	physics_steps=0
 	peer.poll()
 	if peer.get_status()==StreamPeerTCP.STATUS_CONNECTING: return
 	if peer.get_status()!=StreamPeerTCP.STATUS_CONNECTED:
@@ -305,14 +344,14 @@ func _process(_dt):
 	game.overlay.emit_hud()
 	if game.state=="live":
 		buf.put_u8(23)
-		buf.put_u32(look_confirmed)
-		buf.put_float(view_pitch)
-		buf.put_float(view_gain)
+		write_look()
 	buf.put_u8(0)
 	buf.seek(0)
 	buf.put_u32(buf.get_size()-4)
 	if peer.put_data(buf.data_array)!=OK: stop(game)
 	waiting=true
+	movement_time=Time.get_ticks_usec()
+	movement_budget=3 if game.state=="live" else 0
 	if column_review or wardrobe_review:
 		# Keep exactly one simulation step per packet for this fixture.
 		# Input rows can precede the ACK or cross TCP packet boundaries.

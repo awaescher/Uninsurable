@@ -548,9 +548,43 @@ struct FInsuranceSession
         }
     }
 
+    void ApplyView(const FTransform& Pose, float Fov)
+    {
+        View.Pose = Pose;
+        View.Apply(Eye, ViewRoot);
+        // MaintainYFOV applies the viewport aspect once, even during a resize.
+        // Using W/H here as well would halve the on-screen height at 32:9.
+        Eye->GetCameraComponent()->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
+            FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*ReferenceAspect)));
+    }
+
+    bool ReceiveMovement(FSceneReader& Reader)
+    {
+        if (!Geometry || State != TEXT("live")) return false;
+        const FTransform Pose = Reader.Transform();
+        if (!View.Feedback(Reader)) return false;
+        const float Fov = Reader.F32();
+        if (!Reader.Good() || Fov <= 0.f || Fov > 170.f) return false;
+        int32 Changes = 0;
+        while (Reader.Good())
+        {
+            const uint8 Op = Reader.U8();
+            if (!Op) break;
+            if ((Op != 3 && Op != 5) || !Geometry->Read(Op, Reader)) return false;
+            ++Changes;
+        }
+        if (!Reader.Good()) return false;
+        ApplyView(Pose, Fov);
+        // No scene ACK, light expiry, overlay reset or frame review here.
+        UE_LOG(LogTemp, Verbose, TEXT("Uninsurable movement %d changes after scene %d"), Changes, Frames);
+        return true;
+    }
+
     bool Receive(FSceneReader& Reader)
     {
-        const uint8 Flags=Reader.U8(), Map=Reader.U8(), Quality=Reader.U8(), Indirect=Reader.U8();
+        const uint8 Flags=Reader.U8();
+        if (Flags == 255) return ReceiveMovement(Reader);
+        const uint8 Map=Reader.U8(), Quality=Reader.U8(), Indirect=Reader.U8();
         const float Percentage = Reader.F32();
         const FString NewState = Reader.Str();
         const FTransform Pose = Reader.Transform();
@@ -592,13 +626,8 @@ struct FInsuranceSession
         Player.GetViewportSize(W,H);
         if ((Flags & 1) || !Counts[23] || State != TEXT("live")) View.Pending.Reset();
         if (!Counts[23]) View.Gain = 0.f;
-        View.Pose = Pose;
-        View.Apply(Eye, ViewRoot);
+        ApplyView(Pose, Fov);
         UCameraComponent* Camera = Eye->GetCameraComponent();
-        // MaintainYFOV applies the viewport aspect once, even during a resize.
-        // Using W/H here as well would halve the on-screen height at 32:9.
-        Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
-            FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*ReferenceAspect)));
         Lighting(Camera, Map, Quality, Flags, Indirect, Hurt, Speed, NewState==TEXT("photo"),
             float(W)*H*Percentage*Percentage, float(W)*H);
         if (Percentage != Scale)

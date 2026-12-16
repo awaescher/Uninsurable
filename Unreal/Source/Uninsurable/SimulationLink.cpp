@@ -136,7 +136,9 @@ bool FSimulationLink::Pump(TFunctionRef<bool(FSceneReader&)> ReadFrame)
         else if (Expected == 4)
         {
             FMemory::Memcpy(&Expected, Inbox.GetData(), 4);
-            if (Expected < 80 || Expected > 256*1024*1024) return false;
+            // A movement packet is just a tag, camera, look feedback, FOV
+            // and terminator before any optional pose commands.
+            if (Expected < 66 || Expected > 256*1024*1024) return false;
             Inbox.Reserve(Expected);
         }
         else
