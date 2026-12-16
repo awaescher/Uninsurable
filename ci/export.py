@@ -23,7 +23,8 @@ PLATFORMS = {
     "Linux ARM": ("Linux-arm64", "Uninsurable.arm64"),
     "Windows ARM": ("Windows-arm64", "Uninsurable.exe"),
 }
-DOCUMENTS = ["README.md", "CREDITS.md", "BUILDS.md", "docs/floor-plan.svg", "i18n/OFL.txt"]
+DOCUMENTS = ["README.md", "CREDITS.md", "BUILDS.md", "docs/floor-plan.svg", "i18n/OFL.txt",
+             "docs/licenses/Godot-LICENSE.txt", "docs/licenses/Godot-COPYRIGHT.txt"]
 
 
 def sha(path):

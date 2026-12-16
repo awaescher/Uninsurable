@@ -16,6 +16,12 @@ In Lobby, press P and move in front of the visitor. Check the relaxed mouth from
 - Godot checks the imported mouth corners, profile, hair UVs and lens coverage and curvature. Staged photo-mode views compare the previous and current heads from the same camera positions. The capture script reports seven texture handles on shutdown.
 - The local Mac review covers the seven locations, destruction, photo mode and the Unreal cameras at 16∶9 and 32∶9. The glasses use opaque tinted surfaces with an approximate indoor reflection. No physical ultrawide display, Windows or Linux run is included in this Mac build.
 
+### Unreal desktop preview
+
+The Windows and Linux x64 build tools pair Unreal Engine 5.9 rendering with the same Godot 4.7.2 simulation. Extract the entire archive and launch `Uninsurable.exe` on Windows or `Uninsurable.sh` on Linux. Keep the Engine and Uninsurable directories together.
+
+On Windows, the two simulation packs each passed 5,271 geometry checks with the host runtime. The session tests covered all seven rooms, ten languages, input and freezing and resuming water in photo mode. The shared Godot map suite passed on Windows. The cross-build checks do not establish Linux GPU or input compatibility.
+
 ## 0.9.17 · A familiar face
 
 ### New

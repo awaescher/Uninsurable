@@ -45,6 +45,21 @@ class Packaging(unittest.TestCase):
         self.assertFalse((self.game / desktop.SIM / "Simulation.exe").exists())
         self.assertTrue((self.game / desktop.SIM / "Simulation").exists())
 
+    def test_uat_can_archive_with_or_without_a_platform_folder(self):
+        for target in desktop.TARGETS:
+            root = self.root / ("archive-" + target)
+            launcher, _ = desktop.launchers(target)
+            root.mkdir()
+            with self.assertRaises(ValueError):
+                desktop.archive_root(root, target)
+            write(root / target / launcher, b"nested")
+            self.assertEqual(root / target, desktop.archive_root(root, target))
+            write(root / launcher, b"flat")
+            with self.assertRaises(ValueError):
+                desktop.archive_root(root, target)
+            (root / target / launcher).unlink()
+            self.assertEqual(root, desktop.archive_root(root, target))
+
     def test_archives_keep_the_engine_name_and_linux_execution_bits(self):
         for target in ("Windows", "Linux"):
             self.stage(target)
@@ -54,6 +69,8 @@ class Packaging(unittest.TestCase):
             self.assertEqual(path.name, f"Uninsurable-{desktop.version()}-Unreal-{target}-x64.zip")
             with zipfile.ZipFile(path) as z:
                 self.assertIn("i18n/OFL.txt", z.namelist())
+                for notice in ("Godot-LICENSE.txt", "Godot-COPYRIGHT.txt"):
+                    self.assertIn("docs/licenses/" + notice, z.namelist())
                 self.assertIn("Uninsurable/Content/Simulation/Simulation.pck", z.namelist())
                 if target == "Linux":
                     for name in ("Uninsurable.sh", "Uninsurable/Binaries/Linux/Uninsurable",
@@ -93,6 +110,18 @@ class Packaging(unittest.TestCase):
         check_desktop.check_log("tour", tour + "\n" + text)
         with self.assertRaises(ValueError):
             check_desktop.check_log("tour", tour + "\n" + text + "\nMissing /Game/Surfaces")
+
+    def test_column_requires_both_processes_and_actual_damage(self):
+        rendered = "Uninsurable session finished after 312 frames\n"
+        simulation = ("Column fixture 143 bends 160 deposits 1100\n"
+                      "Column fixture 310 bends 160 deposits 1200\nColumn displacement 0.122")
+        check_desktop.check_log("column", rendered + simulation)
+        for invalid in [simulation, rendered, rendered + simulation.replace("160", "0"),
+                        rendered + simulation.replace("1200", "1100"),
+                        rendered + simulation.replace("0.122", "0.5"),
+                        rendered + simulation + "\nSCRIPT ERROR"]:
+            with self.assertRaises(ValueError):
+                check_desktop.check_log("column", invalid)
 
 
 if __name__ == "__main__":

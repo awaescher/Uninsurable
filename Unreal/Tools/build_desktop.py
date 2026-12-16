@@ -31,7 +31,8 @@ def digest(path):
 
 def documents():
     media = re.findall(r"!\[[^\]]*\]\((docs/[\w.-]+)\)", (ROOT / "README.md").read_text(encoding="utf-8"))
-    return ["VERSION", "CREDITS.md", "BUILDS.md", "README.md", "docs/floor-plan.svg", "i18n/OFL.txt", *media]
+    return ["VERSION", "CREDITS.md", "BUILDS.md", "README.md", "docs/floor-plan.svg", "i18n/OFL.txt",
+            "docs/licenses/Godot-LICENSE.txt", "docs/licenses/Godot-COPYRIGHT.txt", *media]
 
 
 def simulation(target):
@@ -158,6 +159,16 @@ def run(*args):
     subprocess.run(args, cwd=ROOT, check=True)
 
 
+def archive_root(archive, target):
+    # UAT skips the platform subdirectory when any ancestor already starts
+    # with the platform name, including our Windows-*/Linux-* scratch folders.
+    launcher, _ = launchers(target)
+    roots = [p for p in (archive, *archive.iterdir()) if p.is_dir() and (p / launcher).is_file()]
+    if len(roots) != 1:
+        raise ValueError(f"Expected exactly one {target} game in {archive}")
+    return roots[0]
+
+
 def build_game(uat, target, work, source, host):
     dest = UE / "Content/Simulation"
     install_input(source, dest, target)
@@ -167,12 +178,10 @@ def build_game(uat, target, work, source, host):
         "-map=/Engine/Maps/Entry", "-stage", "-pak", "-package", "-archive", "-nodebuginfo",
         f"-archivedirectory={archive}", f"-stagingdirectory={work / 'staging'}",
         *(["-prereqs"] if target == "Windows" else []))
-    roots = [p for p in archive.iterdir() if (p / launchers(target)[0]).is_file()]
-    if len(roots) != 1:
-        raise ValueError(f"Expected exactly one {target} game in {archive}")
-    archive = package(roots[0], target, source, work)
+    game = archive_root(archive, target)
+    archive = package(game, target, source, work)
     if host == target:
-        check_session.check(roots[0] / SIM)
+        check_session.check(game / SIM)
     return archive
 
 
