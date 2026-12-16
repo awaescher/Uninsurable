@@ -1,5 +1,13 @@
 # Uninsurable · Build log
 
+## 0.9.35 · Directional dives, shockwaves and DORN
+
+Hold Ctrl for slow motion, then press Space to dive along the movement direction. Hold C to crouch. Alt slides. Passing shots no longer trigger evasive reactions during slow motion. Three defeats charge the field. Hold F to catch incoming rounds and release to return them with a ten-metre shockwave. Some opponents can still fire from the ground. At the elevator, F calls it without spending the field.
+
+B selects DORN. Its single visible steel bolt reloads in twice the Adler time, carries the struck limb and falls when its support gives way. Strong contacts can now release multiple joints together. Reduced feedback keeps the skeleton connected.
+
+Windows checks cover the seven maps, ten languages, input migration, the elevator, diagonal dives, the wave in a clear aisle, DORN reload, local wall damage, simultaneous hits, destruction and photo mode. Throw distance depends on obstacles and pose. The two builds share the simulation. Physical keyboard layouts, macOS and Linux remain unverified.
+
 ## 0.9.34 · Faster fracture and lighting on Windows
 
 Godot and Unreal share a parallel cut pass for damaged panels. Indexed faces keep the original triangle order, wear and collision hulls. Repeated impacts reuse the same floor or wall grid. Godot submits larger groups of opaque shards. Unreal keeps sleeping debris in place until Jolt wakes it. On Windows at dual UHD or above, High with automatic ray tracing uses Unreal's 2×2 MegaLights sampling pattern. Lumen settings, explicit tracing modes, photo mode, resolution choices and fragment limits are unchanged.
