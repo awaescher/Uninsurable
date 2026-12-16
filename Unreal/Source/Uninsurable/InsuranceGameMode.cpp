@@ -370,7 +370,7 @@ struct FInsuranceSession
             if (Op==0) break;
             if (Op>32) return false;
             Counts[Op]++;
-            const bool Ok = Op<=7 ? Geometry->Read(Op,Reader) :
+            const bool Ok = Op<=8 ? Geometry->Read(Op,Reader) :
                 Op==20 ? Lights->Read(Reader) : Op==21 ? Lights->Environment(Reader) :
                 Op==22 ? Geometry->Motion(Reader, Lights->SimulationTime) : Overlay.Read(Op,Reader);
             if (!Ok)

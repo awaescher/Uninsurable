@@ -182,7 +182,13 @@ func write_surface(buf:StreamPeerBuffer,used:Dictionary,parts:Dictionary,keep:Di
 		next_instance+=1
 	else:
 		parts.erase(i)
-	var full=state.shape!=surfaces[i] or state.material!=mat or state.flags!=flags or state.batch!=batch or state.count!=count
+	var full=state.shape!=surfaces[i] or state.material!=mat or state.flags!=flags or state.batch!=batch
+	# Growing rubble pages used to replay thousands of stationary transforms
+	# whenever a single chip landed. Keep dense rewrites on the packed path.
+	var prefix=mini(state.count,count)
+	var resize=not full and state.count!=count and batch is RecordedBatch and node!=null \
+		and prefix>=16 and batch.dirty.size()<prefix/2
+	if state.count!=count and not resize: full=true
 	if full:
 		state.shape=surfaces[i]
 		state.mesh=mesh
@@ -202,6 +208,15 @@ func write_surface(buf:StreamPeerBuffer,used:Dictionary,parts:Dictionary,keep:Di
 			write_transforms(buf,batch.poses,count)
 		else:
 			for index in count: write_transform(buf,batch.get_instance_transform(index))
+	elif resize:
+		buf.put_u8(8)
+		buf.put_u32(state.id)
+		buf.put_u32(state.count)
+		buf.put_u32(count)
+		write_transforms(buf,batch.poses,count-prefix,prefix)
+		state.count=prefix
+		write_changes(buf,state,world,batch)
+		state.count=count
 	else:
 		write_changes(buf,state,world,batch)
 	if node is MeshInstance3D and node.skin:
@@ -234,15 +249,15 @@ static func write_transform(buf:StreamPeerBuffer,t:Transform3D):
 
 # Each full pose is four consecutive float3s in the little-endian desktop
 # protocol. Pack the visible prefix once instead of 12 calls per instance.
-static func write_transforms(buf:StreamPeerBuffer,poses:Array[Transform3D],count:int):
+static func write_transforms(buf:StreamPeerBuffer,poses:Array[Transform3D],count:int,first:int=0):
 	if count<4 or buf.big_endian or OS.has_feature("double"):
-		for i in count:
+		for i in range(first,first+count):
 			write_transform(buf,poses[i] if i<poses.size() else Transform3D.IDENTITY)
 		return
 	var columns:=PackedVector3Array()
 	columns.resize(count*4)
 	for i in count:
-		var t:=poses[i] if i<poses.size() else Transform3D.IDENTITY
+		var t:=poses[first+i] if first+i<poses.size() else Transform3D.IDENTITY
 		var j:=4*i
 		columns[j]=t.basis.x
 		columns[j+1]=t.basis.y
