@@ -25,7 +25,7 @@ var listening=KEY_NONE
 var bind_note=""
 
 func digit(slot):
-	if slot==game.PLAYER.DORN: return game.bindings.name_for(KEY_B)
+	if slot==game.PLAYER.DORN: return game.bindings.name_for(KEY_MINUS)
 	if slot==game.PLAYER.NOVA: return game.bindings.name_for(KEY_G)
 	return str(game.PLAYER.DIGIT[slot])
 

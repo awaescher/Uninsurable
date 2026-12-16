@@ -124,6 +124,7 @@ func input_row(row,game):
 				game.hw_query=s[5]=="1"
 				game.hw_pipeline=s[6]=="1"
 			if s.size()>=8: lighting=int(s[7])
+			if s.size()>=9: game.bindings.after_zero_label=int(s[8])
 		"W":
 			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="live" and game.hall.spa:
 				game.hall.spa.water.impact(game.hall,Vector3(1.,0.,7.),2.3,"blast")

@@ -675,7 +675,7 @@ func verify_slots(g):
 	p.key(KEY_G)
 	check(p.cooking and p.quick and p.ammo[p.NOVA]==2,"Nova shortcut")
 	p.key(KEY_H)
-	check(p.NAMES.size()==16 and g.bindings.action(KEY_B)==KEY_B,"16 loadouts including DORN")
+	check(p.NAMES.size()==16 and g.bindings.action(KEY_MINUS)==KEY_MINUS and g.bindings.action(KEY_B)==KEY_NONE,"16 loadouts including DORN")
 	var v=g.sound.voices
 	check(v.clips.size()==63 and not v.clips.keys().any(func(k):return k.begins_with("f_")) and v.clips.values().all(func(clip):return clip!=null and clip.get_length()>.2),"complete spatial voice library")
 	check(v.heard.get("hurt",0)>=3 and v.heard.get("monster_hurt",0)==2,"human and creature reactions")

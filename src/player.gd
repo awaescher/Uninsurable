@@ -25,7 +25,7 @@ const DORN=15
 const FUSE=1.65
 const SLOTS=[0,3,1,7,6,5,10,KURIER,TITAN,ZYKLON]
 const PAIRS={0:2,3:4,1:8,7:9}
-const DIGIT=[1,3,1,2,2,6,5,4,3,4,7,"G",8,9,0,"B"]
+const DIGIT=[1,3,1,2,2,6,5,4,3,4,7,"G",8,9,0,"-"]
 # Indexed by visual model, including the two unassigned model IDs.
 const SOUND=["argos","","wespe","donner","komet","aureus","adler","storm","nova","","kurier","titan","zyklon"]
 var cooking=false
@@ -230,7 +230,7 @@ func key(keycode):
 		KEY_SPACE: queued_jump=true
 		KEY_ALT: queued_slide=true
 		KEY_F: field_pressed=true
-		KEY_B:
+		KEY_MINUS:
 			if equip!=DORN: switch_to(DORN)
 		KEY_R: refill()
 		KEY_T:

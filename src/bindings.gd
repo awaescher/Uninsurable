@@ -6,9 +6,11 @@ const ACTIONS={
 	KEY_C:"ACT_CROUCH",KEY_Q:"ACT_LEAN_L",KEY_E:"ACT_LEAN_R",
 	KEY_R:"ACT_RELOAD",
 	KEY_W:"ACT_FORWARD",KEY_S:"ACT_BACK",KEY_A:"ACT_LEFT",KEY_D:"ACT_RIGHT",
-	KEY_T:"ACT_LIGHT",KEY_B:"ACT_STAKE",KEY_N:"ACT_ADD",KEY_BACKSPACE:"ACT_RESET"
+	KEY_T:"ACT_LIGHT",KEY_MINUS:"ACT_STAKE",KEY_N:"ACT_ADD",KEY_BACKSPACE:"ACT_RESET"
 }
 var keys={}
+# The Unreal viewport knows the layout of its headless simulation.
+var after_zero_label=0
 
 func _init():
 	reset()
@@ -39,6 +41,10 @@ func restore(saved):
 		saved[KEY_CTRL]=KEY_CTRL if slow==KEY_V else slow
 		saved[KEY_F]=KEY_F if catch_key in [KEY_Y,KEY_Z] else catch_key
 		saved.erase(KEY_ALT)
+	# Migrate the original DORN shortcut, retaining explicit rebindings.
+	if saved.has(KEY_B) and not saved.has(KEY_MINUS):
+		saved=saved.duplicate()
+		if saved[KEY_B]!=KEY_B: saved[KEY_MINUS]=saved[KEY_B]
 	for id in ACTIONS:
 		var code=saved.get(id,keys[id])
 		if code is int: assign(id,code)
@@ -51,6 +57,11 @@ func action(physical):
 func name_for(id):
 	var code=keys[id]
 	match code:
+		KEY_MINUS:
+			var label=after_zero_label
+			if DisplayServer.get_name()!="headless":
+				label=DisplayServer.keyboard_get_label_from_physical(KEY_MINUS)
+			return String.chr(label) if label>=33 and label<=65535 else "-"
 		KEY_SPACE:return tr("KEY_SPACEBAR")
 		KEY_SHIFT:return "SHIFT"
 		KEY_CTRL:return tr("KEY_CONTROL")

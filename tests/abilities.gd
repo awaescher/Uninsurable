@@ -25,6 +25,15 @@ func step(n):
 
 func controls():
 	var b=g.bindings
+	b.restore({KEY_B:KEY_B})
+	expect(b.action(KEY_B)==KEY_NONE and b.action(KEY_MINUS)==KEY_MINUS and OS.find_keycode_from_string("Minus")==KEY_MINUS,"migrate the old B default to the key after zero")
+	b.restore({KEY_B:KEY_H})
+	expect(b.action(KEY_H)==KEY_MINUS,"keep a customized DORN key")
+	b.reset()
+	for label in ["ß","-","°"]:
+		b.after_zero_label=label.unicode_at(0)
+		expect(b.name_for(KEY_MINUS)==label,"native label "+label)
+	b.after_zero_label=0
 	expect(OS.find_keycode_from_string("Ctrl")==KEY_CTRL and OS.find_keycode_from_string("Space")==KEY_SPACE,"Unreal key names")
 	b.restore({KEY_V:KEY_V,KEY_Y:KEY_Z,KEY_F:KEY_F,KEY_X:KEY_X,KEY_R:KEY_H})
 	expect(b.action(KEY_F)==KEY_F and b.action(KEY_CTRL)==KEY_CTRL and b.action(KEY_X)==KEY_NONE and b.action(KEY_H)==KEY_R,"old profile migrated")
@@ -103,7 +112,9 @@ func stake():
 	var p=g.player
 	var f=g.field
 	p.position=Vector3(2.4,.04,11.)
-	p.key(KEY_B)
+	p.key(g.bindings.action(KEY_0))
+	expect(p.equip==p.ZYKLON,"zero still selects Zyklon")
+	p.key(g.bindings.action(KEY_MINUS))
 	await step(33)
 	var bolt=p.action.bolt
 	expect(p.equip==p.DORN and bolt.visible and bolt.mesh.get_aabb().size.is_equal_approx(Vector3(.05,.5,.05)),"visible steel bolt")
@@ -136,6 +147,8 @@ func stake():
 	expect(mounts.size()==1,"wall retained a pin")
 	if mounts.size()!=1: return
 	var m=mounts[0]
+	expect(not m.pin.is_empty(),"mounted actor")
+	if m.pin.is_empty(): return
 	var wear=g.hall.sections[m.id].slices[0].duplicate()
 	expect(m.pin.bone=="ThighL" and m.shaft.visible,"correct limb")
 	var leg=a.rig.dynamics.ThighL[0]

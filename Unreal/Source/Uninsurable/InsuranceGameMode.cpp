@@ -24,6 +24,9 @@
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SViewport.h"
 #include "Widgets/SWindow.h"
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+#endif
 
 namespace
 {
@@ -152,8 +155,35 @@ private:
     FReply Pointer(const FGeometry& G, const FPointerEvent& E, int32 Action);
 };
 
+// Unreal reports a layout-specific FKey. The simulation instead binds
+// this position by its US physical code and displays the actual key legend.
+struct FNumberRowKey
+{
+    FKey Key = EKeys::Hyphen;
+    uint32 Legend = '-';
+};
+
+const FNumberRowKey& AfterZero()
+{
+    static FNumberRowKey Result;
+#if PLATFORM_WINDOWS
+    static HKL Previous = nullptr;
+    HKL Layout = ::GetKeyboardLayout(0);
+    if (Layout != Previous)
+    {
+        Previous = Layout;
+        const uint32 VK = ::MapVirtualKeyExW(0x0C, MAPVK_VSC_TO_VK_EX, Layout);
+        const uint32 Glyph = ::MapVirtualKeyExW(VK, MAPVK_VK_TO_CHAR, Layout) & 0xFFFF;
+        Result.Key = FInputKeyManager::Get().GetKeyFromCodes(VK, Glyph);
+        Result.Legend = Glyph >= 33 ? Glyph : '-';
+    }
+#endif
+    return Result;
+}
+
 FString KeyName(FKey Key)
 {
+    if (Key.IsValid() && Key == AfterZero().Key) return TEXT("Minus");
     static const TMap<FKey, FString> Special{
         {EKeys::LeftShift,TEXT("Shift")}, {EKeys::RightShift,TEXT("Shift")},
         {EKeys::LeftControl,TEXT("Ctrl")}, {EKeys::RightControl,TEXT("Ctrl")},
@@ -444,7 +474,7 @@ struct FInsuranceSession
                 if (Frames == 236) Quit();
                 return;
             }
-            constexpr TCHAR Keys[] = TEXT("1223344567890B");
+            constexpr TCHAR Keys[] = TEXT("1223344567890-");
             constexpr int32 KeyCount = UE_ARRAY_COUNT(Keys) - 1;
             const int32 Step = Frames - 112;
             constexpr int32 Interval = 25;
@@ -452,7 +482,10 @@ struct FInsuranceSession
             {
                 const int32 Index = Step / Interval;
                 if (Step % Interval == 0)
-                    Link.Send(FString::Printf(TEXT("K 1 %c\nK 0 %c\n"), Keys[Index], Keys[Index]));
+                {
+                    const FString Name = Keys[Index] == '-' ? KeyName(AfterZero().Key) : FString::Chr(Keys[Index]);
+                    Link.Send(FString::Printf(TEXT("K 1 %s\nK 0 %s\n"), *Name, *Name));
+                }
                 if (Step % Interval == Interval - 2)
                     Capture(FString::Printf(TEXT("pose-%d"), Index + 1));
             }
@@ -684,8 +717,8 @@ struct FInsuranceSession
         const bool Fullscreen = Player.GetWorld()->GetGameViewport()->IsFullScreenViewport();
         if (IsPointerTest) ReviewPointer(Map, Flags, Indirect);
         else Review(Map, Fov);
-        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen),
-            int32(CanTrace), int32(CanTracePaths && !PathsUnavailable), LightingStatus));
+        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d %d %u\n"), FrameMs, W,H,int32(Fullscreen),
+            int32(CanTrace), int32(CanTracePaths && !PathsUnavailable), LightingStatus, AfterZero().Legend));
         return true;
     }
 
