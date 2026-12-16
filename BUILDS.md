@@ -1,5 +1,19 @@
 # Uninsurable · Build log
 
+## 0.9.26 · Engine name in the main menu
+
+### New
+
+The main menu now shows Godot or Unreal Engine beside the game version. Long location names fit the remaining space in the header.
+
+### Try it
+
+Open the main menu in each edition and look above the title. Switch to Archive and change the language to French to check the longer location name.
+
+### Verification and limits
+
+Windows checks cover the menu, all ten language catalogs and the seven locations. The Unreal package uses its own label when the shared interface is staged. No changes to gameplay or graphics settings. Linux and macOS remain untested.
+
 ## 0.9.25 · Settled rubble after a collapse
 
 ### New
