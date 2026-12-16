@@ -3,6 +3,7 @@ extends RefCounted
 ## Keep references only while visible so destruction and restarts reclaim meshes.
 const Surface=preload("res://src/ue_mesh.gd")
 const RecordedBatch=preload("res://src/ue_multimesh.gd")
+const Rubble=preload("res://src/rubble_body.gd")
 
 class Binding:
 	var id:int
@@ -26,8 +27,43 @@ var next_shape=1
 var next_instance=1
 var scene:Node
 var tracked:Dictionary[int,GeometryInstance3D]={}
+# A settled shard already has a persistent placement in Unreal. Keep it
+# there until the body wakes, leaves the tree or changes visibility.
+var resting:Dictionary[int,Dictionary]={}
+var pinned:Dictionary[Mesh,int]={}
+var last_mask=0
 var fog:Dictionary[int,FogVolume]={}
 var signs={}
+
+func resume_piece(id:int):
+	if not resting.has(id): return
+	var parts:Dictionary=resting[id]
+	var mesh:Mesh=parts[0].mesh
+	if pinned[mesh]==1: pinned.erase(mesh)
+	else: pinned[mesh]-=1
+	instances[id]=parts
+	resting.erase(id)
+
+func resume_all():
+	for id in resting.keys(): resume_piece(id)
+
+func resume_body(body:RigidBody3D):
+	for child in body.get_children():
+		if child is MeshInstance3D: resume_piece(child.get_instance_id())
+
+func retain_piece(id:int,node:MeshInstance3D,parts:Dictionary):
+	var body=node.get_parent()
+	if not (body is Rubble and body.loose and body.freeze): return false
+	var resume=resume_piece.bind(id)
+	if not node.visibility_changed.is_connected(resume):
+		node.visibility_changed.connect(resume)
+	var wake=resume_body.bind(body)
+	if not body.rest_changed.is_connected(wake):
+		body.rest_changed.connect(wake)
+	resting[id]=parts
+	var mesh:Mesh=node.mesh
+	pinned[mesh]=pinned.get(mesh,0)+1
+	return true
 
 func track(node:Node):
 	if node is FogVolume and is_instance_valid(scene) and scene.is_ancestor_of(node):
@@ -37,12 +73,15 @@ func track(node:Node):
 
 func untrack(node:Node):
 	if node is FogVolume: fog.erase(node.get_instance_id())
-	if node is GeometryInstance3D: tracked.erase(node.get_instance_id())
+	if node is GeometryInstance3D:
+		resume_piece(node.get_instance_id())
+		tracked.erase(node.get_instance_id())
 	if node is Label3D: signs.erase(node.get_instance_id())
 
 # Rooms such as Archive have tens of thousands of physics and support
 # nodes, but only a few hundred draws. Visit the latter on each tick.
 func observe(game:Node):
+	resume_all()
 	scene=game
 	tracked.clear()
 	fog.clear()
@@ -72,6 +111,10 @@ func sign_mesh(label:Label3D):
 
 func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 	if scene!=game: observe(game)
+	var mask=game.camera.cull_mask if is_instance_valid(game.camera) else 0
+	if reset or last_mask!=mask:
+		resume_all()
+		last_mask=mask
 	if reset:
 		shapes.clear()
 		instances.clear()
@@ -88,8 +131,8 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 	var visible={}
 	var used={}
 	var changed={}
-	var mask=game.camera.cull_mask if is_instance_valid(game.camera) else 0
 	for source_id in tracked:
+		if resting.has(source_id): continue
 		var node:GeometryInstance3D=tracked[source_id]
 		if not (node.layers & mask) or not node.is_visible_in_tree() or node.is_queued_for_deletion():
 			continue
@@ -128,7 +171,8 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 					and not (node is MeshInstance3D and node.skin):
 				used[mesh]=true
 				write_changes(buf,previous,node.global_transform,batch)
-				visible[source_id]=parts
+				if not (node is MeshInstance3D and retain_piece(source_id,node,parts)):
+					visible[source_id]=parts
 				instances.erase(source_id)
 				continue
 		var keep={}
@@ -158,7 +202,7 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 			buf.put_u32(state.id)
 	instances=visible
 	for mesh in shapes.keys():
-		if used.has(mesh): continue
+		if used.has(mesh) or pinned.has(mesh): continue
 		for id in shapes[mesh].values():
 			if id:
 				buf.put_u8(7)
