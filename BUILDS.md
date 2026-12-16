@@ -1,5 +1,13 @@
 # Uninsurable · Build log
 
+## 0.9.38 · Long carries and slower dives
+
+DORN carries a struck character to the first obstacle along the flight path. The whole pose checks for obstructions as it moves. The old 4.15 m cutoff is gone. A wall holds the struck limb while the bolt still reaches it. Breaking the support releases the pose.
+
+Dives now follow the same clock as the room throughout takeoff, steering, flight and landing. Holding Ctrl keeps the entire jump in slow motion. Releasing it restores normal speed. The horizontal pose and P side view are unchanged.
+
+Windows checks cover a 32 m crossing, slow motion, a moving obstruction, distant support removal, all eight dive directions, Ctrl release, steering, photo freeze and resume, seven rooms, localized menus and packaged applications. Inputs and captures are staged. Godot capture runs can report seven texture handles at shutdown. macOS and Linux were not tested.
+
 ## 0.9.37 · Airborne dives and separate preferences
 
 Hold Ctrl and press Space with a movement direction to dive. The jump follows an arc with a horizontal body pose, limited steering and a landing transition. Press P in flight for a side view of the frozen pose. DORN sits lower in its housing. Bolts and the initial backward motion travel 3.5 times as fast as in 0.9.36. The body moves together until a wall, obstruction or the end of the short carry.
