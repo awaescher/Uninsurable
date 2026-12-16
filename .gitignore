@@ -96,6 +96,7 @@ node_modules/
 # Unreal outputs, generated assets, local IDE and compiler state
 /Unreal/Binaries/
 /Unreal/DerivedDataCache/
+/Unreal/DesktopInputs/
 /Unreal/Intermediate/
 /Unreal/Saved/
 /Unreal/Content/Simulation/

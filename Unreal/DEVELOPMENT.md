@@ -1,5 +1,35 @@
 # Uninsurable on Unreal Engine 5.9
 
+## Unreal for Windows and Linux x64
+
+The standalone Godot exports and Unreal packages have different launchers. An Unreal package includes a Windows or Linux Unreal executable, cooked content and the matching headless simulation. The Mac can prepare a **build kit** for another machine. The kit contains source, materials and both simulation runtimes. It is a build input and cannot launch the Unreal game by itself. Keep it separate from player downloads.
+
+### Prepare on macOS
+
+Use Python 3.11 or later, Godot 4.7.2 and the Godot Windows and Linux x64 release templates. Run `python3 Unreal/Tools/make_desktop_kit.py` from the checkout. The command imports the project once, exports both packs, checks the geometry and session protocol with the local Godot binary and writes the kit and a checksum to `builds/<version>/DesktopKit`. To preserve an existing kit, pass a fresh output directory as the first argument.
+
+### Linux build from a Mac with Docker
+
+From the checkout, run `python3 Unreal/Tools/build_linux_container.py --simulation-only` for the packaged Linux helper under x64 emulation. To attempt the full Linux build, follow [Epic's container access guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/quick-start-guide-for-using-container-images-in-unreal-engine) and run `python3 Unreal/Tools/build_linux_container.py`. Docker needs access to a Linux x64 Unreal 5.9 development image. Override the default tag with `UE_LINUX_IMAGE` if your authorized installation uses a different tag. Use `--kit <path-to-zip>` for a non-default kit location. Keep the adjacent checksum file. Only a temporary extraction of the kit is mounted in the container. Cooking and compiling under emulation on Apple silicon can take substantial time and memory. This route still requires testing on a Linux GPU.
+
+### Build both packages on a Windows machine
+
+A temporary Windows x64 build host works. Use a short extraction path such as `C:\U`. The build needs Unreal Engine 5.9 with Linux target support, [Visual Studio C++ tools and the Windows SDK](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine) and the [matching Epic Linux cross-compilation SDK](https://dev.epicgames.com/documentation/en-us/unreal-engine/linux-development-requirements-for-unreal-engine). Check `Engine/Config/Linux/Linux_SDK.json` in the exact engine installation. Reopen the terminal after installing the SDK and check `LINUX_MULTIARCH_ROOT`. The kit needs no Godot installation. A source checkout without the kit also needs Godot and its export templates.
+
+1. Extract the entire kit. Use the Epic default engine location or set `UE_ENGINE` to the directory containing `Build\Build.version`. The launcher looks for the Python bundled with the engine, then for Python 3.11 or later on PATH.
+2. Run `Build-Unreal.cmd`. The editor builds the material library without a viewport. AutomationTool then cooks and archives the two Development targets in sequence. The Windows ZIP is retained if the Linux step fails.
+3. Look under `builds/<version>/Desktop` for `Uninsurable-<version>-Unreal-Windows-x64.zip` and `Uninsurable-<version>-Unreal-Linux-x64.zip`, each with a matching checksum file. Retry one target with `Build-Unreal.cmd --targets Linux` or `Build-Unreal.cmd --targets Windows`. Pass `--output` with a fresh directory to keep multiple builds.
+
+To build Linux natively on an x64 Linux host instead, install [Unreal Engine for Linux](https://dev.epicgames.com/documentation/en-us/unreal-engine/linux-development-quickstart-for-unreal-engine), set `UE_ENGINE` and run `python3 Unreal/Tools/build_desktop.py --targets Linux`. Use a separate extraction or checkout per build host. The generated editor assets and staging area belong to that host.
+
+### Verify the game before publication
+
+The build checks both launchers, the architecture of the native game and simulation, the Unreal pak, the staged data and font, the documents, ZIP integrity and Linux execute bits. It tests the simulation session when building the host platform. A cross-build still needs a Linux runtime test.
+
+Extract the player ZIP on the corresponding x64 desktop. Launch `Uninsurable.exe` on Windows or `./Uninsurable.sh` on Linux. On Linux, use an extractor that preserves executable bits. If necessary, run `chmod +x Uninsurable.sh Uninsurable/Binaries/Linux/Uninsurable Uninsurable/Content/Simulation/Simulation` in the extracted folder. Keep the adjacent Engine and Uninsurable directories together.
+
+On a target machine with a suitable graphics driver, run `python Unreal/Tools/check_desktop.py <extracted-game-folder>` from the kit or checkout. Use `python3` on Linux. This tests the packaged simulation, then runs the real renderer through all seven locations, structural motion, photo mode and the column fixture. Review the logs in `captures/Unreal-<platform>-<version>` and inspect rendering and input on each target before release. These scripts never publish builds.
+
 ## Build and verification on macOS
 
 Use the repository root, Python 3.11 or newer, Godot 4.7.2 with its release export templates, Unreal Engine 5.9, Xcode and the Metal toolchain. Pass the engine's `Engine` directory as `UE_ENGINE`. No machine-specific paths are stored in the checkout.
