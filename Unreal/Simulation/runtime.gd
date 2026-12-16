@@ -9,6 +9,7 @@ var session=""
 var line=""
 var waiting=false
 var column_review=false
+var lift_review=false
 var wardrobe_review=false
 var last_pose=""
 var review_frame=0
@@ -80,6 +81,7 @@ func _ready():
 		if arg.begins_with("--session="): session=arg.substr(10)
 	wardrobe_review="--ue-wardrobe" in OS.get_cmdline_user_args()
 	column_review="--ue-column" in OS.get_cmdline_user_args()
+	lift_review="--ue-lift" in OS.get_cmdline_user_args() and "--ue-review" in OS.get_cmdline_user_args()
 	active=port>0 and session.length()==32
 	set_physics_process(active and OS.has_feature("windows") and not "--ue-review" in OS.get_cmdline_user_args())
 	if not active:
@@ -274,6 +276,14 @@ func _process(_dt):
 	if game.state in ["live","menu"]: scene_time+=_dt
 	read_input(game)
 	if not is_processing() or waiting or not is_instance_valid(game.hall): return
+	if lift_review:
+		review_frame+=1
+		if review_frame==36 and game.state=="live":
+			game.player.position=Vector3(0,.04,-15.08)
+			game.field.charge=game.field.REQUIRED
+		if review_frame==275 and game.state=="live": game.player.yaw=PI
+		if review_frame in [54,180,268,333,382]:
+			print("Lift fixture ",review_frame," ",game.state," ",game.lift_action()," open ",game.hall.open_amount," won ",game.won," charge ",game.field.charge)
 	if column_review:
 		review_frame+=1
 		if game.state=="live": review_column(game)
@@ -359,7 +369,7 @@ func _process(_dt):
 	waiting=true
 	movement_time=Time.get_ticks_usec()
 	movement_budget=3 if game.state=="live" else 0
-	if column_review or wardrobe_review:
+	if column_review or wardrobe_review or lift_review:
 		# Keep exactly one simulation step per packet for this fixture.
 		# Input rows can precede the ACK or cross TCP packet boundaries.
 		var limit=Time.get_ticks_msec()+60000

@@ -46,16 +46,18 @@ bool FSimulationLink::Launch()
     if (!Silent) Driver += TEXT(" --audio-driver WASAPI");
 #endif
     const bool Column = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
+    const bool Lift = FParse::Param(FCommandLine::Get(), TEXT("UninsurableLift"));
     const bool Wardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe")) ||
         FParse::Param(FCommandLine::Get(), TEXT("UninsurableFraming"));
-    if (Column || Wardrobe) Driver += TEXT(" --fixed-fps 60");
+    if (Column || Lift || Wardrobe) Driver += TEXT(" --fixed-fps 60");
     FString Args = FString::Printf(TEXT("%s --max-fps 120 -- --link=%d --session=%s"),
         *Driver, Listener->GetPortNo(), *Session);
     if (Column) Args += TEXT(" --ue-column");
+    if (Lift) Args += TEXT(" --ue-lift");
     if (FParse::Param(FCommandLine::Get(), TEXT("UninsurableCpuSprays"))) Args += TEXT(" --ue-cpu-sprays");
     if (FParse::Param(FCommandLine::Get(), TEXT("UninsurableCheckSprays"))) Args += TEXT(" --ue-check-sprays");
     if (Wardrobe) Args += TEXT(" --ue-wardrobe");
-    if (Column || Wardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurablePointer")) ||
+    if (Column || Lift || Wardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurablePointer")) ||
         FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest")) ||
         FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"))) Args += TEXT(" --ue-review");
     Started = FPlatformTime::Seconds();

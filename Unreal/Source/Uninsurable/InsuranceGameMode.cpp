@@ -219,13 +219,14 @@ struct FInsuranceSession
     float SpraySpeed = 0.f;
     bool IsTour = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"));
     const bool IsColumn = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
+    const bool IsLift = FParse::Param(FCommandLine::Get(), TEXT("UninsurableLift"));
     const bool IsWardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe"));
     const bool IsFraming = FParse::Param(FCommandLine::Get(), TEXT("UninsurableFraming"));
     const bool IsPointerTest = FParse::Param(FCommandLine::Get(), TEXT("UninsurablePointer"));
     const bool LocalLook = !FParse::Param(FCommandLine::Get(), TEXT("UninsurableRemoteLook"));
     FQuat ReviewRotation = FQuat::Identity;
     int32 HoldViewFrames = 0;
-    bool IsTest = IsColumn || IsWardrobe || IsFraming || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
+    bool IsTest = IsColumn || IsLift || IsWardrobe || IsFraming || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
     bool Captured = false;
     bool UsingPaths = false;
     bool PathsUnavailable = false;
@@ -449,6 +450,25 @@ struct FInsuranceSession
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                 FPaths::ScreenShotDir()/ (TEXT("Review-")+Id+TEXT(".png"))), false, false);
         };
+        if (IsLift)
+        {
+            // Start Free Play. Walk across the sill and operate both buttons through the normal key path.
+            switch (Frames)
+            {
+                case 28: Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n")); break;
+                case 54: Capture(TEXT("lift-call")); break;
+                case 60: Link.Send(TEXT("K 1 F\nK 0 F\n")); break;
+                case 180: Capture(TEXT("lift-open")); break;
+                case 185: Link.Send(TEXT("K 1 W\n")); break;
+                case 250: Link.Send(TEXT("K 0 W\n")); break;
+                case 268: Capture(TEXT("lift-inside")); break;
+                case 295: Link.Send(TEXT("K 1 F\nK 0 F\n")); break;
+                case 333: Capture(TEXT("lift-close")); break;
+                case 382: Capture(TEXT("lift-end")); break;
+                case 390: Quit(); break;
+            }
+            return;
+        }
         if (IsWardrobe || IsFraming)
         {
             // Drive the normal input path and let the pose and temporal history settle.

@@ -32,6 +32,15 @@ def check_log(label, text):
             raise ValueError("Missing structural motion or photo transition")
         if "path tracing supported 1" in text and re.findall("Uninsurable photo paths ([01])", text) != ["1", "0"]:
             raise ValueError("Path tracing toggle failed")
+    elif label == "lift":
+        phases = re.findall(r"Lift fixture (\d+) (\w+) (\w*) open ([\d.]+) won (\w+) charge 3", text)
+        expected = [("54", "live", "ACT_LIFT"), ("180", "live", ""), ("268", "live", "ACT_CLOSE"),
+                    ("333", "live", ""), ("382", "over", "")]
+        opening = [float(row[3]) for row in phases]
+        if ([row[:3] for row in phases] != expected
+                or [row[4] for row in phases] != ["false"] * 4 + ["true"]
+                or opening[:3] != [0, 1, 1] or not 0 < opening[3] < 1 or opening[4] != 0):
+            raise ValueError(f"Incomplete elevator sequence: {phases}")
     elif label == "column":
         if not re.search(r"Uninsurable spray parity [1-9]\d+ max", text):
             raise ValueError("Missing comparison of native spray and reference transforms")
@@ -57,6 +66,8 @@ def simulation_log(host):
 def save_frames(profile, dest, label, text):
     if label == "pointer":
         frames = ["settings"]
+    elif label == "lift":
+        frames = ["lift-call", "lift-open", "lift-inside", "lift-close", "lift-end"]
     elif label == "tour":
         frames = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
     elif label == "damage":
@@ -93,7 +104,8 @@ def main():
     dest.mkdir(parents=True, exist_ok=True)
     sim = simulation_log(host)
     for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
-                         ("column", ["-UninsurableColumn", "-UninsurableCheckSprays"]), ("pointer", ["-UninsurablePointer"])]:
+                         ("column", ["-UninsurableColumn", "-UninsurableCheckSprays"]), ("pointer", ["-UninsurablePointer"]),
+                         ("lift", ["-UninsurableLift"])]:
         path = dest / (label + ".log")
         previous = sim.stat().st_mtime_ns if sim.is_file() else None
         path.unlink(missing_ok=True)
