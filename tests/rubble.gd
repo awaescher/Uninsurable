@@ -27,6 +27,45 @@ func drop(fx,center):
 	fx.keep_fragment(rb)
 	return rb
 
+func mixed_page(fx):
+	# Fresh and previously scarred faces can share a page. Keep their
+	# triangle order when either type is the first draw in that page.
+	var cut=preload("res://src/panel_cut.gd").new()
+	var dim=Vector2(1.2,.8)
+	var size=Vector3(dim.x,dim.y,.06)
+	var poly=cut.partition(dim,dim*.5,false).front()
+	var fresh=cut.piece(poly,size,5,size.z,{},true)
+	var plain=cut.piece(poly,size,5,size.z)
+	expect(fresh.surface[Mesh.ARRAY_INDEX]!=null and plain.surface[Mesh.ARRAY_INDEX]==null,"both submission formats")
+	expect(fresh.shape.points==plain.shape.points and fresh.mid==plain.mid,"same convex contact hull")
+	var material=ShaderMaterial.new()
+	material.shader=preload("res://shaders/onyx.gdshader")
+	for order in [[fresh,plain,fresh],[plain,fresh,plain]]:
+		var draw=preload("res://src/shard_draw.gd").new()
+		var expected=PackedVector3Array()
+		var pending=[]
+		var bodies=[]
+		for part in order:
+			var body=Piece.new()
+			var visual=MeshInstance3D.new()
+			visual.mesh=part.mesh
+			body.add_child(visual)
+			body.position=SITE
+			fx.add_child(body)
+			bodies.append(body)
+			pending.push_front([visual,SITE,part.surface])
+			expected.append_array(part.mesh.get_faces())
+		draw.build(fx,material,pending,false)
+		draw.sync(fx)
+		expect(draw.pages.size()==1 and draw.pages[0].node.mesh.get_faces()==expected,"indexed and unindexed triangles retain order")
+		var before=draw.pages[0].node.custom_aabb
+		bodies[1].position.x+=2.
+		draw.sync(fx)
+		var center=bodies[1].global_transform*order[1].mesh.get_aabb().get_center()
+		expect(not before.has_point(center) and draw.pages[0].node.custom_aabb.has_point(center),"group bounds follow moving shards")
+		for body in bodies: body.free()
+		expect(draw.pages.is_empty(),"mixed page retires after last piece")
+
 func run():
 	if not "--smoke" in OS.get_cmdline_user_args() or not "--menu" in OS.get_cmdline_user_args():
 		quit(1)
@@ -38,6 +77,7 @@ func run():
 	game.start()
 	var h=game.hall
 	var fx=game.effects
+	mixed_page(fx)
 	var tile=h.section("floor",SITE-Vector3.UP*.1,Vector3(3,.2,3),7.)
 	var lower=drop(fx,SITE+Vector3.UP*.24)
 	var upper=drop(fx,SITE+Vector3.UP*.59)

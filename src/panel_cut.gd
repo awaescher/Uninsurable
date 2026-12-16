@@ -84,8 +84,6 @@ func piece(poly,size,face,thickness,surface={},fractured=false):
 	center/=float(poly.size())
 	var mid=norm*(size[axis]-thickness)*.5+right*(center.x-.5*dim.x)+up*(center.y-.5*dim.y)
 	var points=PackedVector3Array()
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var samples=PackedVector2Array()
 	var rough_split=fractured and surface.is_empty()
 	for i in poly.size():
@@ -118,6 +116,13 @@ func piece(poly,size,face,thickness,surface={},fractured=false):
 				x+=.031
 			y+=.031
 	else: samples.append(center)
+	# A fresh break has no depth field to sample. Preserve the same centre
+	# fan, jagged perimeter and hard edge normals with shared face vertices.
+	if rough_split:
+		var fan=fresh_fan(samples,dim,right,up,norm,norm*thickness/size[axis])
+		return finished(fan,points,mid,area)
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var front=PackedVector3Array()
 	var rear=PackedVector3Array()
 	var tint=PackedColorArray()
@@ -130,12 +135,7 @@ func piece(poly,size,face,thickness,surface={},fractured=false):
 		front.append(base-norm*deep/size[axis])
 		rear.append(base-norm*thickness/size[axis])
 		tint.append(Color(1.,1.,1.,1.-clampf(deep*21.+(.17 if deep>0. else 0.),0.,1.)))
-	var tris=PackedInt32Array()
-	if rough_split:
-		# All cuts are pulled toward the same interior point. A fan retains
-		# the notches that a convex Delaunay boundary would bridge.
-		for i in rim: tris.append_array(PackedInt32Array([i,(i+1)%rim,rim]))
-	else: tris=Geometry2D.triangulate_delaunay(samples)
+	var tris=Geometry2D.triangulate_delaunay(samples)
 	var solid=false
 	for i in range(0,tris.size(),3):
 		var a=tris[i]
@@ -162,12 +162,70 @@ func piece(poly,size,face,thickness,surface={},fractured=false):
 		var axis_vec=(right*(samples[j].x-samples[i].x)+up*(samples[j].y-samples[i].y))
 		st.set_normal(axis_vec.cross(norm).normalized())
 		for p in [front[i],front[j],rear[i],rear[i],front[j],rear[j]]: st.add_vertex(p)
+	return finished(st.commit_to_arrays(),points,mid,area)
+
+func fresh_fan(samples:PackedVector2Array,dim:Vector2,right:Vector3,up:Vector3,norm:Vector3,depth:Vector3):
+	var rim:=samples.size()-1
+	var back:=rim+1
+	var count:=back*2+rim*4
+	var v:=PackedVector3Array()
+	var n:=PackedVector3Array()
+	var c:=PackedColorArray()
+	var order:=PackedInt32Array()
+	v.resize(count)
+	n.resize(count)
+	c.resize(count)
+	c.fill(EDGE)
+	order.resize(rim*12)
+	for i in back:
+		var uv:=samples[i]/dim
+		v[i]=right*(uv.x-.5)+up*(uv.y-.5)+norm*.5
+		v[back+i]=v[i]-depth
+		n[i]=norm
+		n[back+i]=-norm
+		c[i]=Color.WHITE
+		c[back+i]=BACKING
+	for i in rim:
+		var j:=(i+1)%rim
+		var delta:=samples[j]-samples[i]
+		var side:=(right*delta.x+up*delta.y).cross(norm).normalized()
+		var edge:=back*2+4*i
+		v[edge]=v[i]
+		v[edge+1]=v[j]
+		v[edge+2]=v[back+i]
+		v[edge+3]=v[back+j]
+		for k in 4: n[edge+k]=side
+		var flip:=delta.cross(samples[rim]-samples[i])<0.
+		var b:=rim if flip else j
+		var d:=j if flip else rim
+		var f:=6*i
+		order[f]=i
+		order[f+1]=d
+		order[f+2]=b
+		order[f+3]=back+i
+		order[f+4]=back+b
+		order[f+5]=back+d
+		f+=6*rim
+		order[f]=edge
+		order[f+1]=edge+1
+		order[f+2]=edge+2
+		order[f+3]=edge+2
+		order[f+4]=edge+1
+		order[f+5]=edge+3
+	var data:=[]
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX]=v
+	data[Mesh.ARRAY_NORMAL]=n
+	data[Mesh.ARRAY_COLOR]=c
+	data[Mesh.ARRAY_INDEX]=order
+	return data
+
+func finished(data:Array,points:PackedVector3Array,mid:Vector3,area:float):
 	var shape=ConvexPolygonShape3D.new()
 	shape.points=points
 	shape.margin=.0015
 	# Keep the original triangle order, including all cut edges. The
 	# submission queue releases the CPU arrays as soon as the page is built.
-	var data=st.commit_to_arrays()
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
 	return {"mid":mid,"mesh":mesh,"shape":shape,"area":absf(area)*.5,"surface":data}

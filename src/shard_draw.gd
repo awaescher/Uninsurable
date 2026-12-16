@@ -89,6 +89,7 @@ func build(fx,material,queue,core):
 	var normals=PackedVector3Array()
 	var colors=PackedColorArray()
 	var lookup=PackedVector2Array()
+	var indices:=PackedInt32Array()
 	var mesh=MeshInstance3D.new()
 	var page={"slots":[],"count":0,"node":mesh,"moved":true}
 	while page.count<PAGE and not queue.is_empty():
@@ -105,6 +106,17 @@ func build(fx,material,queue,core):
 		page.count+=1
 		var first=vertices.size()
 		vertices.append_array(data[Mesh.ARRAY_VERTEX])
+		# Mixed pages can contain indexed fresh cuts and unindexed scars.
+		if data[Mesh.ARRAY_INDEX]!=null:
+			if indices.is_empty():
+				indices.resize(first)
+				for j in first: indices[j]=j
+			var order:PackedInt32Array=data[Mesh.ARRAY_INDEX]
+			var at:=indices.size()
+			indices.resize(at+order.size())
+			for j in order.size(): indices[at+j]=first+order[j]
+		elif not indices.is_empty():
+			for j in range(first,vertices.size()): indices.append(j)
 		normals.append_array(data[Mesh.ARRAY_NORMAL])
 		if data[Mesh.ARRAY_COLOR]!=null:
 			colors.append_array(data[Mesh.ARRAY_COLOR])
@@ -132,6 +144,7 @@ func build(fx,material,queue,core):
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_COLOR]=colors
 	arrays[Mesh.ARRAY_TEX_UV]=lookup
+	if not indices.is_empty(): arrays[Mesh.ARRAY_INDEX]=indices
 	mesh.mesh=ArrayMesh.new()
 	mesh.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.material_override=material
