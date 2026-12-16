@@ -195,6 +195,7 @@ func listen(rb):
 	if rb.has_meta("glass"): kind=FALL.GLASS
 	elif rb.has_meta("metal_part") or rb.get_meta("debris_source","")=="lift": kind=FALL.METAL
 	elif rb.mass>.68 or rb.has_meta("loose_stone"): kind=FALL.WEIGHT
+	rb.loose=true
 	rb.material_kind=kind
 	rb.max_contacts_reported=3
 	rb.landed.connect(fall_contact)
@@ -1118,7 +1119,9 @@ func detonate(point):
 	for rb in fragments+bodies:
 		if not is_instance_valid(rb) or rb.is_queued_for_deletion(): continue
 		var d=rb.position-point
-		if d.length()<5.8: rb.apply_central_impulse((d.normalized()+Vector3.UP*.56)*minf(rb.mass,6.)*4.)
+		if d.length()<5.8:
+			if rb is RUBBLE: rb.wake()
+			rb.apply_central_impulse((d.normalized()+Vector3.UP*.56)*minf(rb.mass,6.)*4.)
 	for group in [game.enemies,game.fallen]:
 		for a in group:
 			if not is_instance_valid(a) or a.is_queued_for_deletion(): continue

@@ -728,6 +728,7 @@ func surface_hit(result,damage,scatter,style,source,check_edge=false):
 func hit(id,pos,normal,damage,scatter=false,fracture_style="",source_dir=Vector3.ZERO,part_index=-1):
 	if not sections.has(id): return
 	var s=sections[id]
+	if s.body.has_user_signal(&"surface_changed"): s.body.emit_signal(&"surface_changed")
 	if venue and s.kind=="floor": venue.ripple(self,pos,damage,"impact")
 	if s.kind=="fitout":
 		fitout.strike(self,s,pos,normal,damage)
