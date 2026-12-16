@@ -1,5 +1,13 @@
 # Uninsurable · Build log
 
+## 0.9.37 · Airborne dives and separate preferences
+
+Hold Ctrl and press Space with a movement direction to dive. The jump follows an arc with a horizontal body pose, limited steering and a landing transition. Press P in flight for a side view of the frozen pose. DORN sits lower in its housing. Bolts and the initial backward motion travel 3.5 times as fast as in 0.9.36. The body moves together until a wall, obstruction or the end of the short carry.
+
+Each app saves changed settings immediately, including the selected room, mode, lighting, FPS overlay and fullscreen choice. A fresh profile still opens the Lobby. Each run starts with a single Argos.
+
+Windows coverage includes eight directions, midair corrections, photo freeze and resume, normal jumps, wall and divider contact, profile reload, seven rooms, localized menus, Godot captures and packaged Unreal checks. Inputs are simulated. macOS and Linux were not tested. Godot capture runs may report seven texture handles on shutdown.
+
 ## 0.9.36 · DORN stays grounded
 
 Use the key immediately to the right of 0 to select DORN (ß on a German keyboard, minus on US keyboards). The old B default migrates automatically. Explicit custom bindings remain available. The new faceted steel silhouette has a split tail and gold markings.
