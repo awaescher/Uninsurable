@@ -1,5 +1,11 @@
 # Uninsurable · Build log
 
+## 0.9.39 · Step inside the elevator
+
+Approach the elevator in any room or mode to see the current action key. Press F to call it, walk into the lit cabin, then press F again to close the doors. Stepping back onto the sill reopens them. The run ends when both leaves meet with the player inside. Escape keeps its defence timer and rewards. Sandbox and Horde offer a quick exit without an extra wave or Escape bonuses.
+
+Windows checks cover physical entry on all seven maps, remapped and held inputs, charge retention, reopening, the back of the cabin, destroyed supports, restart and the end screen. The Godot and Unreal captures use staged input. Godot capture shutdown can report seven texture handles. macOS and Linux were not tested.
+
 ## 0.9.38 · Long carries and slower dives
 
 DORN carries a struck character to the first obstacle along the flight path. The whole pose checks for obstructions as it moves. The old 4.15 m cutoff is gone. A wall holds the struck limb while the bolt still reaches it. Breaking the support releases the pose.
