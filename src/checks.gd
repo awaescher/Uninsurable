@@ -2530,7 +2530,7 @@ func arsenal_test(g,n):
 		1:
 			check(ProjectSettings.get_setting("application/config/name")=="Uninsurable","game title")
 			check(p.equip==0 and p.NAMES[p.equip]=="ARGOS","start with single Argos")
-			check(not g.records.settings.has("layout") and not g.records.settings.has("selection"),"map and item are session choices")
+			check(g.records.settings.room==g.ROOMS[g.layout] and not g.records.settings.has("selection"),"remember room and reset equipment")
 			p.position=Vector3(0.,.04,8.)
 			p.key(KEY_3)
 			check(p.equip==1 and p.MODEL[1]==5 and not 1 in p.MODEL,"Aureus on 3, previous model retired")

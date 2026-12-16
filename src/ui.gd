@@ -156,7 +156,7 @@ func home():
 		[tr("INTRO_WAVE")%g.bindings.name_for(KEY_N),tr("INTRO_RESET")%g.bindings.name_for(KEY_BACKSPACE)],
 		[tr("INTRO_SURVIVE"),tr("INTRO_TORCH")%g.bindings.name_for(KEY_T)]][g.mode]
 	for i in 2: word(intro[i],88,386+i*26,19,Color("cee1dc"),regular,0,486)
-	option(tr("UI_MAP"),tr(["MAP_LOBBY","MAP_ATRIUM","MAP_SPA","MAP_OFFICE","EDEN","MAP_ARCHIVE","NEON"][g.layout]),"level",446,85,492,cursor==0)
+	option(tr("UI_MAP"),tr(g.ROOMS[g.layout]),"level",446,85,492,cursor==0)
 
 	option(tr("UI_LIGHT"),tr(g.THEMES[g.theme]),"theme",504,85,492,cursor==1)
 	option(tr("UI_DIFFICULTY"),tr(g.DIFFICULTY[g.difficulty]),"difficulty",562,85,492,cursor==2)
@@ -511,3 +511,6 @@ func command(id):
 		"feedback-","feedback+": g.full_feedback=not g.full_feedback
 		"vibration-","vibration+": g.vibration=not g.vibration
 		"music-","music+": g.sound.music=not g.sound.music
+	# Persist on change even if the player leaves with Escape or Alt+F4.
+	if id.begins_with("mode") or ((id.ends_with("+") or id.ends_with("-")) and not id.begins_with("window")):
+		g.save_options()

@@ -105,6 +105,10 @@ func input_row(row,game):
 			frame_ms=clampf(float(s[1]),.5,999.)
 			var output:=Vector2i(int(s[2]),int(s[3]))
 			if output.x>0 and output.y>0 and (not display_known or output!=resolution):
+				# The native viewport owns the actual window. Reconcile once,
+				# after the first real dimensions arrive, never on a resize.
+				if not display_known and game.fullscreen_preference!=-1 and not game.records.memory:
+					toggle_window=(game.fullscreen_preference==1)!=(s[4]=="1")
 				resolution=output
 				display_known=true
 				# The first packet has no viewport dimensions. Once known, start

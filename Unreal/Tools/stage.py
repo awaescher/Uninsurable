@@ -36,8 +36,9 @@ def adapt(project):
         ('config/name="Uninsurable"', 'config/name="Uninsurable"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Uninsurable UE"'),
         ("[display]", '[autoload]\nUplink="*res://src/ue_runtime.gd"\n[display]')])
     replace(src / "game.gd", [
-        ("get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN",
-         "Uplink.toggle_window=true"),
+        ("fullscreen_preference=int(get_window().mode!=Window.MODE_FULLSCREEN)\n\t"
+         "get_window().mode=Window.MODE_FULLSCREEN if fullscreen_preference==1 else Window.MODE_WINDOWED",
+         "fullscreen_preference=int(not Uplink.fullscreen)\n\tUplink.toggle_window=true"),
         ('records.read(tester)', 'records.read(tester or "--ue-review" in args)'),
         ('sound=preload("res://src/sound.gd").new()', 'Uplink.load_lighting(self,opt)\n\tsound=preload("res://src/sound.gd").new()'),
         ('"difficulty":difficulty}\n\trecords.write()', '"difficulty":difficulty}\n\tUplink.save_lighting(records.settings)\n\trecords.write()'),

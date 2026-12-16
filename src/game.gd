@@ -124,6 +124,7 @@ func reflect():
 	mirror_cam.global_basis=flip*camera.global_basis*flip
 
 
+const ROOMS=["MAP_LOBBY","MAP_ATRIUM","MAP_SPA","MAP_OFFICE","EDEN","MAP_ARCHIVE","NEON"]
 const MODES=["MODE_ESCAPE","MODE_SANDBOX","MODE_HORDE"]
 const THEMES=["THEME_JADE","THEME_GOLD","THEME_EMERGENCY","THEME_MOON"]
 const DIFFICULTY=["LEVEL_CINEMA","LEVEL_INTENSE","LEVEL_EXTREME"]
@@ -240,6 +241,7 @@ var checks=preload("res://src/checks.gd").new()
 var exit_code=0
 var test_type=""
 var show_fps=false
+var fullscreen_preference=-1
 var vibration=true
 var field
 var photo=preload("res://src/photo.gd").new()
@@ -266,7 +268,16 @@ func initialize():
 	records.read(tester)
 	var opt=records.settings
 	languages.setup(opt.get("language",""))
-	layout=0
+	# Keep launch choices by stable ID. A new profile starts in the Lobby.
+	layout=maxi(0,ROOMS.find(opt.get("room","")))
+	mode=maxi(0,MODES.find(opt.get("mode","")))
+	theme=maxi(0,THEMES.find(opt.get("theme","")))
+	show_fps=opt.get("show_fps",false)
+	fullscreen_preference=clampi(opt.get("fullscreen",-1),-1,1)
+	if not records.memory and fullscreen_preference!=-1 and DisplayServer.get_name()!="headless":
+		var flags=OS.get_cmdline_args()
+		if not ("--windowed" in flags or "--fullscreen" in flags or "-w" in flags or "-f" in flags):
+			get_window().mode=Window.MODE_FULLSCREEN if fullscreen_preference==1 else Window.MODE_WINDOWED
 	selection=0
 	if "--atrium" in args: layout=1
 	if "--spa" in args: layout=2
@@ -407,7 +418,13 @@ func menu_view(dt):
 	reflect()
 
 func save_options():
-	records.settings={"language":languages.preference,"full_feedback":full_feedback,"indirect":indirect,"keys":bindings.keys.duplicate(),"voices":sound.voices.gain,"retention":retention,"quality":quality,"quality_auto":quality_auto,"scale":scale_id,"sensitivity":sensitivity,"shake":shake,"vibration":vibration,"music":sound.music,"output":sound.output,"difficulty":difficulty}
+	records.settings={
+		"room":ROOMS[layout],"mode":MODES[mode],"theme":THEMES[theme],
+		"language":languages.preference,"keys":bindings.keys.duplicate(),"sensitivity":sensitivity,
+		"fullscreen":fullscreen_preference,"show_fps":show_fps,"full_feedback":full_feedback,
+		"retention":retention,"quality":quality,"quality_auto":quality_auto,"scale":scale_id,
+		"shake":shake,"vibration":vibration,"indirect":indirect,"voices":sound.voices.gain,
+		"music":sound.music,"output":sound.output,"difficulty":difficulty}
 	records.write()
 
 func clean():
@@ -692,7 +709,7 @@ func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state=="live" and not tester: pause_game()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and records!=null:
 		if state in ["live","pause","photo"]: store_score()
-		records.write()
+		if is_instance_valid(sound): save_options()
 
 func _input(event):
 	if not is_instance_valid(overlay): return
@@ -711,6 +728,7 @@ func _input(event):
 				return
 			KEY_F3:
 				show_fps=not show_fps
+				save_options()
 				return
 			KEY_ESCAPE:
 				if overlay.page!="home": overlay.page="home"
@@ -740,7 +758,9 @@ func _input(event):
 		player.look(event.screen_relative)
 
 func toggle_window():
-	get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+	fullscreen_preference=int(get_window().mode!=Window.MODE_FULLSCREEN)
+	get_window().mode=Window.MODE_FULLSCREEN if fullscreen_preference==1 else Window.MODE_WINDOWED
+	save_options()
 
 func _physics_process(dt):
 	if state!="live" or dt<=0.: return
