@@ -534,10 +534,12 @@ struct FInsuranceSession
             Camera->PostProcessSettings.bOverride_bMegaLights = true;
             Camera->PostProcessSettings.bMegaLights = Mega;
             Shadows.Apply(Off, 0);
-            LightSamples.Apply(Mega, 1);
+            // At dual UHD the 2x1 pattern still traces more than four
+            // million cells at 77%. Use UE's 2x2 MegaLights default here.
+            const bool Wide = OutputPixels >= 2.f * 3840.f * 2160.f;
+            LightSamples.Apply(Mega, Wide ? 2 : 1);
             // At 7680 x 2160 the previous 200% TSR history alone held 66M
             // pixels. Keep output-sized history for High on very large displays.
-            const bool Wide = OutputPixels >= 2.f * 3840.f * 2160.f;
             History.Apply(Wide && Quality == 2 && Mode != 1 && !Photo, 100);
             // Keep the full hit lighting path unless Surface Cache was chosen.
             // Reuse screen probe radiance for distant, rough reflections.
