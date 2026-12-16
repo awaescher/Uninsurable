@@ -18,7 +18,10 @@ def check_log(label, text):
         r"SCRIPT ERROR|Fatal error|: Error:|Invalid scene command|Failed to compile Material|Missing /Game/Surfaces", text
     ):
         raise ValueError(f"Unreal {label} failed")
-    if label == "tour":
+    if label == "pointer":
+        if "Uninsurable Slate pointer passed" not in text:
+            raise ValueError("Missing Slate menu clicks or resume after capture")
+    elif label == "tour":
         for state in ("menu", "live", "pause"):
             if set(re.findall(r"Uninsurable \d+ map (\d) " + state, text)) != set("0123456"):
                 raise ValueError(f"Incomplete room tour in {state}")
@@ -48,6 +51,8 @@ def simulation_log(host):
 
 
 def save_frames(profile, dest, label, text):
+    if label == "pointer":
+        return
     if label == "tour":
         frames = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
     elif label == "damage":
@@ -84,13 +89,14 @@ def main():
     dest.mkdir(parents=True, exist_ok=True)
     sim = simulation_log(host)
     for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
-                         ("column", ["-UninsurableColumn"])]:
+                         ("column", ["-UninsurableColumn"]), ("pointer", ["-UninsurablePointer"])]:
         path = dest / (label + ".log")
         previous = sim.stat().st_mtime_ns if sim.is_file() else None
         path.unlink(missing_ok=True)
         with tempfile.TemporaryDirectory(dir=dest) as profile:
+            width = 2560 if label == "pointer" else 1280
             subprocess.run([game / exe, "-Unattended", "-NoSound", "-NoSplash", "-Windowed",
-                            "-ResX=1280", "-ResY=720", "-NoScreenMessages", "-RenderOffscreen",
+                            f"-ResX={width}", "-ResY=720", "-NoScreenMessages", "-RenderOffscreen",
                             f"-UserDir={profile}", f"-abslog={path}", *flags],
                            cwd=game, check=True, timeout=900)
             if not sim.is_file() or sim.stat().st_mtime_ns == previous:

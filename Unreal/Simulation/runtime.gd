@@ -114,6 +114,12 @@ func input_row(row,game):
 			m.relative=m.screen_relative
 			Input.parse_input_event(m)
 		"B":
+			# Menu clicks carry their own position, even before the first
+			# hover or when several events arrive between scene updates.
+			if s.size()>=5:
+				# A double-click on Start can race the capture transition.
+				if s[1]=="1" and game.state in ["live","photo"]: return
+				cursor=Vector2(float(s[3]),float(s[4]))
 			var b=InputEventMouseButton.new()
 			b.position=cursor
 			b.global_position=cursor
