@@ -1,5 +1,13 @@
 # Uninsurable · Build log
 
+## 0.9.36 · DORN stays grounded
+
+Use the key immediately to the right of 0 to select DORN (ß on a German keyboard, minus on US keyboards). The old B default migrates automatically. Explicit custom bindings remain available. The new faceted steel silhouette has a split tail and gold markings.
+
+The bolt now gives the whole pose a short push. Only a limb that actually reaches a nearby wall can stay attached. Obstructions stop the body and distant walls cannot pull on an arm. Fresh fragments from the same impact no longer wedge that pose against the wall. The wall attachment still releases when the supporting material breaks.
+
+Windows checks cover joint separation throughout flight and landing, reachable and obstructed wrists, upper arms, legs, support removal, normal and slow motion, saved bindings, localized labels, packaged views and all seven maps. Keyboard input is simulated. Other physical layouts, macOS and Linux remain unverified.
+
 ## 0.9.35 · Directional dives, shockwaves and DORN
 
 Hold Ctrl for slow motion, then press Space to dive along the movement direction. Hold C to crouch. Alt slides. Passing shots no longer trigger evasive reactions during slow motion. Three defeats charge the field. Hold F to catch incoming rounds and release to return them with a ten-metre shockwave. Some opponents can still fire from the ground. At the elevator, F calls it without spending the field.
