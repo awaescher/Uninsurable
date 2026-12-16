@@ -240,19 +240,21 @@ func schedule(k):
 # that guarantee when it is opened up or removed. No per-frame ray casts.
 func cover(s,add):
 	if not use_lod: return
-	var center=bucket(s.p)
-	var inverse=s.body.basis.transposed()
-	var half=s.size*.5-Vector3.ONE*.18
+	# All probes lie in the horizontal plane through this section.
+	var origin:Vector3=s.p
+	var center:=bucket(origin)
+	origin.y=0.
+	var inverse:Basis=s.body.basis.transposed()
+	var half:Vector3=s.size*.5-Vector3.ONE*.18
+	var id:int=s.id
 	for x in range(-14,15):
 		for z in range(-14,15):
-			var k=center+Vector2i(x,z)
+			var k:=center+Vector2i(x,z)
 			if add:
-				var p=position_at(k)
-				p.y=s.p.y
-				var d=(inverse*(p-s.p)).abs()
+				var d:=(inverse*(position_at(k)-origin)).abs()
 				if d.x>half.x or d.y>half.y or d.z>half.z: continue
-				covers[k]=s.id
-			elif covers.get(k,-1)==s.id: covers.erase(k)
+				covers[k]=id
+			elif covers.get(k,-1)==id: covers.erase(k)
 			else: continue
 			if by_cell.has(k): schedule(k)
 

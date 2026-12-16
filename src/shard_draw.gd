@@ -2,7 +2,7 @@ extends RefCounted
 ## Submit a page of irregular opaque fragments in one draw per pass. The
 ## original bodies remain authoritative, including wake-ups after a blast.
 ## Do not combine transparent shards: the renderer needs their sort order.
-const PAGE=32
+const PAGE=64
 const MIN_BATCH=4
 var pending={}
 # Small plate fragments and structural rubble use different per-instance
@@ -89,6 +89,8 @@ func build(fx,material,queue,core):
 	var normals=PackedVector3Array()
 	var colors=PackedColorArray()
 	var lookup=PackedVector2Array()
+	var slots:=PackedVector2Array()
+	var indices:=PackedInt32Array()
 	var mesh=MeshInstance3D.new()
 	var page={"slots":[],"count":0,"node":mesh,"moved":true}
 	while page.count<PAGE and not queue.is_empty():
@@ -105,14 +107,26 @@ func build(fx,material,queue,core):
 		page.count+=1
 		var first=vertices.size()
 		vertices.append_array(data[Mesh.ARRAY_VERTEX])
+		# Plain panels can still share a page with indexed rubble.
+		if data[Mesh.ARRAY_INDEX]!=null:
+			if indices.is_empty():
+				indices.resize(first)
+				for j in first: indices[j]=j
+			var order:PackedInt32Array=data[Mesh.ARRAY_INDEX]
+			var at:=indices.size()
+			indices.resize(at+order.size())
+			for j in order.size(): indices[at+j]=first+order[j]
+		elif not indices.is_empty():
+			for j in range(first,vertices.size()): indices.append(j)
 		normals.append_array(data[Mesh.ARRAY_NORMAL])
 		if data[Mesh.ARRAY_COLOR]!=null:
 			colors.append_array(data[Mesh.ARRAY_COLOR])
 		else:
 			colors.resize(vertices.size())
 			for j in range(first,vertices.size()): colors[j]=Color.WHITE
-		lookup.resize(vertices.size())
-		for j in range(first,vertices.size()): lookup[j]=Vector2(float(i),0.)
+		slots.resize(vertices.size()-first)
+		slots.fill(Vector2(float(i),0.))
+		lookup.append_array(slots)
 		palette.set_pixel(3,i,vector(visual.scale,1.))
 		palette.set_pixel(4,i,vector(pair[1],1.))
 		update_pose(i,visual)
@@ -132,6 +146,7 @@ func build(fx,material,queue,core):
 	arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_COLOR]=colors
 	arrays[Mesh.ARRAY_TEX_UV]=lookup
+	if not indices.is_empty(): arrays[Mesh.ARRAY_INDEX]=indices
 	mesh.mesh=ArrayMesh.new()
 	mesh.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.material_override=material

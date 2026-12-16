@@ -181,10 +181,8 @@ func tick(fx,dt):
 			var c=Vector3(point.x,h.paving_height(point,id),point.z)
 			# Damage is distributed along the contact line. A second load can
 			# take out an already weakened span.
-			for i in 18:
-				if h.structure_model.erode(h.sections[id],c,1.52):
-					h.remove_section(id,c,Vector3.UP,true)
-					break
+			if h.structure_model.erode(h.sections[id],c,1.52,18):
+				h.remove_section(id,c,Vector3.UP,true)
 		fx.shower(point,Vector3.UP,false)
 		fx.splinter(point,Vector3.UP,31,false,false)
 	carrier.queue_free()

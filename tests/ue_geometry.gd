@@ -24,7 +24,7 @@ func check(ok:bool,what:String):
 		failures+=1
 		push_error(what)
 
-func frame(reset=false):
+func frame(reset=false,movement=false):
 	if reset:
 		defs.clear()
 		vertices.clear()
@@ -37,7 +37,8 @@ func frame(reset=false):
 		poses.clear()
 	var b=StreamPeerBuffer.new()
 	var t=Time.get_ticks_usec()
-	geometry.append_frame(game,b,reset)
+	if movement: geometry.append_movement(b)
+	else: geometry.append_frame(game,b,reset)
 	var duration=Time.get_ticks_usec()-t
 	b.seek(0)
 	ops.clear()
@@ -151,7 +152,7 @@ func check_resting():
 	game.add_child(body)
 	var id=piece.get_instance_id()
 	frame()
-	check(frame()==0 and geometry.resting.has(id),"retain frozen loose piece")
+	check(frame()==0 and geometry.resting.has(id) and not geometry.tracked.has(id),"park frozen piece outside active traversal")
 	piece.hide()
 	frame()
 	check(ops.has(6) and not geometry.pinned.has(piece.mesh),"hide retained piece")
@@ -161,7 +162,24 @@ func check_resting():
 	body.wake()
 	body.position.x+=1.
 	frame()
-	check(ops.has(3) and not geometry.resting.has(id),"update waking piece")
+	check(ops.has(3) and not geometry.resting.has(id) and geometry.tracked.has(id),"update waking piece")
+	body.position.z+=.5
+	frame(false,true)
+	check(ops.size()==1 and ops.has(3),"physics pose without a scene rebuild")
+	check(frame()==0,"full packet reuses the transmitted pose")
+	body.sleeping=true
+	frame()
+	check(geometry.resting.has(id) and not geometry.tracked.has(id),"park a sleeping Jolt island")
+	# A property assignment alone does not raise Jolt's wake signal.
+	body.sleeping=false
+	body.sleeping_state_changed.emit()
+	body.position.x+=.25
+	frame()
+	check(ops.size()==1 and ops.has(3) and not geometry.resting.has(id),"Jolt wake reuses the placement")
+	piece.hide()
+	body.position.z+=.5
+	check(frame(false,true)==0,"hidden piece waits for a full packet")
+	piece.show()
 	body.freeze=true
 	frame()
 	var mask=game.camera.cull_mask
@@ -172,9 +190,29 @@ func check_resting():
 	frame(true)
 	frame()
 	check(geometry.resting.has(id),"retain after camera reset")
+	check(not geometry.movers.has(geometry.resting[id][0]),"resting pieces leave movement packets")
 	body.free()
 	frame()
-	check(ops.has(6) and not geometry.resting.has(id),"remove retained piece")
+	check(ops.has(6) and not geometry.resting.has(id) and not geometry.sleeping_nodes.has(id),"remove retained piece")
+
+func check_dense():
+	var node=MultiMeshInstance3D.new()
+	var batch=preload("res://src/ue_multimesh.gd").new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.mesh=BoxMesh.new()
+	batch.instance_count=64
+	batch.dense=true
+	node.multimesh=batch
+	node.material_override=StandardMaterial3D.new()
+	game.add_child(node)
+	for pass_id in 3:
+		for i in 64: batch.set_pose(i,Transform3D(Basis.IDENTITY,Vector3(i,pass_id,0)))
+		check(batch.dirty.is_empty() and batch.rewritten,"dense poses do not allocate sparse entries")
+		frame()
+		check(ops.has(2) and not ops.has(4) and not batch.rewritten,"dense poses sent as a single packed update")
+		check(frame()==0,"no repeated dense update on pause")
+	node.free()
+	frame()
 
 func check_resize():
 	var node=MultiMeshInstance3D.new()
@@ -205,6 +243,7 @@ func check_lighting():
 	var saved=game.records.settings.duplicate(true)
 	var old_gi=game.indirect
 	check(link.rays==0 and link.reflections==0 and not link.photo_paths,"new renderer defaults")
+	check(game.auto_fps==(60 if OS.has_feature("windows") else 30),"platform resolution target")
 	game.indirect=3
 	link.load_lighting(game,{})
 	check(game.indirect==2 and link.photo_paths,"migrate photo paths separately from Lumen")
@@ -232,7 +271,8 @@ func check_lighting():
 		link.buf.clear()
 		ui.emit_hud()
 		var payload=link.buf.data_array.hex_encode()
-		for label in [game.tr("OPT_UE_RT"),game.tr("OPT_MIRROR"),game.tr("OPT_PATHS"),link.active_lighting(),link.active_reflections()]:
+		for label in [game.tr("OPT_UE_RT"),game.tr("OPT_MIRROR"),game.tr("OPT_PATHS"),game.tr("TIP_RES")%game.auto_fps,
+				link.active_lighting(),link.active_reflections()]:
 			check(label.to_utf8_buffer().hex_encode() in payload,"renderer option %s in %s"%[label,language])
 		ui.command("back")
 	game.languages.select(previous)
@@ -262,6 +302,7 @@ func stage():
 	check(frame()==0,"stationary frame should be empty")
 	check_resize()
 	check_resting()
+	check_dense()
 	game.photo.begin()
 	frame()
 	check(not flags.values().any(func(f):return f&1) and poses.size()>=2,"photo mode shows avatar without first-person draws")
@@ -270,8 +311,9 @@ func stage():
 	check(flags.values().any(func(f):return f&1),"first person should resume")
 	var old=poses.duplicate()
 	actor.rig.skin.get_parent().set_bone_pose_rotation(0,Quaternion(Vector3.UP,.42))
-	frame()
-	check(poses!=old and not ops.has(1),"actor palette update")
+	frame(false,true)
+	check(poses!=old and ops.has(5) and not ops.has(1),"actor palette in a movement packet")
+	check(frame()==0,"full packet reuses the transmitted palette")
 	var selected
 	for n in game.find_children("*","MultiMeshInstance3D",true,false):
 		if not geometry.instances.has(n.get_instance_id()): continue

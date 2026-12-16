@@ -33,19 +33,26 @@ constexpr float ReferenceAspect = 16.f / 9.f;
 
 // Only change project defaults while the packaged game owns the viewport.
 // Preserve settings from device profiles and higher priority console overrides.
-struct FLightingOverride
+template<typename T>
+struct TLightingOverride
 {
     IConsoleVariable* Var;
-    int32 Initial;
-    explicit FLightingOverride(const TCHAR* Name)
-        : Var(IConsoleManager::Get().FindConsoleVariable(Name)), Initial(Var ? Var->GetInt() : 0) {}
-    void Apply(bool Override, int32 Value)
+    T Initial;
+    T Current() const
     {
-        const int32 Target = Override ? Value : Initial;
-        if (Var && Var->GetInt() != Target && (Var->GetFlags() & ECVF_SetByMask) <= ECVF_SetByCode)
+        if constexpr (std::is_same_v<T, float>) return Var->GetFloat();
+        else return Var->GetInt();
+    }
+    explicit TLightingOverride(const TCHAR* Name)
+        : Var(IConsoleManager::Get().FindConsoleVariable(Name)), Initial(Var ? Current() : T{}) {}
+    void Apply(bool Override, T Value)
+    {
+        const T Target = Override ? Value : Initial;
+        if (Var && Current() != Target && (Var->GetFlags() & ECVF_SetByMask) <= ECVF_SetByCode)
             Var->Set(Target, ECVF_SetByCode);
     }
 };
+using FLightingOverride = TLightingOverride<int32>;
 
 bool LightingEnabled(const IConsoleVariable* Var)
 {
@@ -200,6 +207,8 @@ struct FInsuranceSession
     FLightingOverride Checkerboard{TEXT("r.Lumen.Reflections.DownsampleCheckerboard")};
     FLightingOverride History{TEXT("r.TSR.History.ScreenPercentage")};
     FLightingOverride Radiance{TEXT("r.Lumen.Reflections.RadianceCache")};
+    TLightingOverride<float> RoughDistance{TEXT("r.Lumen.Reflections.RadianceCache.MinTraceDistance")};
+    TLightingOverride<float> GlossDistance{TEXT("r.Lumen.Reflections.RadianceCache.MaxTraceDistance")};
     FLightingOverride HitLighting{TEXT("r.Lumen.HardwareRayTracing.LightingMode")};
     int32 LightingStatus = -1;
     bool Done = false;
@@ -247,6 +256,8 @@ struct FInsuranceSession
             Checkerboard.Apply(false, 0);
             History.Apply(false, 0);
             Radiance.Apply(false, 0);
+            RoughDistance.Apply(false, 0.f);
+            GlossDistance.Apply(false, 0.f);
             HitLighting.Apply(false, 0);
         }
         if (auto* Viewport = Player.GetWorld()->GetGameViewport())
@@ -523,15 +534,23 @@ struct FInsuranceSession
             Camera->PostProcessSettings.bOverride_bMegaLights = true;
             Camera->PostProcessSettings.bMegaLights = Mega;
             Shadows.Apply(Off, 0);
-            LightSamples.Apply(Mega, 1);
+            // At dual UHD the 2x1 pattern still traces more than four
+            // million cells at 77%. Use UE's 2x2 MegaLights default here.
+            const bool Wide = OutputPixels >= 2.f * 3840.f * 2160.f;
+            LightSamples.Apply(Mega, Wide ? 2 : 1);
             // At 7680 x 2160 the previous 200% TSR history alone held 66M
             // pixels. Keep output-sized history for High on very large displays.
-            const bool Wide = OutputPixels >= 2.f * 3840.f * 2160.f;
             History.Apply(Wide && Quality == 2 && Mode != 1 && !Photo, 100);
             // Keep the full hit lighting path unless Surface Cache was chosen.
             // Reuse screen probe radiance for distant, rough reflections.
             HitLighting.Apply(UseCache, 0);
             Radiance.Apply(Mega && MirrorLumen, 1);
+            // In these rooms the default 10–50 m reaches across most of
+            // the building. For Auto, reuse probe lighting beyond 1.8–16 m
+            // according to roughness. Mirror-like rays still trace in full.
+            const bool LocalReflections = Mega && MirrorLumen && Lumen && Mirror == 0;
+            RoughDistance.Apply(LocalReflections, 180.f);
+            GlossDistance.Apply(LocalReflections, 1600.f);
             Reflections.Apply(Mega && MirrorLumen, 2);
             Checkerboard.Apply(Mega && MirrorLumen, !Wide && Pixels < 3840.f * 2160.f ? 1 : 0);
         }
@@ -548,9 +567,43 @@ struct FInsuranceSession
         }
     }
 
+    void ApplyView(const FTransform& Pose, float Fov)
+    {
+        View.Pose = Pose;
+        View.Apply(Eye, ViewRoot);
+        // MaintainYFOV applies the viewport aspect once, even during a resize.
+        // Using W/H here as well would halve the on-screen height at 32:9.
+        Eye->GetCameraComponent()->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
+            FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*ReferenceAspect)));
+    }
+
+    bool ReceiveMovement(FSceneReader& Reader)
+    {
+        if (!Geometry || State != TEXT("live")) return false;
+        const FTransform Pose = Reader.Transform();
+        if (!View.Feedback(Reader)) return false;
+        const float Fov = Reader.F32();
+        if (!Reader.Good() || Fov <= 0.f || Fov > 170.f) return false;
+        int32 Changes = 0;
+        while (Reader.Good())
+        {
+            const uint8 Op = Reader.U8();
+            if (!Op) break;
+            if ((Op != 3 && Op != 5) || !Geometry->Read(Op, Reader)) return false;
+            ++Changes;
+        }
+        if (!Reader.Good()) return false;
+        ApplyView(Pose, Fov);
+        // No scene ACK, light expiry, overlay reset or frame review here.
+        UE_LOG(LogTemp, Verbose, TEXT("Uninsurable movement %d changes after scene %d"), Changes, Frames);
+        return true;
+    }
+
     bool Receive(FSceneReader& Reader)
     {
-        const uint8 Flags=Reader.U8(), Map=Reader.U8(), Quality=Reader.U8(), Indirect=Reader.U8();
+        const uint8 Flags=Reader.U8();
+        if (Flags == 255) return ReceiveMovement(Reader);
+        const uint8 Map=Reader.U8(), Quality=Reader.U8(), Indirect=Reader.U8();
         const float Percentage = Reader.F32();
         const FString NewState = Reader.Str();
         const FTransform Pose = Reader.Transform();
@@ -592,13 +645,8 @@ struct FInsuranceSession
         Player.GetViewportSize(W,H);
         if ((Flags & 1) || !Counts[23] || State != TEXT("live")) View.Pending.Reset();
         if (!Counts[23]) View.Gain = 0.f;
-        View.Pose = Pose;
-        View.Apply(Eye, ViewRoot);
+        ApplyView(Pose, Fov);
         UCameraComponent* Camera = Eye->GetCameraComponent();
-        // MaintainYFOV applies the viewport aspect once, even during a resize.
-        // Using W/H here as well would halve the on-screen height at 32:9.
-        Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
-            FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*ReferenceAspect)));
         Lighting(Camera, Map, Quality, Flags, Indirect, Hurt, Speed, NewState==TEXT("photo"),
             float(W)*H*Percentage*Percentage, float(W)*H);
         if (Percentage != Scale)

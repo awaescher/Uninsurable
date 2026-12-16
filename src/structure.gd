@@ -95,7 +95,7 @@ func apply_hit(h,s,pos,n,energy,scatter,fracture_style,source_dir,part_index):
 	return false
 
 # Surface wear of walls and slabs. Posts use the actual grid exclusively.
-func erode(s,pos,wear):
+func erode(s,pos,wear,hits:int=1):
 	if s.kind=="pillar": return s.get("severed",false)
 	var q=(s.body.to_local(pos)/s.size+Vector3.ONE*.5).clampf(0.,.9999)
 	var band=0
@@ -106,25 +106,33 @@ func erode(s,pos,wear):
 		var cells=PackedFloat32Array()
 		cells.resize(N*N)
 		s.slices[band]=cells
-	var plane=s.slices[band]
-	var nearest=-1
-	var distance=INF
-	var loss=0.
+	var plane:PackedFloat32Array=s.slices[band]
+	var resistance:float={"floor":1.27,"roof":3.25,"bay":1.62,"wall":1.55,"lift":1.46}[s.kind]
+	var site:Vector2=uv*N
+	# All contacts along one shaft impact hit the same location. Keep the
+	# original summation and tie order, but project the grid just once.
+	var distances:=PackedFloat64Array()
+	distances.resize(N*N)
 	for i in N*N:
-		var center=Vector2(i%N+.5,floori(i/float(N))+.5)
-		var d=center.distance_squared_to(uv*N)
-		if plane[i]<.999 and d<distance:
-			distance=d
-			nearest=i
-		loss+=plane[i]
-	if nearest<0: return true
-	var resistance={"floor":1.27,"roof":3.25,"bay":1.62,"wall":1.55,"lift":1.46}[s.kind]
-	var delta=minf(1.-plane[nearest],wear/(resistance*(1.+distance*.022)))
-	plane[nearest]+=delta
-	loss+=delta
-	var fraction=1.-loss/float(N*N)
-	s.integrity=minf(s.get("integrity",1.),fraction)
-	return fraction<(.33 if s.kind in ["roof","floor"] else .47)
+		distances[i]=Vector2(i%N+.5,floori(i/float(N))+.5).distance_squared_to(site)
+	var limit:=.33 if s.kind in ["roof","floor"] else .47
+	for contact in hits:
+		var nearest:=-1
+		var distance:=INF
+		var loss:=0.
+		for i in N*N:
+			if plane[i]<.999 and distances[i]<distance:
+				distance=distances[i]
+				nearest=i
+			loss+=plane[i]
+		if nearest<0: return true
+		var delta:=minf(1.-plane[nearest],wear/(resistance*(1.+distance*.022)))
+		plane[nearest]+=delta
+		loss+=delta
+		var fraction:=1.-loss/float(N*N)
+		s.integrity=minf(s.get("integrity",1.),fraction)
+		if fraction<limit: return true
+	return false
 
 func shock(s):
 	# A second event or pre-existing critical damage can finish a weakened post.

@@ -438,10 +438,10 @@ func window_view(eye,target):
 		ignore.append(ray.rid)
 	return false
 
-func floor_below(p):
+func floor_below(p:Vector3)->int:
 	return floor_ids.get(Vector2i(floori(p.x/1.6),floori(p.z/1.6)),-1)
 
-func paving_height(p,key):
+func paving_height(p:Vector3,key:int)->float:
 	if not sections.has(key): return -.09
 	var tile=sections[key]
 	if tile.get("wet",false): return -spa.BASIN

@@ -1,5 +1,23 @@
 # Uninsurable · Build log
 
+## 0.9.34 · Faster fracture and lighting on Windows
+
+Godot and Unreal share a parallel cut pass for damaged panels. Indexed faces keep the original triangle order, wear and collision hulls. Repeated impacts reuse the same floor or wall grid. Godot submits larger groups of opaque shards. Unreal keeps sleeping debris in place until Jolt wakes it. On Windows at dual UHD or above, High with automatic ray tracing uses Unreal's 2×2 MegaLights sampling pattern. Lumen settings, explicit tracing modes, photo mode, resolution choices and fragment limits are unchanged.
+
+Checks cover 192 comparisons with the previous fracture code, grouped fragments, repeated wear, sleep and wake, the seven maps, localized menus, input, photo mode and alternating Windows performance runs. The lighting pattern may change fine shadow noise. Simultaneous collapses can still stall the simulation. The experimental Godot render thread and separate physics thread failed shutdown or collision checks and remain disabled. Physical input, macOS and Linux remain unverified.
+
+## 0.9.33 · Smoother motion through collapses in Unreal
+
+On Windows, Unreal receives camera, character and debris poses from intermediate physics ticks during heavy destruction. Up to three small packets can travel between complete scene updates. Collision, damage and the physics rate remain shared with Godot. High with automatic ray tracing and reflections uses Lumen's radiance cache sooner for distant rough reflections. Explicit Lumen, Ultra and photo mode keep their previous tracing distances. Unreal's automatic 3D resolution now targets 60 FPS on Windows. The ten language catalogs display the active target. Fixed resolution choices and standalone Godot's target remain unchanged.
+
+Checks cover alternating Windows runs, repeated collapses and a fixed column replay, pose updates, room changes, mouse input, photo mode and the localized menus. Pose packets cannot introduce new meshes or damage before the next scene update. Automatic scaling can choose a lower internal resolution and cached reflections may differ on rough surfaces. Physical input, macOS and Linux remain unverified.
+
+## 0.9.32 · Faster updates during column collapses
+
+The Windows builds use a seven-worker pool for the shared simulation. Debris processes contact data with typed vectors and reuses body properties. Flying chips keep their material and batch information throughout flight. Fresh stone breaks share vertices across triangles and preserve the original collision hulls. The Unreal simulation packs dense effects together and removes settled pieces from its active traversal until they wake or change visibility. Lighting, resolution choices and debris limits are unchanged.
+
+Checks include alternating Windows runs with repeated collapses, a fixed column replay, seven maps, ten languages, input and photo mode. A comparison of 156 fresh cuts matched triangle order, vertex attributes and collision points. Tests exercise mixed fragment pages in motion and at rest. The most severe simultaneous collapses still update the world less often than Unreal draws the scene. The Windows performance results apply to the test PC. Physical input, macOS and Linux remain unverified.
+
 ## 0.9.31 · Local camera movement and stone spray in Unreal
 
 The Unreal camera responds to mouse motion between simulation packets. Each update confirms the motion already included in the shared pose. Unreal also animates short-lived stone spray from compact emitter data. Godot retains the game simulation, collision bodies, damage and persistent debris. The standalone game keeps its previous controls and rendering.
