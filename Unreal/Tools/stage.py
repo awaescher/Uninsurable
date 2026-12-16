@@ -35,9 +35,9 @@ def adapt(project):
         ("get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN",
          "Uplink.toggle_window=true"),
         ('records.read(tester)', 'records.read(tester or "--ue-review" in args)'),
-        ("sample_window((now-last_draw)*.001)", "sample_window(Uplink.frame_ms)"),
-        ('opt.get("quality",2)', 'opt.get("quality",3)'),
-        ('opt.get("scale",4)', 'opt.get("scale",5)'),
+        ("const PREVIOUS_QUALITY=2", "const PREVIOUS_QUALITY=3"),
+        ("const PREVIOUS_SCALE=4", "const PREVIOUS_SCALE=5"),
+        ("var effective=4", "var effective=0"),
         ('if not tester:\n\t\tvar warm=', 'if not tester and not Uplink.active:\n\t\tvar warm=')])
     ui = src / "ui.gd"
     replace(ui, [

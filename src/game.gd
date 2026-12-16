@@ -5,6 +5,8 @@ var mirror:SubViewport
 var mirror_cam:Camera3D
 var env:Environment
 var quality=2
+var quality_auto=true
+var ultra_over_budget=false
 var indirect=0
 var hw_query=false
 var hw_pipeline=false
@@ -126,6 +128,8 @@ const MODES=["MODE_ESCAPE","MODE_SANDBOX","MODE_HORDE"]
 const THEMES=["THEME_JADE","THEME_GOLD","THEME_EMERGENCY","THEME_MOON"]
 const DIFFICULTY=["LEVEL_CINEMA","LEVEL_INTENSE","LEVEL_EXTREME"]
 const QUALITIES=["OPT_FAST","OPT_MID","OPT_HIGH","OPT_ULTRA"]
+const PREVIOUS_QUALITY=2
+const PREVIOUS_SCALE=4
 const PLAYER=preload("res://src/player.gd")
 const SCALES=[.50,.59,.67,.77,.85,1.]
 var state="menu"
@@ -135,7 +139,7 @@ var difficulty=0
 var languages=preload("res://src/languages.gd").new()
 var bindings=preload("res://src/bindings.gd").new()
 var selection=0
-var scale_id=4
+var scale_id=AUTO
 var effective=4
 var last_draw=0
 var frame_ms=.0
@@ -144,10 +148,25 @@ var stable_windows=0
 var cooldown=.0
 const AUTO=6
 
+func load_graphics(opt):
+	# Older builds saved even untouched defaults on entering a room. Migrate
+	# just that pair, then remember explicit choices, including that same pair.
+	var old_defaults=opt.get("quality",PREVIOUS_QUALITY)==PREVIOUS_QUALITY and opt.get("scale",PREVIOUS_SCALE)==PREVIOUS_SCALE
+	quality_auto=opt.get("quality_auto",old_defaults)
+	quality=2 if quality_auto else clampi(opt.get("quality",PREVIOUS_QUALITY),0,3)
+	scale_id=AUTO if old_defaults and not opt.has("quality_auto") else clampi(opt.get("scale",AUTO),0,AUTO)
+
+func choose_quality(direction):
+	ultra_over_budget=false
+	var choice=posmod((QUALITIES.size() if quality_auto else quality)+direction,QUALITIES.size()+1)
+	quality_auto=choice==QUALITIES.size()
+	quality=2 if quality_auto else choice
+	apply_quality()
+
 # Use wall time, independent of bullet time or the duration of a physics tick.
 # Rising quality needs three consecutive fast windows. Downshift earlier.
 func sample_window(ms:float):
-	if scale_id!=AUTO: return
+	if not quality_auto and scale_id!=AUTO: return
 	frame_ms+=ms
 	measured+=1
 	cooldown=maxf(.0,cooldown-ms)
@@ -157,6 +176,19 @@ func sample_window(ms:float):
 	frame_ms=.0
 	var last=effective
 	stable_windows=stable_windows+1 if mean<21. else 0
+	# Keep full debris retention and all shadow-casting fixtures in Auto.
+	# Only try Ultra with ample headroom at the requested resolution.
+	if quality_auto:
+		if quality==3 and mean>30.8:
+			ultra_over_budget=true
+			quality=2
+			apply_quality()
+			return
+		if quality==2 and not ultra_over_budget and (scale_id!=AUTO or effective==5) and stable_windows>=3 and mean<12.:
+			quality=3
+			apply_quality()
+			return
+	if scale_id!=AUTO: return
 	if mean>30.8: effective=maxi(0,effective-(2 if mean>45. else 1))
 	elif stable_windows>=3: effective=mini(5,effective+1)
 	if effective==last: return
@@ -242,7 +274,12 @@ func initialize():
 	if "--district" in args or "--winter" in args: mode=1
 	if "--thermal" in args or "--bath" in args or "--studio-tour" in args: mode=1
 	if "--fixtures" in args or "--feel" in args or "--skim" in args or "--core" in args or "--arsenal" in args or "--ability" in args or "--studio" in args or "--contact" in args or "--echo" in args or "--piles" in args or "--debris" in args or "--flight" in args or "--response" in args: mode=1
-	quality=opt.get("quality",2)
+	load_graphics(opt)
+	if tester:
+		# Scripted captures and benchmarks retain their fixed reference profile.
+		quality_auto=false
+		quality=PREVIOUS_QUALITY
+		scale_id=PREVIOUS_SCALE
 	indirect=opt.get("indirect",0)
 	var rd=RenderingServer.get_rendering_device()
 	if rd:
@@ -250,7 +287,6 @@ func initialize():
 		hw_pipeline=rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE)
 		if tester: print("GPU ",rd.get_device_name()," / Ray Query ",hw_query," / RT Pipeline ",hw_pipeline)
 	retention=opt.get("retention",1)
-	scale_id=clampi(opt.get("scale",4),0,AUTO)
 	sensitivity=opt.get("sensitivity",.0022)
 	vibration=opt.get("vibration",true)
 	full_feedback=opt.get("full_feedback",true)
@@ -267,7 +303,9 @@ func initialize():
 	if "--blue" in args: theme=3
 	for a in args:
 		if a.begins_with("--gi="): indirect=clampi(int(a.trim_prefix("--gi=")),0,3)
-		if a.begins_with("--quality="): quality=int(a.trim_prefix("--quality="))
+		if a.begins_with("--quality="):
+			quality_auto=false
+			quality=clampi(int(a.trim_prefix("--quality=")),0,3)
 		if a.begins_with("--scale="): scale_id=clampi(int(a.trim_prefix("--scale=")),0,AUTO)
 		if a=="--auto-scale": scale_id=AUTO
 		if tester and a.begins_with("--slot="): selection=clampi(int(a.trim_prefix("--slot=")),0,PLAYER.NAMES.size()-1)
@@ -320,6 +358,7 @@ func apply_quality():
 	update_retention()
 	if scale_id!=AUTO: effective=scale_id
 	frame_ms=0.
+	cooldown=0.
 	last_draw=0
 	stable_windows=0
 	measured=0
@@ -365,7 +404,7 @@ func menu_view(dt):
 	reflect()
 
 func save_options():
-	records.settings={"language":languages.preference,"full_feedback":full_feedback,"indirect":indirect,"keys":bindings.keys.duplicate(),"voices":sound.voices.gain,"retention":retention,"quality":quality,"scale":scale_id,"sensitivity":sensitivity,"shake":shake,"vibration":vibration,"music":sound.music,"output":sound.output,"difficulty":difficulty}
+	records.settings={"language":languages.preference,"full_feedback":full_feedback,"indirect":indirect,"keys":bindings.keys.duplicate(),"voices":sound.voices.gain,"retention":retention,"quality":quality,"quality_auto":quality_auto,"scale":scale_id,"sensitivity":sensitivity,"shake":shake,"vibration":vibration,"music":sound.music,"output":sound.output,"difficulty":difficulty}
 	records.write()
 
 func clean():
@@ -748,7 +787,7 @@ func _physics_process(dt):
 
 var fallen=[]
 func _process(dt):
-	if scale_id==AUTO and state=="live":
+	if (scale_id==AUTO or quality_auto) and state in ["menu","live"] and DisplayServer.get_name()!="headless":
 		var now=Time.get_ticks_usec()
 		if last_draw!=0 and now-last_draw<450000: sample_window((now-last_draw)*.001)
 		last_draw=now

@@ -178,6 +178,7 @@ func preferences():
 	var g=game
 	var labels=[tr("OPT_QUALITY"),tr("OPT_RES"),tr("OPT_FULL"),tr("OPT_SENS"),tr("OPT_SHAKE"),tr("OPT_VOLUME"),tr("OPT_VOICES"),tr("OPT_MUSIC"),tr("OPT_VIBRATION"),tr("OPT_TRACES"),tr("OPT_GI"),tr("OPT_HITS")]
 	var values=[tr(g.QUALITIES[g.quality]),(tr("OPT_AUTO")+" · 30 FPS" if g.scale_id==g.AUTO else str(roundi(g.SCALES[g.effective]*100))+" %"), tr("OPT_ON") if get_window().mode==Window.MODE_FULLSCREEN else tr("OPT_OFF"),"%d"%roundi(g.sensitivity*10000),"%d %%"%roundi(g.shake*100),"%d %%"%roundi(g.sound.output*100),"%d %%"%roundi(g.sound.voices.gain*100),tr("OPT_ON") if g.sound.music else tr("OPT_OFF"),tr("OPT_ON") if g.vibration else tr("OPT_OFF"),[tr("OPT_LIMIT"),tr("OPT_AUTO"),tr("OPT_ALL")][g.retention],[tr("OPT_AUTO"),tr("OPT_STANDARD"),tr("OPT_RAYS"),tr("OPT_PATHS")][g.indirect],tr("OPT_STRONG") if g.full_feedback else tr("OPT_SUBTLE")]
+	if g.quality_auto: values[0]=tr("OPT_AUTO")+" · "+values[0]
 	for i in labels.size():
 		option(labels[i],values[i],["quality","scale","window","sens","shake","volume","voices","music","vibration","retention","indirect","feedback"][i],176+i*58,85,541)
 	box(697,202,screen_size.x-784,657,Color("071312d9"))
@@ -484,8 +485,7 @@ func command(id):
 			g.indirect=posmod(g.indirect+amount,4)
 			g.apply_quality()
 		"quality-","quality+":
-			g.quality=posmod(g.quality+amount,4)
-			g.apply_quality()
+			g.choose_quality(amount)
 		"scale-","scale+":
 			g.scale_id=posmod(g.scale_id+amount,7)
 			g.apply_quality()
