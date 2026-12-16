@@ -1,8 +1,8 @@
 extends Node3D
 ## A single steel prop goes from the hand to the flight path and the wall.
 ## Only the final wall contact constrains a joint.
-const SPEED=21.
-const REST=Vector3(0.,.115,.442)
+const SPEED=21.*3.5
+const REST=Vector3(0.,.056,.442)
 const LENGTH=.50
 const RADIUS=.025
 static var steel
@@ -79,7 +79,7 @@ static func dress(model):
 	for key in ["Carrier","Token0","Token1","Token2","Token3","Token4"]:
 		model.find_child(key,true,false).free()
 	var bed=BoxMesh.new()
-	bed.size=Vector3(.013,.032,.47)
+	bed.size=Vector3(.013,.053,.47)
 	var metal=StandardMaterial3D.new()
 	metal.albedo_color=Color("18384a")
 	metal.metallic=.68
@@ -96,7 +96,7 @@ static func dress(model):
 		for shape in [bed,trim]:
 			var rail=MeshInstance3D.new()
 			rail.mesh=shape
-			rail.position=Vector3(.031*sign_x,.094 if shape==bed else .111,.421)
+			rail.position=Vector3(.031*sign_x,REST.y+(-.021 if shape==bed else .006),.421)
 			model.add_child(rail)
 	var bolt=MeshInstance3D.new()
 	bolt.name="SteelBolt"
@@ -105,11 +105,11 @@ static func dress(model):
 	bolt.position=REST
 	model.add_child(bolt)
 	for label in ["AimPlane","AimTip"]:
-		model.find_child(label,true,false).position.y=.152
+		model.find_child(label,true,false).position.y=REST.y+.037
 
-# The moving bolt never pulls a joint. Give the connected pose one
-# bounded push, leaving all collision and joint limits to Jolt.
-const CARRY_SPEED=6.45
+# Sweep the connected pose as one unit for the impact, then let
+# Jolt handle the hanging pose or the unsupported fall.
+const CARRY_SPEED=6.45*3.5
 const CARRY_RANGE=4.15
 const SETBACK=.145
 
@@ -128,7 +128,7 @@ func catch_body(s,hit):
 	s.pin={"actor":a,"bone":bone,"start":hit.position,"local":body.to_local(hit.position+s.v*inset),"moving":false}
 	for record in a.rig.dynamics.values():
 		var rb=record[0]
-		rb.sleeping=false
+		rb.freeze=true
 		rb.linear_velocity=Vector3.ZERO
 		rb.angular_velocity=Vector3.ZERO
 
@@ -150,43 +150,80 @@ func clearance(rig,axis):
 	probe.collision_mask=1|4
 	var room=CARRY_RANGE
 	for key in rig.dynamics:
-		# Feet can slide over floor joints. Sweep from the shins up.
-		if key.begins_with("Foot"): continue
+		# Allow shoes to skim over floor seams.
 		var shape=rig.dynamics[key][0].get_child(0)
 		probe.shape=shape.shape
 		probe.transform=shape.global_transform
+		if key.begins_with("Foot"): probe.transform.origin.y+=.08
 		probe.motion=axis*room
-		if key.begins_with("Knee"):
-			# Let legs bend against the floor when looking down.
+		if key.begins_with("Knee") or key.begins_with("Foot"):
 			probe.motion.y=maxf(0.,probe.motion.y)
 		room*=space.cast_motion(probe)[0]
 		if room<.01: break
 	return room
 
-func carry(s,dt):
+# When a downward impact brings the hips closer to the floor, flex the
+# knees instead of pushing the feet through the floor. Use the same joint
+# pivots as Jolt so reactivating the ragdoll does not stretch either link.
+func flex_legs(rig,direction):
+	for side in ["L","R"]:
+		var thigh=rig.dynamics["Thigh"+side]
+		var shin=rig.dynamics["Knee"+side]
+		var foot=rig.dynamics["Foot"+side]
+		var shoe=foot[0]
+		var floor_hit=get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(shoe.global_position+Vector3.UP*.52,shoe.global_position-Vector3.UP*.09,1))
+		if floor_hit.is_empty(): continue
+		var lift=floor_hit.position.y+.082-shoe.global_position.y
+		if lift<=0.: continue
+		var hip=thigh[0].to_global(-thigh[1])
+		var knee=shin[0].to_global(-shin[1])
+		var ankle=shoe.to_global(-foot[1])
+		var upper=knee-hip
+		var lower=ankle-knee
+		var goal=ankle+(Vector3.UP-direction.slide(Vector3.UP)*1.75)*lift
+		var axis=hip.direction_to(goal)
+		var d=clampf(hip.distance_to(goal),.36,upper.length()+lower.length()-.001)
+		var along=(upper.length_squared()-lower.length_squared()+d*d)/(2.*d)
+		var bend=rig.root.global_basis.z.slide(axis).normalized()
+		var mid=hip+axis*along+bend*sqrt(maxf(0.,upper.length_squared()-along*along))
+		goal=hip+axis*d
+		turn_link(thigh,hip,upper,mid-hip)
+		turn_link(shin,mid,lower,goal-mid)
+		shoe.global_position+=goal-ankle
+
+func turn_link(record,start,previous,next):
+	var rb=record[0]
+	var frame=Basis(Quaternion(previous.normalized(),next.normalized()))*rb.global_basis
+	rb.global_transform=Transform3D(frame,start+frame*record[1])
+
+func carry(s):
 	var pin=s.pin
+	var a=pin.actor
+	if is_instance_valid(a) and a.rig.cuts.is_empty():
+		if not pin.moving:
+			pin.moving=true
+			pin.room=maxf(0.,clearance(a.rig,s.v)-.025)
+			pin.distance=0.
+		var distance=clampf(pin.start.distance_to(s.p)-SETBACK,0.,pin.room)
+		var shift=s.v*(distance-pin.distance)
+		if distance>pin.distance:
+			for record in a.rig.dynamics.values():
+				record[0].global_position+=shift
+			if shift.y<0.: flex_legs(a.rig,s.v)
+			pin.distance=distance
 	if not in_reach(pin,s):
 		release_pin(pin)
+		# Only carry momentum into a free fall if the sweep was clear.
+		if is_instance_valid(a) and pin.get("room",0.)>=CARRY_RANGE-.03 and pin.distance>=pin.room:
+			for record in a.rig.dynamics.values(): record[0].linear_velocity=s.v*2.8
 		s.erase("pin")
-		return
-	if pin.get("stopped",false) or pin.start.distance_to(s.p)<SETBACK: return
-	if not pin.moving: pin.room=clearance(pin.actor.rig,s.v)
-	var progress=(contact(pin)-pin.start).dot(s.v)
-	if pin.room-progress<CARRY_SPEED*dt+.027:
-		pin.stopped=true
-		brake(pin,.65)
-		return
-	if pin.moving: return
-	pin.moving=true
-	for record in pin.actor.rig.dynamics.values():
-		var rb=record[0]
-		rb.gravity_scale=.065
-		rb.linear_velocity=s.v*CARRY_SPEED+Vector3.UP*.17
 
 func brake(pin,limit):
 	if not is_instance_valid(pin.actor): return
 	for record in pin.actor.rig.dynamics.values():
 		var rb=record[0]
+		rb.freeze=false
 		rb.gravity_scale=1.
 		rb.linear_velocity=rb.linear_velocity.limit_length(limit)
 		rb.angular_velocity=rb.angular_velocity.limit_length(2.)

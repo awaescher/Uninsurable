@@ -2266,7 +2266,7 @@ func flight_test(g,n):
 				f.update(.002,.002/p.SLOW_RATE)
 				if slot==p.DORN:
 					var point=shot.body.transform*(Vector3.UP*f.stakes.LENGTH*.5)
-					ok=ok and absf(shot.distance-.042)<.00001 and point.distance_to(shot.p)<.00001
+					ok=ok and absf(shot.distance-.147)<.00001 and point.distance_to(shot.p)<.00001
 				else:
 					ok=ok and absf(shot.distance-.1512)<.00001 and shot.body.position.distance_to(shot.p)<.00001
 				var line=shot.trail.transform

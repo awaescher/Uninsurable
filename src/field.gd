@@ -390,6 +390,7 @@ func advance(s,travel):
 			if s.power<.4: return "done"
 			var rim=not s.get("corner",false) and s.style!="fine"
 			if s.style=="stake":
+				if s.has("pin"): stakes.carry(s)
 				if not stakes.hit_wall(g,s,h,rim) and g.hall.sections.has(id): stakes.lodge(s,h,id)
 				return "done"
 			var passage=g.hall.surface_hit(h,s.power,s.scatter,style,-s.v,rim)
@@ -437,7 +438,7 @@ func update(dt,real):
 		if stake: travel=flight_dt*(stakes.CARRY_SPEED if s.has("pin") else stakes.SPEED)
 		var result=advance(s,travel if stake or active or g.player.slow else RANGE)
 		if s.has("pin"):
-			if result=="air": stakes.carry(s,flight_dt)
+			if result=="air": stakes.carry(s)
 			else: stakes.release_pin(s.pin)
 		if result!="air":
 			if result!="held": dispose(s)

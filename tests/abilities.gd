@@ -118,6 +118,7 @@ func stake():
 	await step(33)
 	var bolt=p.action.bolt
 	expect(p.equip==p.DORN and bolt.visible and bolt.mesh.get_aabb().size.is_equal_approx(Vector3(.05,.5,.05)),"visible steel bolt")
+	expect(bolt.position.y<.07 and bolt.position.y>.03,"seated below the shroud")
 	p.fire()
 	expect(p.ammo[p.DORN]==0 and is_equal_approx(p.reload_time,p.ADLER_RELOAD*2.),"single shot and double reload")
 	await step(20)
@@ -173,6 +174,31 @@ func stake():
 	g.field.launch(start,Vector3.BACK,g.player.POWER[g.player.ADLER],false,0.,false,"cleave")
 	expect(g.hall.sections[id].slices[0]==wear,"DORN preserves Adler wall damage after carrying an actor")
 
+func angled_impact(slow):
+	g.start()
+	var p=g.player
+	p.position=Vector3(.8,.05,16.05)
+	p.yaw=PI
+	p.key(g.bindings.action(KEY_MINUS))
+	var a=g.spawn(0,Vector3(.8,.05,17.65))
+	a.speed=0.
+	a.cooldown=40.
+	await step(34)
+	var sk=a.rig.skeleton
+	var point=sk.global_transform*sk.get_bone_global_pose(a.rig.id.Chest).origin+Vector3.UP*.09
+	var dir=g.camera.position.direction_to(point)
+	p.pitch=asin(dir.y)
+	p.yaw=atan2(-dir.x,-dir.z)
+	p.always_on=slow
+	await step(2)
+	p.queued_fire=true
+	await step(260 if slow else 42)
+	expect(a.dead and a.pins==1 and p.shots==1 and g.field.stakes.anchors.size()==1,"downward contact holds, slow="+str(slow))
+	for side in ["L","R"]:
+		var shoe=a.rig.dynamics["Foot"+side][0]
+		var floor_hit=g.ray(shoe.global_position+Vector3.UP*.43,shoe.global_position-Vector3.UP*.62,1)
+		expect(not shoe.freeze and not floor_hit.is_empty() and shoe.global_position.y>floor_hit.position.y+.02,"feet clear floor after carry "+side)
+
 func concurrent_contacts():
 	var a=g.spawn(0,Vector3(.4,.04,5.))
 	for key in ["UpperArmL","ThighR","ElbowR","Head","Head"]:
@@ -194,6 +220,8 @@ func run():
 	await pulse()
 	await stake()
 	await concurrent_contacts()
+	await angled_impact(false)
+	await angled_impact(true)
 	if not failed: print("ABILITIES OK ",count," checks")
 	g.exit_code=1 if failed else 0
 	g.shutdown()

@@ -41,14 +41,16 @@ func impact(bone,at,obstacle=false,turned=false,check_hold=true):
 		col.shape=BoxShape3D.new()
 		col.shape.size=Vector3(1.2,.69,.24)
 		block.add_child(col)
-		g.hall.add_child(block)
 		block.position=Vector3(at.x,.39,at.z+.84)
+		g.hall.add_child(block)
+		await physics_frame
 	var f=g.field
 	f.launch(point,Vector3.BACK,g.player.POWER[g.player.DORN],false,0.,false,"stake")
 	var s=f.shots.back()
 	f.actor_contact(s,{"collider":a,"position":point,"bone":bone,"zone":"arms"})
 	var links=joints(rig)
 	var gap=0.
+	var peak_travel=0.
 	var max_speed=0.
 	var distance=0.
 	var origin=rig.dynamics.Pelvis[0].position
@@ -58,10 +60,15 @@ func impact(bone,at,obstacle=false,turned=false,check_hold=true):
 			gap=maxf(gap,link[0].to_global(link[1]).distance_to(link[2].to_global(link[3])))
 		for rec in rig.dynamics.values():
 			max_speed=maxf(max_speed,rec[0].linear_velocity.length())
-		distance=maxf(distance,origin.distance_to(rig.dynamics.Pelvis[0].position))
+		var travel=origin.distance_to(rig.dynamics.Pelvis[0].position)
+		peak_travel=maxf(peak_travel,travel-distance)
+		distance=maxf(distance,travel)
 	print("Pin ",bone," z ",at.z," obstacle ",obstacle," peak gap %.4f, speed %.2f, travel %.2f, pins %d"%[gap,max_speed,distance,a.pins])
 	expect(gap<.085,"joint separation "+bone)
-	expect(max_speed<13.,"no whip "+bone)
+	expect(max_speed<13. and peak_travel<.27,"no whip "+bone)
+	if not obstacle and at.z<16.35:
+		expect(peak_travel>.22,"rapid whole-body displacement "+bone)
+	if obstacle: expect(distance<1.6,"divider stops the body")
 	if not check_hold: return
 	if obstacle or at.z<10. or (bone=="WristR" and not turned):
 		expect(a.pins==0 and distance<6.,"release when blocked or too far")
