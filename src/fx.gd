@@ -1,13 +1,35 @@
 extends Node3D
 var game
-var flakes=[]
+# Material, landing behaviour and batch stay fixed for a chip's whole flight.
+# A slot count for each material replaces a full census before every draw.
+class FlightBatch:
+	var mesh:MultiMesh
+	var pending:=0
+	var drawn:=0
+
+class Flake:
+	var point:Vector3
+	var velocity:Vector3
+	var spin:Basis
+	var extent:Vector3
+	var ttl:float
+	var speed:float
+	var resting:=false
+	var key:String
+	var rock:bool
+	var retained:bool
+	var kind:int
+	var batch:FlightBatch
+
+var flights:Dictionary[String,FlightBatch]={}
+var flakes:Array[Flake]=[]
 var flake_step=0.
 var deposits=preload("res://src/deposits.gd").new()
 var pens=[]
 var smoke=[]
 var marks=[]
 var contacts=preload("res://src/contact.gd").new()
-var bodies=[]
+var bodies:Array[RigidBody3D]=[]
 var beams=[]
 var flash=[]
 var materials={}
@@ -18,7 +40,7 @@ var arcs=[]
 var arc_mesh=MultiMesh.new()
 var dust_mesh=MultiMesh.new()
 var cutting=preload("res://src/panel_cut.gd").new()
-var fragments=[]
+var fragments:Array[RigidBody3D]=[]
 var trim_draw=preload("res://src/trim_draw.gd").new()
 var shard_draw=preload("res://src/shard_draw.gd").new()
 var panel_breaks=0
@@ -90,6 +112,9 @@ func setup(owner_game):
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		shard_batches[key]=node.multimesh
+		var flight:=FlightBatch.new()
+		flight.mesh=node.multimesh
+		flights[key]=flight
 	var rubble=ShaderMaterial.new()
 	rubble.shader=preload("res://shaders/rubble.gdshader")
 	rubble.set_shader_parameter("aggregate",preload("res://art/pbr/concrete_wall_006_Diffuse.jpg"))
@@ -131,9 +156,27 @@ func puff(p,vel,sz,col,life):
 	smoke.append([cloud,vel,sz,col,life,life])
 	if smoke.size()>60: smoke.pop_front()[0].queue_free()
 
+func add_flake(p:Vector3,vel:Vector3,spin:Basis,extent:Vector3,key:String,ttl:float,speed:float):
+	var a:=Flake.new()
+	a.point=p
+	a.velocity=vel
+	a.spin=spin
+	a.extent=extent
+	a.key=key
+	a.ttl=ttl
+	a.speed=speed
+	a.rock=key=="pale" or key=="dark"
+	a.retained=key=="gold" or key=="ice" or key=="red"
+	a.kind=FALL.GLASS if key=="ice" else FALL.METAL if key=="gold" else FALL.STONE
+	a.batch=flights[key]
+	a.batch.pending+=1
+	flakes.append(a)
+
 func chunk(p,vel,extent,key,ttl=13.):
-	flakes.append([p,vel,Basis.from_euler(Vector3(randf(),randf(),randf())*6.),extent,key,ttl,randf_range(-11,11),false])
-	if not game.keep_traces and flakes.size()>1260: flakes.pop_front()
+	add_flake(p,vel,Basis.from_euler(Vector3(randf(),randf(),randf())*6.),extent,key,ttl,randf_range(-11,11))
+	if not game.keep_traces and flakes.size()>1260:
+		var old:Flake=flakes.pop_front()
+		old.batch.pending-=1
 
 func burst(p,n,blood=false):
 	for i in 12:
@@ -181,7 +224,7 @@ func concrete_fall(p,n,wear):
 		else:
 			var spin=Basis.from_euler(Vector3(gravel.randfn(0.,.18),gravel.randf()*TAU,gravel.randfn(0.,.24)))
 			# Use the same ballistic integrator for the flight, then instance in batches.
-			flakes.append([start,scatter/maxf(y,.23),spin,size,key,8.,gravel.randf_range(-6.,6.),false])
+			add_flake(start,scatter/maxf(y,.23),spin,size,key,8.,gravel.randf_range(-6.,6.))
 
 func trim():
 	deposits.clear_floor()
@@ -504,7 +547,7 @@ func metal_contact(p,n,burst_count=0):
 		chunk(p+n*.02,dir*randf_range(1.7,6.8),Vector3(.013,.012,.056),"spark",randf_range(.13,.41))
 	for i in 5:
 		chunk(p+n*.02,n*1.1+Vector3(randf()-.5,randf()-.5,randf()-.5)*3.,Vector3(.019,.011,.061),"dark")
-		flakes.back().append(FALL.METAL)
+		flakes[-1].kind=FALL.METAL
 
 func drop_part(s,a,n):
 	var frame=a[2]
@@ -801,19 +844,10 @@ func render_flakes():
 		# pending pile collision and detail work after the last chip lands.
 		deposits.update_surfaces(game.hall,dt)
 		return
-	var counts:Dictionary[String,int]={}
-	# All transforms are rewritten this frame. Size each material buffer
-	# once before filling it, never download the old GPU buffer mid-flight.
-	if flakes.size()>LIMIT:
-		for a in flakes:
-			var key:String=a[4]
-			counts[key]=counts.get(key,0)+1
-	for k in shard_batches:
-		var required:int=counts.get(k,0)
-		var batch:MultiMesh=shard_batches[k]
-		if required>batch.instance_count:
-			batch.instance_count=nearest_po2(required)
-		counts[k]=0
+	for batch:FlightBatch in flights.values():
+		if batch.pending>batch.mesh.instance_count:
+			batch.mesh.instance_count=nearest_po2(batch.pending)
+		batch.drawn=0
 	var shrink=false
 	var spin_axis:=Vector3(1,.4,.7).normalized()
 	var gravity:=dt*6.35
@@ -821,55 +855,53 @@ func render_flakes():
 	var spa=hall.spa
 	var keep:bool=game.keep_traces
 	for i in range(flakes.size()-1,-1,-1):
-		var a:Array=flakes[i]
-		var point:Vector3=a[0]
-		var velocity:Vector3=a[1]
-		var extent:Vector3=a[3]
-		var k:String=a[4]
-		var rock:=k=="pale" or k=="dark"
-		var solid:=rock or (keep and (k=="gold" or k=="ice" or k=="red"))
-		var slot:int=counts[k]
-		a[5]-=dt
-		if point.y< -3. or (not solid and (a[5]<=0. or slot>=LIMIT)):
+		var a:=flakes[i]
+		var point:=a.point
+		var velocity:=a.velocity
+		var extent:=a.extent
+		var solid:=a.rock or (keep and a.retained)
+		var batch:=a.batch
+		a.ttl-=dt
+		if point.y< -3. or (not solid and (a.ttl<=0. or batch.drawn>=LIMIT)):
+			batch.pending-=1
 			flakes[i]=null
 			shrink=true
 			continue
-		var spin:Basis=a[2]
-		if not a[7] or hall.floor_below(point)<0:
+		var spin:=a.spin
+		if not a.resting or hall.floor_below(point)<0:
 			velocity.y-=gravity
 			point+=velocity*dt
 			velocity.y-=gravity
-			spin=spin.rotated(spin_axis,dt*a[6])
+			spin=spin.rotated(spin_axis,dt*a.speed)
 			var top:=extent.y*.45
 			if spa and spa.water.wet(hall,point):
-				if rock and point.y<=-.026 and point.y-velocity.y*dt>-.026:
+				if a.rock and point.y<=-.026 and point.y-velocity.y*dt>-.026:
 					spa.water.impact(hall,point,clampf(extent.length()*2.9,.2,.79),"debris")
 				top-=spa.BASIN
 			if solid and point.y<1.6 and velocity.y<0.: top+=deposits.level(point)
 			if point.y<top and velocity.y<0. and hall.floor_below(point)>=0:
 				point.y=top
-				if rock or k=="ice" or k=="gold":
-					var kind=FALL.GLASS if k=="ice" else FALL.METAL if k=="gold" or a.size()>8 else FALL.STONE
-					game.sound.falls.record(point,kind,-velocity.y,clampf(extent.x*10.,.08,1.24))
-				if k=="red":
+				if a.rock or a.key=="ice" or a.key=="gold":
+					game.sound.falls.record(point,a.kind,-velocity.y,clampf(extent.x*10.,.08,1.24))
+				if a.key=="red":
 					velocity=Vector3.ZERO
 					extent*=Vector3(1.46,.12,1.59)
 				else:
-					velocity*=Vector3(.21,-.19,.21) if rock else Vector3(.58,-.34,.58)
+					velocity*=Vector3(.21,-.19,.21) if a.rock else Vector3(.58,-.34,.58)
 				if absf(velocity.y)<.65:
-					a[7]=true
-					spin=Basis(Vector3.UP,a[6])
-		if solid and a[7]:
-			deposits.deposit(self,point,spin,extent,k)
+					a.resting=true
+					spin=Basis(Vector3.UP,a.speed)
+		if solid and a.resting:
+			deposits.deposit(self,point,spin,extent,a.key)
+			batch.pending-=1
 			flakes[i]=null
 			shrink=true
 			continue
-		a[0]=point
-		a[1]=velocity
-		a[2]=spin
-		var mm:MultiMesh=shard_batches[k]
-		mm.set_instance_transform(slot,Transform3D(spin.scaled_local(extent),point))
-		counts[k]=slot+1
+		a.point=point
+		a.velocity=velocity
+		a.spin=spin
+		batch.mesh.set_instance_transform(batch.drawn,Transform3D(spin.scaled_local(extent),point))
+		batch.drawn+=1
 	# Compact in order once instead of shifting the whole array for every
 	# settled stone. Reverse processing keeps the established deposit order.
 	if shrink:
@@ -880,7 +912,7 @@ func render_flakes():
 			out+=1
 		flakes.resize(out)
 	deposits.update_surfaces(game.hall,dt)
-	for k in shard_batches: shard_batches[k].visible_instance_count=counts[k]
+	for batch:FlightBatch in flights.values(): batch.mesh.visible_instance_count=batch.drawn
 
 # Sub-centimetre glints ride above the finite pool of colliding fragments.
 func shower(p,n,chain):
