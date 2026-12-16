@@ -142,7 +142,31 @@ func visitor_loadout(hands,model):
 			holder.add_child(copy)
 			copy.transform=frame*source.transform
 
-func visitor_pose(field,look_pitch):
+# Local +Z is the visitor's gaze. Rotate about the hips towards the
+# actual velocity, allowing a side or backward dive while aiming forward.
+func dive(player):
+	var amount=player.dive_pose
+	var course=(player.dash_dir*player.DIVE_SPEED+player.dive_steer).normalized()
+	var along=root.global_basis.inverse()*course
+	var axis=Vector3.UP.cross(along).normalized()
+	var arc=clampf(player.dive_age/player.DIVE_TIME,0.,1.)
+	var pivot=skeleton.get_bone_pose_position(id.Pelvis)
+	skeleton.set_bone_pose_position(id.Pelvis,pivot.lerp(Vector3(0.,.5,0.),amount))
+	pose_joint(id.Pelvis,Quaternion(axis,1.31+arc*.39),amount)
+	pose_joint(id.Spine,Quaternion(axis,-.105),amount)
+	pose_joint(id.Chest,Quaternion(axis,-.09),amount)
+	# Counter the trunk tilt with the neck and eyes, not the entire spine.
+	pose_joint(id.Neck,Quaternion(axis,-.38),amount)
+	pose_joint(id.Head,Quaternion(axis,-.48)*Quaternion(Vector3.RIGHT,-player.pitch*.48),amount)
+	for side in [-1.,1.]:
+		var suffix="R" if side>0. else "L"
+		var bend=.31+.23*side*sin(arc*PI+.55)+.35*smoothstep(.72,1.,arc)
+		pose_joint(id["Thigh"+suffix],Quaternion.from_euler(Vector3(-bend*.42,0.,side*.15)),amount)
+		pose_joint(id["Knee"+suffix],Quaternion(Vector3.RIGHT,bend),amount)
+		pose_joint(id["Foot"+suffix],Quaternion(Vector3.RIGHT,.54-bend*.38),amount)
+		pose_joint(id["Toe"+suffix],Quaternion.IDENTITY,amount)
+
+func visitor_pose(field,look_pitch,extension=0.):
 	# The original visitor mesh faces local +Z, so its screen-right wrist
 	# is the one named L by the generator.
 	var raised=field.active or field.amount>.44
@@ -151,11 +175,12 @@ func visitor_pose(field,look_pitch):
 	if offhand: offhand.visible=not raised
 	skeleton.set_bone_pose_scale(id.WristL,Vector3.ONE*(.04 if raised else 1.))
 	if not raised: return
-	turn("UpperArmR",.06,-.12,-.05)
-	turn("ElbowR",-.39)
-	turn("ShoulderL",0.,.04,0.)
-	turn("UpperArmL",-1.69-look_pitch*.7,-.12,.25)
-	turn("ElbowL",-.31-look_pitch*.25,.18,-.13)
+	if extension<1.:
+		pose_joint(id.UpperArmR,Quaternion.from_euler(Vector3(.06,-.12,-.05)),1.-extension)
+		pose_joint(id.ElbowR,Quaternion(Vector3.RIGHT,-.39),1.-extension)
+		pose_joint(id.ShoulderL,Quaternion(Vector3.UP,.04),1.-extension)
+		pose_joint(id.UpperArmL,Quaternion.from_euler(Vector3(-1.69-look_pitch*.7,-.12,.25)),1.-extension)
+		pose_joint(id.ElbowL,Quaternion.from_euler(Vector3(-.31-look_pitch*.25,.18,-.13)),1.-extension)
 	var wrist=skeleton.global_transform*skeleton.get_bone_global_pose(id.WristL)
 	var basis=root.global_basis*Basis.from_euler(Vector3(-look_pitch,PI,-.13))
 	var origin=wrist.origin+basis*Vector3(-.011,.092,-.041)
@@ -361,7 +386,7 @@ func step_leg(leg,move,crouch,limp):
 	pose_chain(skeleton.get_bone_pose_rotation(id.Pelvis),"Thigh"+k,"Knee"+k,"Foot"+k,leg.foot,knee,leg.orient)
 	turn("Toe"+k,leg.toe)
 
-func hands(t,swing,move,crouch,stagger,breath):
+func hands(t,swing,move,crouch,stagger,breath,flight=null):
 	# A shared target keeps the hands together even under torso twist.
 	# The shoulders carry the load, with a different lead on each side.
 	var ready=smoothstep(.0,1.,take_aim)
@@ -380,6 +405,12 @@ func hands(t,swing,move,crouch,stagger,breath):
 	center=pivot+Basis(Vector3.RIGHT,incline*ready)*(center-pivot)
 	center+=Vector3(.031,-.024,-.104)*tucked
 	if kind==1: center+=Vector3(.032,-.039,-.042)
+	if flight:
+		# Reach in view space even as the shoulders roll onto one side.
+		var lift=maxf(.0,flight.dash_dir.dot(Basis(Vector3.UP,flight.yaw).z))
+		var reach=Basis(Vector3.RIGHT,-flight.pitch)*Vector3(.025,.025+.31*lift,.56)
+		center=center.lerp(pivot+reach,flight.dive_pose)
+		pitch=lerpf(pitch,-flight.pitch-.71*kick,flight.dive_pose)
 	var long_pose=wardrobe in [3,4,7,10,11,12]
 	if long_pose:
 		center+=Vector3(.052,-.15,-.186) if wardrobe==12 else Vector3(.055,-.065,-.145)
@@ -433,7 +464,7 @@ func creature_arm(k,side,low,beat,ragged,attack,t):
 		var rotation=Quaternion.from_euler(Vector3(-1.05+.085*side,-.074*side,-.14*side))
 		pose_chain(shoulder,"UpperArm"+k,"Elbow"+k,"Wrist"+k,target,Vector3(side*.72,-.72,.0),rotation,reach)
 
-func animate(t,steps,pace,stagger,attack=0.,special=0.):
+func animate(t,steps,pace,stagger,attack=0.,special=0.,flight=null):
 	if face:
 		# Advance with the body clock so photo mode holds the eyelids too.
 		var blink_at=fposmod(t+phase*2.83,3.83+phase*1.72)
@@ -498,7 +529,8 @@ func animate(t,steps,pace,stagger,attack=0.,special=0.):
 		var displacement=Vector3(.002*grind,-opening,-opening*.36)
 		skin.set_instance_shader_parameter("mandible",skeleton.get_bone_global_pose(id.Head).basis*displacement)
 	else:
-		hands(t,stride,move,crouch,stagger,breath)
+		if flight: dive(flight)
+		hands(t,stride,move,crouch,stagger,breath,flight)
 
 
 func wound(high,power):

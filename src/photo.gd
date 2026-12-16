@@ -41,8 +41,24 @@ func begin():
 	var start=aim+back*Vector3(.88,.53,2.38)
 	var wall=g.ray(aim,start,1|32)
 	if not wall.is_empty(): start=wall.position.lerp(aim,.12)
+	var target=aim-back.z*.45
+	if g.player.dash>0.:
+		# Show the entire airborne silhouette, including a backward dive.
+		target=g.player.position+Vector3.UP*.61
+		var forward=g.player.dash_dir
+		var side=forward.cross(Vector3.UP)
+		if side.dot(back.z)>0.: side=-side
+		var best=0.
+		for sign_x in [1.,-1.]:
+			var candidate=target+side*sign_x*2.7+forward*.96+Vector3.UP*.53
+			wall=g.ray(target,candidate,1|32)
+			if not wall.is_empty(): candidate=wall.position.lerp(target,.12)
+			var distance=target.distance_squared_to(candidate)
+			if distance>best:
+				best=distance
+				start=candidate
 	eye.global_position=start
-	eye.look_at(aim-back.z*.45)
+	eye.look_at(target)
 	yaw=eye.rotation.y
 	pitch=eye.rotation.x
 	g.reflect()

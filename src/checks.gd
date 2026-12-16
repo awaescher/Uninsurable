@@ -1371,7 +1371,7 @@ func ability(g,n):
 			p.queued_fire=true
 		215:
 			check(is_equal_approx(Engine.time_scale,.19/3.) and p.body_time-flags.time<.027,"one third of previous slow rate")
-			check(p.position.y>.074 and p.position.y<.24 and p.position.z<flags.slow_start.z,"running and air time follow the simulation clock")
+			check(p.position.y>flags.slow_start.y+.75 and p.position.z<flags.slow_start.z-1. and p.dive_pose>.8,"dive breaks into flight while the room stays slow")
 			check(field.fired==flags.shots+10 and field.shots.size()>=5 and field.shots.any(func(s):return s.trail and s.trail.visible and s.distance>.45 and s.distance<2.),"visible flight before contact")
 			press_test_key(KEY_W,false)
 			press_test_key(KEY_CTRL,false)

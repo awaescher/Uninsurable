@@ -69,7 +69,16 @@ var high_speed=0.
 var roll=0.
 var sway=Vector2.ZERO
 var speed=0.
+# In slow motion the room runs at 6.3%. Give the player a readable
+# ballistic arc on the traversal clock, independent of the look controls.
+const DIVE_LIFT=8.15
+const GRAVITY=19.8
+const DIVE_TIME=2.*DIVE_LIFT/GRAVITY
+const DIVE_SPEED=9.6
 var dash=0.
+var dive_age=0.
+var dive_pose=0.
+var dive_steer=Vector3.ZERO
 var slide=0.
 var dash_dir=Vector3.ZERO
 var wall=0.
@@ -342,10 +351,13 @@ func step(dt):
 		queued_jump=false
 		jump_buffer=0.
 		dash_dir=wish if moving else -look_basis.z
-		dash=.64
+		dash=DIVE_TIME
+		dive_age=0.
+		dive_steer=Vector3.ZERO
 		dive_focus=.53
+		last_ground=0.
 		slide=0.
-		velocity.y=4.75
+		velocity=dash_dir*DIVE_SPEED+Vector3.UP*DIVE_LIFT
 		game.sound.play("sink",-9.,1.29)
 		game.stat("dive")
 	if queued_slide and moving and grounded and slide<=0. and dash<=0.:
@@ -383,9 +395,15 @@ func step(dt):
 			last_ground=0.
 			jump_buffer=.0
 		queued_jump=false
+	if dash>0. or dive_pose>0.:
+		move_dt=maxf(dt,raw*.52)
 	if dash>0.:
-		dash=max(0.,dash-move_dt)
-		if dash==0.: dive_recovery=.35
+		dive_age+=move_dt
+		# A turn nudges the trajectory without replacing takeoff momentum.
+		# Looking around with the mouse alone never changes the heading.
+		var correction=wish.slide(dash_dir)*2.65+dash_dir*minf(0.,wish.dot(dash_dir))*1.9
+		dive_steer=dive_steer.move_toward(correction,move_dt*13.)
+		dash=maxf(.01,DIVE_TIME-dive_age)
 	slide=max(0.,slide-move_dt)
 	var fast=dash>0. or slide>0.
 	crouch=fast or (down(KEY_C) and not vault.active)
@@ -398,20 +416,32 @@ func step(dt):
 	var walk=8.9 if run else 5.35
 	if crouch: walk=3.12
 	var target_vel=wish*walk*lerp(1.,.69,aim)
-	if fast: target_vel=dash_dir*(11.7 if dash>0 else 6.+slide*6.)
+	if dash>0.: target_vel=dash_dir*DIVE_SPEED+dive_steer
+	elif slide>0.: target_vel=dash_dir*(6.+slide*6.)
 	target_vel+=look_basis.z*back_pressure
 	var accel=95. if fast else (48. if grounded else 17.)
 	velocity.x=move_toward(velocity.x,target_vel.x,move_dt*accel)
 	velocity.z=move_toward(velocity.z,target_vel.z,move_dt*accel)
-	velocity.y-=move_dt*(15.7 if dash>0. else 19.8)
+	velocity.y-=move_dt*GRAVITY
 	if wall!=0.: velocity.y=max(-.78,velocity.y)
 	if vault.active: vault.guide(self,move_dt)
 	var before=position
 	var requested=Vector2(velocity.x,velocity.z).length()
 	if not grounded: falling=maxf(falling,-velocity.y)
+	# move_and_slide integrates the world's physics delta internally.
+	floor_snap_length=.025 if dash>0. else .26
 	velocity*=move_dt/dt
 	stair_offset=minf(.42,stair_offset+preload("res://src/footing.gd").move(self,dt))
 	velocity*=dt/move_dt
+	if dash>0. and (is_on_floor() or dive_age>DIVE_TIME+.26):
+		dash=0.
+		dive_recovery=.3
+		velocity.x*=.45
+		velocity.z*=.45
+	if dash>0.:
+		dive_pose=smoothstep(.0,.17,dive_age)
+	else:
+		dive_pose=move_toward(dive_pose,0.,move_dt*5.7)
 	# Count metres actually travelled after sliding and stair correction.
 	# Depenetration, dives and air time cannot generate walking cadence.
 	var motion=((position-before)*Vector3(1.,.0,1.)/move_dt).limit_length(requested)
@@ -438,7 +468,7 @@ func step(dt):
 	if position.y< -2.35 or abs(position.x)>10.25 or abs(position.z)>20.65:
 		game.finish(false,"END_ABYSS")
 		return
-	camera_step(dt,acting)
+	camera_step(move_dt,acting)
 	if not holding and game.field.active: game.field.switch(false)
 	if windup>0.:
 		remaining-=dt
@@ -467,19 +497,20 @@ func camera_step(dt,handling=-1.):
 	if handling<0.: handling=dt
 	var horizontal=Basis(Vector3.UP,yaw)
 	avatar.rotation.y=yaw+PI
-	rig.animate(body_time,rig.travel,speed,hurt_time,0.,1. if crouch else 0.)
-	rig.visitor_pose(game.field,pitch)
+	rig.animate(body_time,rig.travel,speed,hurt_time,0.,1. if crouch else 0.,self if dive_pose>0. else null)
+	rig.visitor_pose(game.field,pitch,dive_pose)
 	foot_force*=exp(-dt*13.)
 	recoil_rate+=(-recoil_angle*341.-recoil_rate*27.)*handling
 	recoil_angle+=recoil_rate*handling
 	stair_offset*=exp(-dt*12.7)
 	var eye_target=.74 if crouch else 1.65
+	if dash>0.: eye_target=lerpf(1.65,.64,dive_pose)
 	height=lerp(height,eye_target,min(dt*12.5,1.))
-	roll=lerp(roll,-lean*.19+wall*.23+dash_dir.dot(horizontal.x)*dash*.52,min(dt*11.,1.))
+	roll=lerp(roll,-lean*.19+wall*.23+dash_dir.dot(horizontal.x)*dive_pose*.32,min(dt*11.,1.))
 	view.fov=lerp(72.,51.,aim)+min(1.,speed/10.)*4.+dash*8.
 	var p=position+Vector3.UP*(height-stair_offset+(.029*sin(2*bob)*running-.023*foot_force-.102*rig.compression)*game.shake)
-	var offset=horizontal.x*lean*.51
-	if abs(lean)>.01:
+	var offset=horizontal.x*lean*.51+dash_dir*dive_pose*.51
+	if offset.length_squared()>.00001:
 		var h=game.ray(p,p+offset,1)
 		if not h.is_empty(): offset*=max(0.,(p.distance_to(h.position)-.1)/offset.length())
 	view.global_position=p+offset
