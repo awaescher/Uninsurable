@@ -1,5 +1,33 @@
 # Uninsurable · Build log
 
+## 0.9.29 · Mouse input through Unreal Slate
+
+Unreal takes menu clicks from the viewport at the instant of the event. The pointer and HUD use the same centered layout at 16∶9 and 32∶9. Sparse changes to rubble groups now keep existing Unreal instance transforms. The standalone Godot game and both graphics presets are unchanged.
+
+Try Options, Back, both map arrows and Start with the mouse. Press Escape and click Resume. Windows checks cover Slate hit testing, clicks after a stale hover, all seven rooms, destruction, photo mode and the ten menu languages. Paired geometry tests reproduced the same 238 scene states with 13.5% fewer geometry bytes. Heavy collapses still limit fresh scene updates. The wide menu remains GPU-bound, particularly in Lumen reflections and shadow denoising. Automated pointer tests use the game window offscreen. Physical mouse input, macOS and Linux were not tested.
+
+## 0.9.28 · Clean shutdown after a collapse
+
+Late wake notifications no longer update released trim or stone draw slots in Godot. This keeps the automatic menu settings and both engine labels from the preceding builds.
+
+Try leaving a room or quitting while a large pile settles. The Windows tests cover a late notification after removal, destruction, all seven rooms and the ten menu languages. The 32∶9 Unreal menu comparison used the same adaptive renderer and simulation in 0.9.27. Auto can change the internal 3D resolution. Heavy destruction and the existing Godot texture warning on capture shutdown remain open. No Linux or macOS run is included.
+
+## 0.9.27 · Adaptive graphics from the main menu
+
+### New
+
+New profiles start with automatic quality and 3D resolution in both editions. The previous default pairs also switch to Auto once. Other saved presets and new manual choices persist. Auto works in the menu and during play. It starts at High and can use Ultra with sustained headroom. It keeps the menu text at output resolution, full shadow coverage and the existing debris settings. Unreal samples the renderer once per acknowledged frame.
+
+The Unreal simulation reuses unchanged mesh bindings while continuing to send movement, damage and visibility changes. Fast-moving debris skips the stability checks it cannot pass.
+
+### Try it
+
+Open Options from the main menu. Quality shows Auto with the current preset, and 3D resolution can adjust independently. Select a fixed preset or resolution to override either control.
+
+### Verification and limits
+
+The Windows menu comparison uses the Lobby at 7680 × 2160. The automatic preset can change fine detail and the internal rendering resolution. A comparison of 238 geometry packets during and after three groups of column collapses matched byte for byte. Heavy destruction can still bring the frame rate below the target. No macOS or Linux run is included.
+
 ## 0.9.26 · Engine name in the main menu
 
 ### New

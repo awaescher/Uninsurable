@@ -56,6 +56,30 @@ func check_locales(game):
 	ui.command("back")
 	print("LANGUAGES ",header.size()-1," x ",rows.size()," messages")
 
+func check_graphics(game):
+	game.load_graphics({})
+	expect(game.quality_auto and game.scale_id==game.AUTO,"new profiles start in Auto")
+	game.load_graphics({"quality":game.PREVIOUS_QUALITY,"scale":game.PREVIOUS_SCALE})
+	expect(game.quality_auto and game.scale_id==game.AUTO,"migrate the old default pair")
+	game.load_graphics({"quality":1,"scale":3})
+	expect(not game.quality_auto and game.quality==1 and game.scale_id==3,"keep custom settings")
+	game.load_graphics({"quality":game.PREVIOUS_QUALITY,"scale":game.PREVIOUS_SCALE,"quality_auto":false})
+	expect(not game.quality_auto and game.scale_id==game.PREVIOUS_SCALE,"explicit presets persist")
+	game.load_graphics({})
+	game.effective=5
+	game.apply_quality()
+	for i in 200: game.sample_window(10.)
+	expect(game.quality==3,"sustained headroom allows Ultra")
+	for i in 15: game.sample_window(75.)
+	expect(game.quality==2 and game.keep_traces,"overload returns to High with debris intact")
+	for i in 20: game.sample_window(50.)
+	expect(game.effective<5,"auto resolution responds in the menu")
+	game.overlay.command("quality-")
+	expect(not game.quality_auto and game.quality==3,"manual Ultra available")
+	game.overlay.command("quality+")
+	game.save_options()
+	expect(game.records.settings.quality_auto and game.records.settings.scale==game.AUTO,"Auto survives save")
+
 func run():
 	var game=load("res://scenes/atrium.tscn").instantiate()
 	game.records.settings={"layout":5,"selection":14,"loadout_version":3,"difficulty":1,"music":false}
@@ -63,6 +87,7 @@ func run():
 	game.test_type="menu_test"
 	var menu=game.overlay
 	check_locales(game)
+	check_graphics(game)
 	expect(game.tester and game.records.memory,"profile isolation")
 	expect(game.state=="menu" and game.layout==0 and game.hall.layout==0,"start in Lobby")
 	expect(game.difficulty==1 and not game.sound.music,"other preferences survive")

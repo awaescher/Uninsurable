@@ -53,7 +53,8 @@ bool FSimulationLink::Launch()
         *Driver, Listener->GetPortNo(), *Session);
     if (Column) Args += TEXT(" --ue-column");
     if (Wardrobe) Args += TEXT(" --ue-wardrobe");
-    if (Column || Wardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest")) ||
+    if (Column || Wardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurablePointer")) ||
+        FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest")) ||
         FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"))) Args += TEXT(" --ue-review");
     Started = FPlatformTime::Seconds();
     Process = FPlatformProcess::CreateProc(*Executable, *Args, false, true, true, nullptr,

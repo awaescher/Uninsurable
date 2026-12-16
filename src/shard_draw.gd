@@ -64,6 +64,7 @@ func update_pose(i:int,visual:MeshInstance3D):
 	dirty=true
 
 func wake(i,body,visual):
+	if owners[i]==null or not is_instance_valid(visual) or not visual.is_inside_tree(): return
 	if body.sleeping or body.freeze:
 		update_pose(i,visual)
 		active.erase(i)

@@ -19,12 +19,62 @@
 #include "HAL/PlatformProcess.h"
 #include "Misc/Paths.h"
 #include "HAL/IConsoleManager.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SLeafWidget.h"
+#include "Widgets/SViewport.h"
+#include "Widgets/SWindow.h"
 
 namespace
 {
 // The simulation sends a vertical angle. Unreal stores a horizontal angle
 // at the camera's reference aspect, then maps it onto the live viewport.
 constexpr float ReferenceAspect = 16.f / 9.f;
+
+// Use Slate's position at the event, not the player controller's last tick.
+// The HUD still draws the menu and the shared UI owns every button rectangle.
+class SInsuranceMenuInput final : public SLeafWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SInsuranceMenuInput) {}
+    SLATE_END_ARGS()
+
+    void Construct(const FArguments&, AInsuranceController* InPlayer) { Owner = InPlayer; }
+    virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+    virtual int32 OnPaint(const FPaintArgs&, const FGeometry&, const FSlateRect&,
+        FSlateWindowElementList&, int32 Layer, const FWidgetStyle&, bool) const override { return Layer; }
+
+    virtual FReply OnMouseMove(const FGeometry& G, const FPointerEvent& E) override
+    {
+        return Pointer(G, E, 0);
+    }
+    virtual void OnMouseLeave(const FPointerEvent& Event) override
+    {
+        SLeafWidget::OnMouseLeave(Event);
+        Hover(FVector2D(-1., -1.));
+    }
+    virtual FReply OnMouseButtonDown(const FGeometry& G, const FPointerEvent& E) override
+    {
+        return Pointer(G, E, 1);
+    }
+    virtual FReply OnMouseButtonDoubleClick(const FGeometry& G, const FPointerEvent& E) override
+    {
+        return OnMouseButtonDown(G, E);
+    }
+    virtual FReply OnMouseButtonUp(const FGeometry& G, const FPointerEvent& E) override
+    {
+        return Pointer(G, E, -1);
+    }
+    virtual FReply OnMouseWheel(const FGeometry& G, const FPointerEvent& E) override
+    {
+        return Pointer(G, E, E.GetWheelDelta() > 0 ? 4 : 5);
+    }
+
+private:
+    TWeakObjectPtr<AInsuranceController> Owner;
+    FVector2D Last = FVector2D(-1., -1.);
+    void Hover(FVector2D Position);
+    FReply Pointer(const FGeometry& G, const FPointerEvent& E, int32 Action);
+};
 
 FString KeyName(FKey Key)
 {
@@ -51,6 +101,7 @@ struct FInsuranceSession
     AActor* Room;
     FSimulationLink Link;
     FSceneHUD Overlay;
+    TSharedPtr<SInsuranceMenuInput> MenuInput;
     TUniquePtr<FSceneGeometry> Geometry;
     TUniquePtr<FSceneLights> Lights;
     FString State;
@@ -61,6 +112,7 @@ struct FInsuranceSession
     const bool IsColumn = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
     const bool IsWardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe"));
     const bool IsFraming = FParse::Param(FCommandLine::Get(), TEXT("UninsurableFraming"));
+    const bool IsPointerTest = FParse::Param(FCommandLine::Get(), TEXT("UninsurablePointer"));
     bool IsTest = IsColumn || IsWardrobe || IsFraming || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
     bool Captured = false;
     bool UsingPaths = false;
@@ -91,9 +143,18 @@ struct FInsuranceSession
         Room->SetRootComponent(Root);
         Root->RegisterComponent();
         Lights = MakeUnique<FSceneLights>(Room);
+        SAssignNew(MenuInput, SInsuranceMenuInput, &Player);
+        MenuInput->SetVisibility(EVisibility::Collapsed);
+        World->GetGameViewport()->AddViewportWidgetContent(MenuInput.ToSharedRef());
         UE_LOG(LogTemp, Display, TEXT("Uninsurable native ray shaders %d, path tracing supported %d"),
             int32(CanTrace), int32(CanTracePaths));
         if (!Link.Launch()) Quit();
+    }
+
+    ~FInsuranceSession()
+    {
+        if (auto* Viewport = Player.GetWorld()->GetGameViewport())
+            Viewport->RemoveViewportWidgetContent(MenuInput.ToSharedRef());
     }
 
     void Quit()
@@ -111,6 +172,7 @@ struct FInsuranceSession
         if (State.IsEmpty() || Captured!=Grab)
         {
             Captured = Grab;
+            MenuInput->SetVisibility(Grab ? EVisibility::Collapsed : EVisibility::Visible);
             IgnoreMouseUntil = FPlatformTime::Seconds()+.12;
             Player.SetShowMouseCursor(!Grab);
             if (Grab)
@@ -146,6 +208,57 @@ struct FInsuranceSession
         if (Rect != Data.GetViewRect() || !FMath::IsNearlyEqual(WorldY, double(VerticalFov), .05) ||
             !FMath::IsNearlyEqual(EyeY, WorldY, .05))
             UE_LOG(LogTemp, Error, TEXT("Unexpected framing for %s"), *Id);
+    }
+
+    // Test the viewport hit grid and real Slate routing without moving the OS
+    // cursor. Click without a preceding move, including after game capture.
+    bool ClickMenu(double X, double Y)
+    {
+        auto* Viewport = Player.GetWorld()->GetGameViewport();
+        const auto Window = Viewport->GetWindow();
+        const auto Widget = Viewport->GetGameViewportWidget();
+        if (!Window || !Widget || Captured) return false;
+        const FGeometry& G = Widget->GetCachedGeometry();
+        const FMenuLayout Layout(G.GetLocalSize());
+        const FVector2D Point = G.LocalToAbsolute(Layout.Shift + FVector2D(X, Y) * Layout.Scale);
+        auto& Slate = FSlateApplication::Get();
+        const auto Path = Slate.LocateWindowUnderMouse(Point, {Window.ToSharedRef()});
+        if (!Path.IsValid() || !Path.ContainsWidget(MenuInput.Get())) return false;
+        const TSet<FKey> Held{EKeys::LeftMouseButton}, Released;
+        const auto Event = [Point](const TSet<FKey>& Keys) {
+            return FPointerEvent(0, Point, Point, Keys, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+        };
+        return Slate.RoutePointerDownEvent(Path, Event(Held)).IsEventHandled() &&
+            Slate.RoutePointerUpEvent(Path, Event(Released)).IsEventHandled();
+    }
+
+    void ReviewPointer(uint8 Map, bool Subpage)
+    {
+        bool OK = true;
+        switch (Frames)
+        {
+            case 20: OK = !Subpage && ClickMenu(160, 757); break;
+            case 26: OK = Subpage && ClickMenu(1428, 114); break;
+            case 32: OK = !Subpage && ClickMenu(550, 475); break;
+            case 38: OK = Map == 1 && ClickMenu(250, 475); break;
+            case 44: OK = Map == 0 && ClickMenu(330, 688); break;
+            case 52:
+                OK = State == TEXT("live") && Captured;
+                Link.Send(TEXT("K 1 Escape\nK 0 Escape\n"));
+                break;
+            case 60: OK = State == TEXT("pause") && ClickMenu(320, 450); break;
+            case 68:
+                OK = State == TEXT("live") && Captured;
+                if (OK) UE_LOG(LogTemp, Display, TEXT("Uninsurable Slate pointer passed"));
+                Quit();
+                break;
+            default: return;
+        }
+        if (!OK)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Uninsurable Slate pointer failed at %d map %d %s"), Frames, Map, *State);
+            Quit();
+        }
     }
 
     void Review(uint8 Map, float VerticalFov)
@@ -257,7 +370,7 @@ struct FInsuranceSession
             if (Op==0) break;
             if (Op>32) return false;
             Counts[Op]++;
-            const bool Ok = Op<=7 ? Geometry->Read(Op,Reader) :
+            const bool Ok = Op<=8 ? Geometry->Read(Op,Reader) :
                 Op==20 ? Lights->Read(Reader) : Op==21 ? Lights->Environment(Reader) :
                 Op==22 ? Geometry->Motion(Reader, Lights->SimulationTime) : Overlay.Read(Op,Reader);
             if (!Ok)
@@ -317,7 +430,8 @@ struct FInsuranceSession
             FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
         }
         const bool Fullscreen = Player.GetWorld()->GetGameViewport()->IsFullScreenViewport();
-        Review(Map, Fov);
+        if (IsPointerTest) ReviewPointer(Map, (Flags & 8) != 0);
+        else Review(Map, Fov);
         Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen), int32(CanTrace), int32(CanTracePaths && !PathsUnavailable)));
         return true;
     }
@@ -334,17 +448,8 @@ struct FInsuranceSession
                 Frames, Dt * 1000.f, Draws > 0 ? *FString::FromInt(Draws) : TEXT("unavailable"));
         }
         FrameMs = FMath::Lerp(FrameMs,FMath::Clamp(Dt*1000.f,.5f,999.f),.1f);
-        float X=0,Y=0;
-        if (!Captured && Player.GetMousePosition(X,Y))
-        {
-            int32 W,H;
-            Player.GetViewportSize(W,H);
-            const float S = FMath::Max(.01f,FMath::Min(W/1600.f,H/900.f));
-            X = (X-W*.5f)/S+800.f;
-            Y = (Y-H*.5f)/S+450.f;
-        }
-        if ((!Captured || DeltaX!=0 || DeltaY!=0) && !IsTest && !IsTour)
-            Link.Send(FString::Printf(TEXT("M %.2f %.2f %.3f %.3f\n"),X,Y,DeltaX,-DeltaY));
+        if (Captured && (DeltaX!=0 || DeltaY!=0) && !IsTest && !IsTour && !IsPointerTest)
+            Link.Send(FString::Printf(TEXT("M 0 0 %.3f %.3f\n"),DeltaX,-DeltaY));
         DeltaX=DeltaY=0;
         if (!PendingPhoto.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
         {
@@ -354,6 +459,36 @@ struct FInsuranceSession
         if (!Link.Pump([this](FSceneReader& Frame){ return Receive(Frame); })) Quit();
     }
 };
+
+void SInsuranceMenuInput::Hover(FVector2D Position)
+{
+    auto* Session = Owner.IsValid() ? Owner->Session : nullptr;
+    if (!Session || Session->Captured || Session->IsTest || Session->IsTour || Last == Position) return;
+    Last = Position;
+    Session->Link.Send(FString::Printf(TEXT("M %.2f %.2f 0 0\n"), Position.X, Position.Y));
+}
+
+FReply SInsuranceMenuInput::Pointer(const FGeometry& G, const FPointerEvent& E, int32 Action)
+{
+    auto* Session = Owner.IsValid() ? Owner->Session : nullptr;
+    const FMenuLayout Layout(G.GetLocalSize());
+    if (!Session || Session->Captured || Session->IsTest || Session->IsTour || Layout.Scale <= 0.)
+        return FReply::Unhandled();
+    const FVector2D Pos = (G.AbsoluteToLocal(E.GetScreenSpacePosition()) - Layout.Shift) / Layout.Scale;
+    if (!Action)
+    {
+        Hover(Pos);
+        return FReply::Handled();
+    }
+    const FKey Key = E.GetEffectingButton();
+    const int32 Button = Action >= 4 ? Action : Key == EKeys::LeftMouseButton ? 1 :
+        Key == EKeys::RightMouseButton ? 2 : Key == EKeys::MiddleMouseButton ? 3 : 0;
+    if (!Button) return FReply::Unhandled();
+    Last = Pos;
+    Session->Link.Send(FString::Printf(TEXT("B %d %d %.2f %.2f\n"), int32(Action > 0), Button, Pos.X, Pos.Y));
+    if (Action >= 4) Session->Link.Send(FString::Printf(TEXT("B 0 %d\n"), Button));
+    return FReply::Handled();
+}
 
 AInsuranceGameMode::AInsuranceGameMode()
 {
@@ -402,7 +537,12 @@ bool AInsuranceController::InputKey(const FInputKeyEventArgs& Params)
     const int32 Pressed = Params.Event!=IE_Released;
     const int32 Button = Key==EKeys::LeftMouseButton ? 1 : Key==EKeys::RightMouseButton ? 2 :
         Key==EKeys::MiddleMouseButton ? 3 : Key==EKeys::MouseScrollUp ? 4 : Key==EKeys::MouseScrollDown ? 5 : 0;
-    if (Button) Session->Link.Send(FString::Printf(TEXT("B %d %d\n"),Pressed,Button));
+    if (Button)
+    {
+        // A release may arrive after opening the pause menu with a button held.
+        if (Session->Captured || !Pressed)
+            Session->Link.Send(FString::Printf(TEXT("B %d %d\n"),Pressed,Button));
+    }
     else if (!Key.IsGamepadKey()) Session->Link.Send(FString::Printf(TEXT("K %d %s\n"),Pressed,*KeyName(Key)));
     else return Super::InputKey(Params);
     return true;

@@ -107,9 +107,10 @@ void FSceneHUD::Draw(AHUD* HUD, UCanvas* Canvas)
     if (!HUD || !Canvas || !Canvas->Canvas || Commands.IsEmpty() || !FSlateApplication::IsInitialized()) return;
     const float DPI = FMath::Max(.01f, Canvas->GetDPIScale());
     const FVector2D Screen = FVector2D(Canvas->SizeX, Canvas->SizeY) / DPI;
-    const double Scale = FMath::Min(Screen.X / 1600., Screen.Y / 900.);
+    const FMenuLayout Layout(Screen);
+    const double Scale = Layout.Scale;
     if (Scale <= 0.) return;
-    const FVector2D Shift = (Screen - FVector2D(1600., 900.) * Scale) * .5;
+    const FVector2D Shift = Layout.Shift;
     if (bShowMenu) DrawOverlay(Canvas, Screen, Shift.X, 1600. * Scale);
 
     PrepareFont();

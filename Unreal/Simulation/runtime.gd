@@ -17,6 +17,7 @@ var last_room=0
 var scene_time=0.
 var cursor=Vector2.ZERO
 var resolution=Vector2i(1600,900)
+var display_known=false
 var frame_ms=16.67
 var fullscreen=false
 var toggle_window=false
@@ -55,7 +56,22 @@ func input_row(row,game):
 		"A":
 			waiting=false
 			frame_ms=clampf(float(s[1]),.5,999.)
-			resolution=Vector2i(int(s[2]),int(s[3]))
+			var output:=Vector2i(int(s[2]),int(s[3]))
+			if output.x>0 and output.y>0 and (not display_known or output!=resolution):
+				resolution=output
+				display_known=true
+				# The first packet has no viewport dimensions. Once known, start
+				# near four million internal pixels, then use measured feedback.
+				if game.scale_id==game.AUTO:
+					var index:int=game.SCALES.size()-1
+					while index>0 and output.x*output.y*pow(game.SCALES[index],2)>4200000:
+						index-=1
+					game.effective=index
+					game.set_resolution()
+					game.resize()
+			# One sample per acknowledged frame. The headless simulation can
+			# tick many times before the renderer finishes the current view.
+			elif game.state in ["menu","live"]: game.sample_window(frame_ms)
 			fullscreen=s[4]=="1"
 			if s.size()>=7:
 				game.hw_query=s[5]=="1"
@@ -98,6 +114,12 @@ func input_row(row,game):
 			m.relative=m.screen_relative
 			Input.parse_input_event(m)
 		"B":
+			# Menu clicks carry their own position, even before the first
+			# hover or when several events arrive between scene updates.
+			if s.size()>=5:
+				# A double-click on Start can race the capture transition.
+				if s[1]=="1" and game.state in ["live","photo"]: return
+				cursor=Vector2(float(s[3]),float(s[4]))
 			var b=InputEventMouseButton.new()
 			b.position=cursor
 			b.global_position=cursor

@@ -58,7 +58,8 @@ def check(base=ROOT / "Unreal/Content/Simulation", command=None):
                         return entry
 
                     def click(x, y):
-                        return advance(f"M {x} {y} 0 0\nB 1 1\nB 0 1\n")
+                        # The last hover deliberately misses every button.
+                        return advance(f"M -100 450 0 0\nB 1 1 {x} {y}\nB 0 1 {x} {y}\n")
 
                     def key(name, want_map, want_state):
                         client.sendall(f"K 1 {name}\nK 0 {name}\n".encode())

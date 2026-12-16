@@ -90,6 +90,12 @@ func frame(reset=false):
 			7:
 				vertices.erase(id)
 				check(defs.erase(id) and id not in active.values(),"removed live mesh")
+			8:
+				var old_count=b.get_u32()
+				var new_count=b.get_u32()
+				check(slots.get(id)==old_count and new_count>0,"resize an existing batch")
+				b.seek(b.get_position()+48*maxi(0,new_count-old_count))
+				slots[id]=new_count
 			_:
 				check(false,"unknown opcode %d"%op)
 				break
@@ -127,6 +133,35 @@ func check_transform_bytes():
 			geometry.write_transform(scalar,matrices[i] if i<matrices.size() else Transform3D.IDENTITY)
 		geometry.write_transforms(packed,matrices,count)
 		check(scalar.data_array==packed.data_array,"UE transform bytes, count %d"%count)
+	for count in [1,3,4,23,29]:
+		var packed=StreamPeerBuffer.new()
+		geometry.write_transforms(packed,matrices,count,39)
+		var reference=StreamPeerBuffer.new()
+		geometry.write_transforms(reference,matrices,39+count)
+		check(packed.data_array==reference.data_array.slice(39*48),"nonzero slot offset %d"%count)
+
+func check_resize():
+	var node=MultiMeshInstance3D.new()
+	var batch=preload("res://src/ue_multimesh.gd").new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.mesh=BoxMesh.new()
+	batch.instance_count=128
+	batch.visible_instance_count=64
+	for i in 128: batch.set_pose(i,Transform3D(Basis.IDENTITY,Vector3(i,0,0)))
+	node.multimesh=batch
+	node.material_override=StandardMaterial3D.new()
+	game.add_child(node)
+	frame()
+	batch.visible_instance_count=60
+	batch.set_pose(3,batch.get_pose(63))
+	check(frame()==13+9+52 and ops.has(8) and ops.has(4),"shrink and patch a swapped slot")
+	batch.set_pose(63,Transform3D.IDENTITY)
+	check(frame()==0,"no hidden slot update")
+	batch.visible_instance_count=65
+	check(frame()==13+5*48 and ops.has(8),"restore all revealed slots without resending the prefix")
+	check(frame()==0,"unchanged resized batch")
+	node.free()
+	frame()
 
 func stage():
 	check_transform_bytes()
@@ -147,6 +182,7 @@ func stage():
 	var intact_shadows=shadow_slots()
 	check(intact_shadows>0,"shared architecture casts shadows")
 	check(frame()==0,"stationary frame should be empty")
+	check_resize()
 	game.photo.begin()
 	frame()
 	check(not flags.values().any(func(f):return f&1) and poses.size()>=2,"photo mode shows avatar without first-person draws")

@@ -307,7 +307,8 @@ struct FSceneGeometry::FImpl
         return true;
     }
 
-    bool FillBatch(UInstancedStaticMeshComponent* ISM);
+    bool FillBatch(UInstancedStaticMeshComponent* ISM, int32 First = 0);
+    bool ResizeBatch(uint32 ID, FSceneReader& R);
     bool Spawn(uint32 ID, FSceneReader& R);
     bool Batch(uint32 ID, FSceneReader& R);
     bool Pose(uint32 ID, FSceneReader& R);
@@ -316,9 +317,9 @@ struct FSceneGeometry::FImpl
 
 // A particle burst or a fractured sector often changes just the live count.
 // Keep the component, render buffers and persistent slot indices intact.
-bool FSceneGeometry::FImpl::FillBatch(UInstancedStaticMeshComponent* ISM)
+bool FSceneGeometry::FImpl::FillBatch(UInstancedStaticMeshComponent* ISM, int32 First)
 {
-    const int32 Count = Changes.Num();
+    const int32 Count = First + Changes.Num();
     const int32 Old = ISM->GetInstanceCount();
     if (Old < Count)
     {
@@ -329,9 +330,24 @@ bool FSceneGeometry::FImpl::FillBatch(UInstancedStaticMeshComponent* ISM)
     {
         if (!ISM->RemoveInstance(I)) return false;
     }
-    if (!ISM->BatchUpdateInstancesData(0, Count, Changes.GetData(), false, true)) return false;
+    if (!Changes.IsEmpty() && !ISM->BatchUpdateInstancesData(First, Changes.Num(), Changes.GetData(), false, true)) return false;
     if (ISM->IsRegistered()) ISM->MarkRenderInstancesDirty();
     return true;
+}
+
+// Keep the common prefix in Unreal. The packet supplies all newly visible
+// slots, even ones that were written while hidden. Op 4 patches the prefix.
+bool FSceneGeometry::FImpl::ResizeBatch(uint32 ID, FSceneReader& R)
+{
+    const uint32 Old = R.U32(), Count = R.U32();
+    const FInstance* Instance = Instances.Find(ID);
+    auto* ISM = Instance ? Cast<UInstancedStaticMeshComponent>(Instance->Component.Get()) : nullptr;
+    if (!R.Good() || !ISM || Old != uint32(ISM->GetInstanceCount()) || !Count || Count > 1000000) return false;
+    const uint32 First = FMath::Min(Old, Count);
+    if (R.Remaining() < int32((Count - First) * 48)) return false;
+    Changes.Reset(Count - First);
+    for (uint32 I = First; I < Count; ++I) Changes.Emplace(UninsurableGeometry::ReadAffine(R));
+    return R.Good() && FillBatch(ISM, First);
 }
 
 bool FSceneGeometry::FImpl::Spawn(uint32 ID, FSceneReader& R)
@@ -582,6 +598,7 @@ bool FSceneGeometry::Read(uint8 Op, FSceneReader& R)
         case 7:
             Scene.Definitions.Remove(ID);
             return true;
+        case 8: return Scene.ResizeBatch(ID, R);
         default: return false;
     }
 }
