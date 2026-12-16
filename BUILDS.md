@@ -1,5 +1,11 @@
 # Uninsurable · Build log
 
+## 0.9.33 · Smoother motion through collapses in Unreal
+
+On Windows, Unreal receives camera, character and debris poses from intermediate physics ticks during heavy destruction. Up to three small packets can travel between complete scene updates. Collision, damage and the physics rate remain shared with Godot. High with automatic ray tracing and reflections uses Lumen's radiance cache sooner for distant rough reflections. Explicit Lumen, Ultra and photo mode keep their previous tracing distances. Unreal's automatic 3D resolution now targets 60 FPS on Windows. The ten language catalogs display the active target. Fixed resolution choices and standalone Godot's target remain unchanged.
+
+Checks cover alternating Windows runs, repeated collapses and a fixed column replay, pose updates, room changes, mouse input, photo mode and the localized menus. Pose packets cannot introduce new meshes or damage before the next scene update. Automatic scaling can choose a lower internal resolution and cached reflections may differ on rough surfaces. Physical input, macOS and Linux remain unverified.
+
 ## 0.9.32 · Faster updates during column collapses
 
 The Windows builds use a seven-worker pool for the shared simulation. Debris processes contact data with typed vectors and reuses body properties. Flying chips keep their material and batch information throughout flight. Fresh stone breaks share vertices across triangles and preserve the original collision hulls. The Unreal simulation packs dense effects together and removes settled pieces from its active traversal until they wake or change visibility. Lighting, resolution choices and debris limits are unchanged.
