@@ -1,5 +1,11 @@
 # Uninsurable · Build log
 
+## 0.9.34 · Faster fracture and lighting on Windows
+
+Godot and Unreal share a parallel cut pass for damaged panels. Indexed faces keep the original triangle order, wear and collision hulls. Repeated impacts reuse the same floor or wall grid. Godot submits larger groups of opaque shards. Unreal keeps sleeping debris in place until Jolt wakes it. On Windows at dual UHD or above, High with automatic ray tracing uses Unreal's 2×2 MegaLights sampling pattern. Lumen settings, explicit tracing modes, photo mode, resolution choices and fragment limits are unchanged.
+
+Checks cover 192 comparisons with the previous fracture code, grouped fragments, repeated wear, sleep and wake, the seven maps, localized menus, input, photo mode and alternating Windows performance runs. The lighting pattern may change fine shadow noise. Simultaneous collapses can still stall the simulation. The experimental Godot render thread and separate physics thread failed shutdown or collision checks and remain disabled. Physical input, macOS and Linux remain unverified.
+
 ## 0.9.33 · Smoother motion through collapses in Unreal
 
 On Windows, Unreal receives camera, character and debris poses from intermediate physics ticks during heavy destruction. Up to three small packets can travel between complete scene updates. Collision, damage and the physics rate remain shared with Godot. High with automatic ray tracing and reflections uses Lumen's radiance cache sooner for distant rough reflections. Explicit Lumen, Ultra and photo mode keep their previous tracing distances. Unreal's automatic 3D resolution now targets 60 FPS on Windows. The ten language catalogs display the active target. Fixed resolution choices and standalone Godot's target remain unchanged.
