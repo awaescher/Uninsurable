@@ -20,6 +20,7 @@ var glazing=preload("res://src/glazing.gd").new()
 var fittings=preload("res://src/fittings.gd").new()
 var fixtures = []
 var doors = []
+var cabin=preload("res://src/cabin.gd").new()
 var next_id = 0
 var lift_ok = true
 var open_amount = 0.0
@@ -159,6 +160,7 @@ func make(game_manager, reflection, variant_id):
 	diffusers()
 	if not spa and layout!=4: attach_ceiling()
 	encounters.build(self)
+	cabin.build(self)
 	fittings.install(self)
 	if spa: spa.water.connect_bulbs(self)
 	structure_model.connect_structure(self)
@@ -815,7 +817,7 @@ func release_section(s,chain,transfer=false):
 	s.body.collision_layer=0
 	s.body.queue_free()
 	if s.kind=="wreck": game.effects.deposits.cover(s,false)
-	if s.kind=="lift": lift_ok=false
+	if s.kind=="lift" or s.id==cabin.deck: lift_ok=false
 	if s.kind=="pillar": pillar_count+=1
 	if s.kind=="roof": roof_loss+=1
 	if s.kind=="floor":
@@ -857,13 +859,13 @@ func tick(dt,opened):
 			remove_section(id,sections[id].p,Vector3.DOWN,true)
 			work+=1
 			if work>=3: break
-	if opened and open_amount<1.:
-		open_amount=min(1.,open_amount+dt*.88)
+	var target=1. if opened else 0.
+	if lift_ok and open_amount!=target:
+		open_amount=move_toward(open_amount,target,dt*.88)
 		for id in doors:
 			if not sections.has(id): continue
 			var s=sections[id]
 			var off=Vector3(sign(s.p.x)*open_amount*1.52,0,0)
-			s.body.position=s.p+off
 			for child in [id]+s.get("fittings",[]):
 				if not sections.has(child): continue
 				var unit=sections[child]

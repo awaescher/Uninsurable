@@ -211,7 +211,7 @@ func tick(dt):
 	if is_on_floor(): last.y=0.
 	if is_on_wall(): arrived+=dt
 	else: arrived=max(0.,arrived-dt)
-	if position.y< -2. or abs(position.z)>21. or abs(position.x)>10.:
+	if position.y< -2. or abs(position.x)>10. or (abs(position.z)>21. and not game.hall.cabin.in_bounds(position)):
 		die(Vector3.DOWN,true)
 		return
 	var focus=target if visible_now else behaviour.focus(self)

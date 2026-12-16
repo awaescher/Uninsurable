@@ -123,6 +123,8 @@ ACT_LEFT,Move left,Nach links,Aller à gauche,Moverse a la izquierda,A sinistra,
 ACT_RIGHT,Move right,Nach rechts,Aller à droite,Moverse a la derecha,A destra,Ir à direita,Вправо,右移,右に移動,오른쪽 이동
 ACT_LIGHT,Flashlight,Taschenlampe,Lampe torche,Linterna,Torcia,Lanterna,Фонарь,手电筒,ライト,손전등
 ACT_LIFT,Call elevator,Aufzug rufen,Appeler l’ascenseur,Llamar al ascensor,Chiama l’ascensore,Chamar elevador,Вызвать лифт,呼叫电梯,エレベーターを呼ぶ,엘리베이터 호출
+ACT_CLOSE,Close doors,Türen schließen,Fermer les portes,Cerrar puertas,Chiudi le porte,Fechar portas,Закрыть двери,关门,ドアを閉める,문 닫기
+HUD_CLOSING,DOORS CLOSING,TÜREN SCHLIESSEN SICH,FERMETURE DES PORTES,CERRANDO PUERTAS,CHIUSURA PORTE,FECHANDO PORTAS,ДВЕРИ ЗАКРЫВАЮТСЯ,正在关门,ドアが閉まります,문이 닫힙니다
 ACT_ADD,Spawn wave in Sandbox,Welle im Freispiel,Vague en bac à sable,Oleada en modo libre,Ondata in modalità libera,Onda no modo livre,Волна в песочнице,沙盒中召唤敌人,サンドボックスで敵を追加,샌드박스에서 적 추가
 ACT_RESET,Reset Sandbox,Freispiel zurücksetzen,Réinitialiser le bac à sable,Restablecer modo libre,Ripristina modalità libera,Reiniciar modo livre,Сбросить песочницу,重置沙盒,サンドボックスをリセット,샌드박스 초기화
 KEY_SPACEBAR,SPACE,LEER,ESPACE,ESPACIO,SPAZIO,ESPAÇO,ПРОБЕЛ,空格,スペース,스페이스

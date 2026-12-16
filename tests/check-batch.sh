@@ -5,13 +5,14 @@ platform=${1:-Source}
 set -- "$platform" "${2:-.}"
 project=${2:-.}
 if test "$platform" = Source; then
-    for fixture in columns supports rubble portraits seams gait treads awareness perception traversal abilities dive pins view_art; do
+    for fixture in columns supports rubble portraits seams gait treads awareness perception traversal abilities dive pins view_art cabin; do
         log="$PWD/captures/$platform-$fixture"
         more=""
         if test "$fixture" = supports; then more="--atrium"; fi
         limit=3100
         if test "$fixture" = dive; then limit=14000; fi
         if test "$fixture" = pins; then limit=5000; fi
+        if test "$fixture" = cabin; then limit=4800; fi
         if ! godot --headless --path "$project" --script "$PWD/tests/$fixture.gd" --fixed-fps 90 --quit-after "$limit" \
                 --log-file "$log.log" -- --smoke --menu $more > "$log.txt" 2>&1 ||
            ! grep -q "^$(printf '%s' "$fixture" | tr '[:lower:]' '[:upper:]') OK" "$log.txt" ||
@@ -34,10 +35,10 @@ for level in Lobby Atrium Spa Office Eden Archive Neon; do
     for test_kind in $suite; do
         case "$test_kind" in
             winter) frames=2500; extra="--winter" ;;
-            district) frames=560; extra="--district" ;;
+            district) frames=680; extra="--district" ;;
             folio) frames=510; extra="--studio-tour" ;;
             thermal) frames=1720; extra="--thermal" ;;
-            bath) frames=570; extra="--bath" ;;
+            bath) frames=690; extra="--bath" ;;
             fixtures) frames=425; extra="--fixtures" ;;
             feel) frames=600; extra="--feel" ;;
             core) frames=155; extra="--core" ;;
@@ -50,7 +51,7 @@ for level in Lobby Atrium Spa Office Eden Archive Neon; do
             studio) frames=720; extra="--studio" ;;
             ground) frames=520; extra="--ground" ;;
             ability) frames=1740; extra="--ability" ;;
-            smoke) frames=510; extra="" ;;
+            smoke) frames=630; extra="" ;;
             chaos) frames=2030; extra="--chaos" ;;
             encounter) frames=1260; extra="--encounter" ;;
         esac

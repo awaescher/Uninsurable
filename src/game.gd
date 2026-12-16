@@ -220,6 +220,7 @@ var wave=0
 var wait_wave=0.
 var called=false
 var opened=false
+var closing=false
 var lift_time=0.
 var score=0
 var elapsed=0.
@@ -481,6 +482,7 @@ func start():
 	lift_time=0.
 	called=false
 	opened=false
+	closing=false
 	won=false
 	notice_time=0.
 	style_time=0.
@@ -530,11 +532,12 @@ func finish(success,why):
 	title="END_WIN" if success else "END_LOSS"
 	if why=="END_ABYSS": stat("fall")
 	if success:
-		award(5000+max(0,6000-int(elapsed*60)),"STYLE_ESCAPE")
-		stat("escape")
-		if difficulty==2: stat("elite")
-		if elapsed<60: stat("swift")
-		if starting_health: stat("pristine")
+		if mode==0:
+			award(5000+max(0,6000-int(elapsed*60)),"STYLE_ESCAPE")
+			stat("escape")
+			if difficulty==2: stat("elite")
+			if elapsed<60: stat("swift")
+			if starting_health: stat("pristine")
 		sound.play("chime")
 	else: sound.play("collapse",-6.)
 	store_score()
@@ -566,9 +569,9 @@ func ruined(s,chain):
 		if intensity>.21: thump(intensity*.58,.12,.162)
 	stat(s.kind)
 	if chain: stat("chain")
-	if s.kind=="lift":
+	if s.kind=="lift" or s.id==hall.cabin.deck:
 		stat("lostlift")
-		if mode==0: finish(false,"END_DESTROYED")
+		if mode==0 or called: finish(false,"END_DESTROYED")
 	award(55 if not chain else 105,"STYLE_BREAK" if not chain else "STYLE_CHAIN")
 
 func defeated(enemy,fell):
@@ -622,19 +625,35 @@ func thump(low,high,duration):
 		Input.start_joy_vibration(pad,clampf(high,0.,1.),clampf(low,0.,1.),duration)
 
 func can_call_lift():
-	return mode==0 and not called and player.position.distance_to(Vector3(0,0,-18.5))<=3.75
+	return hall.lift_ok and not called and hall.cabin.at_door(player.position)
+
+func lift_action():
+	if can_call_lift(): return "ACT_LIFT"
+	if opened and not closing and hall.lift_ok and hall.cabin.inside(player.position):
+		return "ACT_CLOSE"
+	return ""
+
+func use_lift():
+	match lift_action():
+		"ACT_LIFT": call_lift()
+		"ACT_CLOSE":
+			closing=true
+			sound.play("chime")
+		_: return closing
+	return true
 
 func call_lift():
-	if mode!=0 or called: return
-	if player.position.distance_to(Vector3(0,0,-18.5))>3.75:
+	if called or not hall.lift_ok: return
+	if not can_call_lift():
 		say("HUD_NEAR",1.3)
 		return
 	called=true
-	lift_time=[14.,21.,28.][difficulty]
+	lift_time=[14.,21.,28.][difficulty] if mode==0 else .65
 	sound.play("chime")
 	say("HUD_CALLED")
-	stat("call")
-	next_wave()
+	if mode==0:
+		stat("call")
+		next_wave()
 
 func spawn(kind,p,role=0):
 	var actor=preload("res://src/actor.gd").new()
@@ -778,7 +797,10 @@ func _physics_process(dt):
 		notice_time=2.7
 	streak-=real
 	if streak<=0.: combo=0
-	hall.tick(dt,opened)
+	# Reopen before moving the leaves if the player backs onto the sill.
+	if closing and not hall.cabin.inside(player.position): closing=false
+	hall.tick(dt,opened and not closing)
+	if state!="live": return
 	field.update(dt,real)
 	effects.tick(dt)
 	for i in range(enemies.size()-1,-1,-1):
@@ -795,16 +817,16 @@ func _physics_process(dt):
 		var a=fallen[i]
 		if is_instance_valid(a): a.tick(dt)
 		else: fallen.remove_at(i)
-	if mode==0 and called:
+	if called and hall.lift_ok:
 		lift_time=max(0.,lift_time-dt)
 		if lift_time<=0 and not opened:
 			opened=true
 			sound.play("chime")
-			say("HUD_ENTER")
-		if opened and hall.open_amount>.78 and abs(player.position.x)<1.32 and player.position.z< -18.18:
+			cue_time=0.
+		if closing and hall.open_amount==0.:
 			finish(true,"END_REACHED")
 			return
-	if mode!=1 and enemies.is_empty() and not opened:
+	if mode!=1 and enemies.is_empty() and (mode==2 or not opened):
 		if wait_wave==0.:
 			survived+=1
 			if mode==2: stat("horde")

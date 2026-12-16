@@ -292,24 +292,27 @@ func live():
 			draw_line(c+diag*10.,c+diag*18.,AMBER,2.1,true)
 	draw_circle(c,1.7-.64*p.aim,PAPER)
 	var title=tr(["HUD_REACH","MODE_SANDBOX","MODE_HORDE"][g.mode]).to_upper()
-	if g.mode==0:
-		if g.opened: title=tr("HUD_ENTER")
-		elif g.called: title=tr("HUD_WAIT")+"   %04.1f s"%g.lift_time
+	var lift=g.lift_action()
+	if g.closing: title=tr("HUD_CLOSING")
+	elif lift=="ACT_CLOSE": title=tr(lift).to_upper()
+	elif g.opened: title=tr("HUD_ENTER")
+	elif g.called: title=tr("HUD_WAIT")+"   %04.1f s"%g.lift_time
 	box(44,40,299,71,PLATE)
 	box(44,40,3,71,AMBER)
 	word(title,61,69,18,PAPER,heavy,0,271)
 	word(tr("HUD_ACTIVE")%[g.wave,g.enemies.size()],62,95,14,FADE,mono)
-	if g.mode==0 and not g.called:
-		var goal=Vector3(0,1.52 if g.can_call_lift() else 3.54,-18.8)
+	# Keep the action on screen even at point blank range or facing out
+	# of the cabin. Only the distant waypoint depends on the camera.
+	if lift!="":
+		box(c.x-184,c.y+82,368,54,PLATE)
+		box(c.x-184,c.y+82,4,54,AMBER)
+		word("[%s]   "%g.bindings.name_for(KEY_F)+tr(lift).to_upper(),c.x,c.y+117,21,AMBER,heavy,.5,338)
+	elif g.mode==0 and not g.called:
+		var goal=Vector3(0,3.54,-18.8)
 		if not g.camera.is_position_behind(goal):
 			var raw=g.camera.unproject_position(goal)
 			var pos=(raw-shift)/viewport_scale
-			if g.can_call_lift():
-				pos.x=clampf(pos.x,184,w-184)
-				pos.y=clampf(pos.y+76,154,680)
-				box(pos.x-156,pos.y-29,312,44,PLATE)
-				word("[%s]   "%g.bindings.name_for(KEY_F)+tr("ACT_LIFT").to_upper(),pos.x,pos.y,18,AMBER,heavy,.5,294)
-			elif pos.distance_to(c)>42:
+			if pos.distance_to(c)>42:
 				pos.x=clamp(pos.x,50,w-50)
 				pos.y=clamp(pos.y,114,731)
 				draw_polyline(PackedVector2Array([pos+Vector2(-7,-3),pos+Vector2(0,4),pos+Vector2(7,-3)]),AMBER,2.,true)
@@ -360,7 +363,7 @@ func live():
 	if not g.field.active:
 		var hint_photo="[%s]   %s"%[g.bindings.name_for(KEY_P),tr("HUD_PHOTO")]
 		var charge=g.field.charge
-		if not g.can_call_lift():
+		if lift=="" and not g.closing:
 			var verb=tr("HUD_FREEZE")
 			if charge==g.field.REQUIRED: verb+="  /  "+tr("HUD_HOLD")
 			hint_photo="[%s]   %s  %d/%d      "%[g.bindings.name_for(KEY_F),verb,charge,g.field.REQUIRED]+hint_photo

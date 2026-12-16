@@ -10,7 +10,7 @@ func _initialize():
 	for locale in locales.NAMES:
 		var catalog=load("res://i18n/game.%s.translation"%locale)
 		complete=complete and catalog!=null and catalog.locale==locale
-		for id in ["UI_BUILD_GODOT","UI_BUILD_UNREAL","UI_LANGUAGE","INTRO_LIFT","HUD_ENTER","BIND_HELP","PHOTO_SAVE","ACH_BREAK_25"]:
+		for id in ["UI_BUILD_GODOT","UI_BUILD_UNREAL","UI_LANGUAGE","INTRO_LIFT","ACT_LIFT","HUD_ENTER","ACT_CLOSE","HUD_CLOSING","BIND_HELP","PHOTO_SAVE","ACH_BREAK_25"]:
 			complete=complete and catalog and not catalog.get_message(id).is_empty()
 	var count=0
 	for family in ["pebble","scree","tinkle","land","clang","strike"]:

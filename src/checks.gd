@@ -147,23 +147,29 @@ func step(g,n):
 			check(g.opened and g.hall.open_amount>.8,"doors opened")
 			g.player.position=Vector3(.1,.06,-18.54)
 		353:
+			check(not g.won and g.lift_action()=="","threshold is not the exit")
+			g.player.position=Vector3(0,.04,-20.56)
+			g.player.key(KEY_F)
+		385:
+			check(not g.won and g.closing and g.hall.open_amount>0. and g.hall.open_amount<.85,"inside F slides the doors shut")
+		465:
 			check(g.won and g.state=="over","mission success")
 			g.start()
-		355:
+		467:
 			verify_access(g)
 			verify_view_models(g)
-		359:
+		471:
 			g.hall.remove_section(g.hall.doors[0],Vector3(0,1.2,-19.),Vector3.BACK,false)
 			var door_bits=g.effects.bodies.filter(func(b):return b.get_meta("debris_source","")=="lift")
 			var finish=g.hall.materials.slate if g.layout==0 else g.hall.materials.bronze
 			check(not door_bits.is_empty() and door_bits.all(func(b):return b.get_child(1).material_override==finish),"destroyed lift keeps a metal finish")
 			check(not g.won and g.state=="over" and not g.hall.lift_ok,"loss by lift collapse")
 			g.go_menu()
-		363:
+		475:
 			g.overlay.command("mode1")
 			g.overlay.command("theme+")
 			g.overlay.command("start")
-		368:
+		480:
 			check(g.state=="live" and g.mode==1 and g.enemies.is_empty(),"sandbox reset")
 			check(g.effects.fragments.is_empty() and g.effects.deposits.count==0 and g.fallen.is_empty(),"run reset clears all remains")
 			check(g.effects.powder.jets.is_empty() and g.effects.powder.clouds.is_empty() and g.effects.powder.rolls.is_empty(),"restart clears suspended dust")
@@ -183,7 +189,7 @@ func step(g,n):
 			verify_heap(g)
 			g.pause_game()
 			check(g.state=="pause","pause")
-		371:
+		483:
 			g.pause_game()
 			var fx=g.effects
 			var high=g.ray(flags.pile+Vector3.UP*.94,flags.pile,64)
@@ -194,7 +200,7 @@ func step(g,n):
 			g.go_menu()
 			g.overlay.command("mode2")
 			g.overlay.command("start")
-		381:
+		493:
 			check(g.sound.voices.heard.get("monster_hunt",0)>0,"horde arrival voices")
 			check(g.enemies.size()==6 and g.enemies[1].monster and g.theme==2,"horde start")
 			var p=g.player
@@ -202,7 +208,7 @@ func step(g,n):
 			p.velocity=Vector3.ZERO
 			var key=g.hall.floor_below(p.position)
 			g.hall.remove_section(key,p.position,Vector3.UP,false)
-		465:
+		577:
 			check(g.state=="over" and g.reason=="END_ABYSS","floor loss")
 			print("RESULT ",active_checks," checks, ",fails," failures")
 			g.exit_code=1 if fails else 0
@@ -3247,7 +3253,11 @@ func bath_test(g,n):
 			check(g.opened and h.open_amount>.78,"door slides open")
 			p.position.z=-18.38
 		543:
-			check(g.won,"classic lift exit")
+			check(not g.won and g.lift_action()=="","must enter the cabin")
+			p.position.z=-20.8
+			p.key(KEY_F)
+		655:
+			check(g.won and h.open_amount==0.,"classic lift exit after closing")
 			print("RESULT ",active_checks," checks, ",fails," failures")
 			g.exit_code=1 if fails else 0
 			g.shutdown()
@@ -3390,7 +3400,11 @@ func office_test(g,n):
 			check(g.opened and h.open_amount>.78,"door slides open")
 			p.position.z=-18.38
 		372:
-			check(g.won,"classic lift exit")
+			check(not g.won and g.lift_action()=="","must enter the cabin")
+			p.position.z=-20.8
+			p.key(KEY_F)
+		484:
+			check(g.won and h.open_amount==0.,"classic lift exit after closing")
 			print("RESULT ",active_checks," checks, ",fails," failures")
 			g.exit_code=1 if fails else 0
 			g.shutdown()
@@ -3649,7 +3663,11 @@ func district_test(g,n):
 			check(g.opened and h.open_amount>.78,"door slides open")
 			p.position.z=-18.38
 		517:
-			check(g.won,"classic lift exit")
+			check(not g.won and g.lift_action()=="","must enter the cabin")
+			p.position.z=-20.8
+			p.key(KEY_F)
+		629:
+			check(g.won and h.open_amount==0.,"classic lift exit after closing")
 			print("RESULT ",active_checks," checks, ",fails," failures")
 			g.exit_code=1 if fails else 0
 			g.shutdown()

@@ -282,8 +282,7 @@ func step(dt):
 	# and a third kill during a rejected hold cannot arm it unexpectedly.
 	var catch_down=down(KEY_F)
 	if field_pressed or (catch_down and not field_down):
-		if game.can_call_lift(): game.call_lift()
-		elif not cooking and windup<=0.: game.field.arm()
+		if not game.use_lift() and not cooking and windup<=0.: game.field.arm()
 	field_down=catch_down
 	field_pressed=false
 	var holding=((catch_down and game.field.armed) or force_field) and not cooking and windup<=0.
@@ -459,7 +458,7 @@ func step(dt):
 			last_step=bob
 			game.sound.foot(game,self,-6.8,.81)
 		falling=0.
-	if position.y< -2.35 or abs(position.x)>10.25 or abs(position.z)>20.65:
+	if position.y< -2.35 or abs(position.x)>10.25 or (abs(position.z)>20.65 and not game.hall.cabin.in_bounds(position)):
 		game.finish(false,"END_ABYSS")
 		return
 	camera_step(dt,acting)

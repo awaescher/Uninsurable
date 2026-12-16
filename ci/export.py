@@ -104,7 +104,7 @@ def export(project, stage, preset, version):
     godot(project, "--main-pack", pack, "--script", ROOT / "tests/verify.gd", "--",
           sha(Path("CREDITS.md")), version, require="credits_equal=true")
     if preset == "Linux" and sys.platform == "linux":
-        test = subprocess.run([target, "--headless", "--fixed-fps", "90", "--quit-after", "510",
+        test = subprocess.run([target, "--headless", "--fixed-fps", "90", "--quit-after", "630",
                                "--", "--smoke"], check=True, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True)
         if "checks, 0 failures" not in test.stdout or "ERROR:" in test.stdout:
