@@ -217,6 +217,14 @@ func check_lighting():
 	link.load_lighting(game,{})
 	link.load_lighting(game,game.records.settings)
 	check(link.rays==2 and link.reflections==1 and not link.photo_paths and game.indirect==2,"persist independent lighting settings")
+	ui.command("ue_rt+")
+	ui.command("ue_reflections-")
+	ui.command("ue_reflections-")
+	link.input_row("A 16 1600 900 0 1 1 63",game)
+	check(link.reflections==3 and link.active_reflections()==game.tr("OPT_UE_CACHE"),"surface cache selection and renderer feedback")
+	link.input_row("A 16 1600 900 0 0 0 19",game)
+	check(link.active_reflections()==game.tr("OPT_UE_LUMEN"),"surface cache fallback without hardware tracing")
+	link.input_row("A 16 1600 900 0 1 1 63",game)
 	var previous=game.languages.preference
 	for language in game.languages.NAMES:
 		game.languages.select(language)
@@ -224,7 +232,7 @@ func check_lighting():
 		link.buf.clear()
 		ui.emit_hud()
 		var payload=link.buf.data_array.hex_encode()
-		for label in [game.tr("OPT_UE_RT"),game.tr("OPT_MIRROR"),game.tr("OPT_PATHS"),link.active_lighting()]:
+		for label in [game.tr("OPT_UE_RT"),game.tr("OPT_MIRROR"),game.tr("OPT_PATHS"),link.active_lighting(),link.active_reflections()]:
 			check(label.to_utf8_buffer().hex_encode() in payload,"renderer option %s in %s"%[label,language])
 		ui.command("back")
 	game.languages.select(previous)

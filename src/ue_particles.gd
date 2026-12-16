@@ -16,6 +16,13 @@ var directions=PackedVector3Array()
 var scales=PackedVector3Array()
 var spokes=PackedVector3Array()
 var quality=3
+var native_slivers=false
+var compare_slivers=false
+var sprays=StreamPeerBuffer.new()
+var spray_count=0
+var sent_noise=false
+var check_bright:Array[Transform3D]=[]
+var check_dark:Array[Transform3D]=[]
 var plumes:Array[Group]=[]
 const TONES=[.11,.30,.57,.91]
 const DUST_COLORS=[Color(.73,.76,.69),Color(.79,.71,.62),Color(.55,.60,.69),Color(.66,.72,.76)]
@@ -40,6 +47,10 @@ func _init():
 		spokes.append(Vector3(cos(angle),sin(angle),0.))
 
 func begin(view:Camera3D,theme=0,detail=3):
+	sprays.clear()
+	spray_count=0
+	check_bright.clear()
+	check_dark.clear()
 	quality=clampi(detail,0,3)
 	plumes.clear()
 	theme=clampi(theme,0,DUST_COLORS.size()-1)
@@ -322,6 +333,24 @@ func slivers(node:MultiMeshInstance3D,origin:Vector3,age:float):
 	# Scale the short-lived layer by the emitter's authored particle budget.
 	# Persistent scene fragments have a separate, unmodified stream.
 	var count=mini(node.multimesh.instance_count,[68,124,224,360][quality])
+	if native_slivers:
+		# The two normal placement records carry the authored mesh and materials.
+		# Unreal owns the live slots. No per-particle transforms cross the link.
+		if not spray_count:
+			var hidden=Transform3D(Basis.from_scale(Vector3.ZERO),Vector3.ZERO)
+			bright.place(hidden)
+			dark.place(hidden)
+		spray_count+=1
+		sprays.put_u32(start&1023)
+		sprays.put_u32(count)
+		sprays.put_float(age)
+		sprays.put_float(power)
+		sprays.put_float(shutter)
+		for v in [origin,n,incoming,rebound]:
+			sprays.put_float(v.x)
+			sprays.put_float(v.y)
+			sprays.put_float(v.z)
+		if not compare_slivers: return
 	for i in count:
 		var j=(start+i)&1023
 		var h=scales[j]
@@ -354,7 +383,30 @@ func slivers(node:MultiMeshInstance3D,origin:Vector3,age:float):
 		basis.z+=stretch*axis.dot(basis.z)
 		var scale=Vector3(.84+.71*b.x,.72+.33*b.x,.93+.35*b.x)*width
 		var batch=dark if c.z<.34 else bright
-		batch.place(Transform3D(basis.scaled_local(scale),pos))
+		var pose=Transform3D(basis.scaled_local(scale),pos)
+		if native_slivers:
+			if batch==dark: check_dark.append(pose)
+			else: check_bright.append(pose)
+		else: batch.place(pose)
+
+func write_sprays(buf:StreamPeerBuffer,instances:Dictionary,reset:bool):
+	if reset: sent_noise=false
+	if not spray_count: return
+	buf.put_u8(24)
+	buf.put_u32(instances[batches.flake.get_instance_id()][0].id)
+	buf.put_u32(instances[batches.shale.get_instance_id()][0].id)
+	buf.put_u8(int(not sent_noise))
+	if not sent_noise:
+		# Send the same random table once per room, independent of CPU RNGs.
+		for table in [scales,spokes]:
+			for v in table:
+				buf.put_float(v.x)
+				buf.put_float(v.y)
+				buf.put_float(v.z)
+		sent_noise=true
+	buf.put_u32(spray_count)
+	buf.put_data(sprays.data_array)
+	buf.put_u8(int(compare_slivers))
 
 func grains(node:GeometryInstance3D,t:Transform3D,age:float):
 	var phase=node.get_instance_shader_parameter("phase")

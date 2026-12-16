@@ -21,6 +21,8 @@ def check_log(label, text):
     if label == "pointer":
         if "Uninsurable Slate pointer passed" not in text:
             raise ValueError("Missing Slate menu clicks or resume after capture")
+        if "Uninsurable local look passed" not in text:
+            raise ValueError("The viewport did not turn independently and reconcile with the simulation")
     elif label == "tour":
         for state in ("menu", "live", "pause"):
             if set(re.findall(r"Uninsurable \d+ map (\d) " + state, text)) != set("0123456"):
@@ -31,6 +33,8 @@ def check_log(label, text):
         if "path tracing supported 1" in text and re.findall("Uninsurable photo paths ([01])", text) != ["1", "0"]:
             raise ValueError("Path tracing toggle failed")
     elif label == "column":
+        if not re.search(r"Uninsurable spray parity [1-9]\d+ max", text):
+            raise ValueError("Missing comparison of native spray and reference transforms")
         phases = re.findall(r"Column fixture (\d+) bends (\d+) deposits (\d+)", text)
         if ([frame for frame, _, _ in phases] != ["143", "310"]
                 or any(int(bends) < 150 or int(chips) < 1000 for _, bends, chips in phases)
@@ -89,7 +93,7 @@ def main():
     dest.mkdir(parents=True, exist_ok=True)
     sim = simulation_log(host)
     for label, flags in [("tour", ["-UninsurableTour"]), ("damage", ["-UninsurableTest", "-UninsurablePath"]),
-                         ("column", ["-UninsurableColumn"]), ("pointer", ["-UninsurablePointer"])]:
+                         ("column", ["-UninsurableColumn", "-UninsurableCheckSprays"]), ("pointer", ["-UninsurablePointer"])]:
         path = dest / (label + ".log")
         previous = sim.stat().st_mtime_ns if sim.is_file() else None
         path.unlink(missing_ok=True)

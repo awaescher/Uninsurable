@@ -112,11 +112,12 @@ class Packaging(unittest.TestCase):
             check_desktop.check_log("tour", tour + "\n" + text + "\nMissing /Game/Surfaces")
 
     def test_column_requires_both_processes_and_actual_damage(self):
-        rendered = "Uninsurable session finished after 312 frames\n"
+        rendered = "Uninsurable spray parity 1950 max 0.00011000 cm\nUninsurable session finished after 312 frames\n"
         simulation = ("Column fixture 143 bends 160 deposits 1100\n"
                       "Column fixture 310 bends 160 deposits 1200\nColumn displacement 0.122")
         check_desktop.check_log("column", rendered + simulation)
-        for invalid in [simulation, rendered, rendered + simulation.replace("160", "0"),
+        for invalid in [simulation, rendered, rendered.replace("1950", "0") + simulation,
+                        rendered + simulation.replace("160", "0"),
                         rendered + simulation.replace("1200", "1100"),
                         rendered + simulation.replace("0.122", "0.5"),
                         rendered + simulation + "\nSCRIPT ERROR"]:

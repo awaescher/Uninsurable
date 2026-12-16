@@ -201,6 +201,11 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 			buf.put_u8(6)
 			buf.put_u32(state.id)
 	instances=visible
+	particles.write_sprays(buf,instances,reset)
+	if particles.spray_count and particles.compare_slivers:
+		for reference in [particles.check_bright,particles.check_dark]:
+			buf.put_u32(reference.size())
+			write_transforms(buf,reference,reference.size())
 	for mesh in shapes.keys():
 		if used.has(mesh) or pinned.has(mesh): continue
 		for id in shapes[mesh].values():

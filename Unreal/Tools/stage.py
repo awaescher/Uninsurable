@@ -41,6 +41,10 @@ def adapt(project):
         ("const PREVIOUS_SCALE=4", "const PREVIOUS_SCALE=5"),
         ("var effective=4", "var effective=0"),
         ('if not tester:\n\t\tvar warm=', 'if not tester and not Uplink.active:\n\t\tvar warm=')])
+    # Confirm input only when the actual player camera has integrated it.
+    # Several input events or simulation steps can occur between packets.
+    replace(src / "player.gd", [
+        ("view.rotation=Vector3(pitch+impulse.x", "Uplink.confirm_look(self)\n\tview.rotation=Vector3(pitch+impulse.x")])
     ui = src / "ui.gd"
     replace(ui, [
         ('tr("UI_BUILD_GODOT")', 'tr("UI_BUILD_UNREAL")'),
@@ -55,11 +59,11 @@ def adapt(project):
         ('g.indirect=posmod(g.indirect+amount,4)', 'g.indirect=posmod(g.indirect+amount,3)'),
         ('"indirect-","indirect+":',
          '"ue_rt-","ue_rt+": Uplink.rays=posmod(Uplink.rays+amount,3)\n'
-         '\t\t"ue_reflections-","ue_reflections+": Uplink.reflections=posmod(Uplink.reflections+amount,3)\n'
+         '\t\t"ue_reflections-","ue_reflections+": Uplink.reflections=posmod(Uplink.reflections+amount,4 if Uplink.lighting&16 and g.hw_query else 3)\n'
          '\t\t"ue_paths-","ue_paths+": Uplink.photo_paths=not Uplink.photo_paths\n'
          '\t\t"indirect-","indirect+":'),
         ('tr("OPT_MIRROR")+"     %d × %d"%[g.mirror.size.x,g.mirror.size.y]',
-         'tr("OPT_MIRROR")+"   /   "+tr("OPT_UE_LUMEN" if Uplink.lighting&2 else "OPT_UE_SSR")'),
+         'tr("OPT_MIRROR")+"   /   "+Uplink.active_reflections()'),
         ('word(tr("TIP_KEYS"),739,518,20,FADE,regular,0,screen_size.x-870)', 'Uplink.lighting_options(self)'),
         ('word(tr("OPT_TRACES"),739,579,19,AMBER,heavy)', 'word(tr("OPT_TRACES"),739,678,19,AMBER,heavy)'),
         ('tr("TIP_KEEP"),739,616', 'tr("TIP_KEEP"),739,706'),

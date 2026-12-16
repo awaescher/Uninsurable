@@ -12,7 +12,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
 
-FSceneLights::FSceneLights(AActor* InOwner) : Owner(InOwner)
+FSceneLights::FSceneLights(AActor* InOwner, USceneComponent* InViewRoot) : Owner(InOwner), ViewRoot(InViewRoot)
 {
     // A small neutral hemisphere is the room's indirect fill. Never capture
     // the intact scene into it, or broken lights and walls would live on.
@@ -104,7 +104,7 @@ bool FSceneLights::Read(FSceneReader& Reader)
         else if (Type == 1) Light = NewObject<USpotLightComponent>(Owner);
         else Light = NewObject<UPointLightComponent>(Owner);
         Light->SetMobility(EComponentMobility::Movable);
-        Light->SetupAttachment(Owner->GetRootComponent());
+        Light->SetupAttachment(EyeFill ? ViewRoot : Owner->GetRootComponent());
         if (auto* Local = Cast<ULocalLightComponent>(Light))
             Local->SetIntensityUnits(ELightUnits::Candelas);
         if (EyeFill)
@@ -151,7 +151,7 @@ bool FSceneLights::Read(FSceneReader& Reader)
     if (Window == 3)
         if (auto* Pattern = Caustics.FindRef(Id).Get())
             Pattern->SetScalarParameterValue(TEXT("SimTime"), SimulationTime);
-    Light->SetWorldLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
+    Light->SetRelativeLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
     Light->SetLightColor(Color);
     Light->SetCastShadows(Shadow);
     // Secondary fills have a tiny source radius. Let the luminous fixtures

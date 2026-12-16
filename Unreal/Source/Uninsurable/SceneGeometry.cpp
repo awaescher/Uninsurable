@@ -1,6 +1,7 @@
 #include "SceneGeometry.h"
 
 #include "SceneReader.h"
+#include "SceneSlivers.h"
 #include "SurfaceLibrary.h"
 
 #include "Async/ParallelFor.h"
@@ -276,7 +277,7 @@ struct FSceneGeometry::FImpl
 {
     using FSurface = UninsurableGeometry::FSurface;
     using FInstance = UninsurableGeometry::FInstance;
-    explicit FImpl(AActor* InOwner) : Owner(InOwner) {}
+    FImpl(AActor* InOwner, USceneComponent* InViewRoot) : Owner(InOwner), ViewRoot(InViewRoot) {}
 
     ~FImpl()
     {
@@ -284,12 +285,16 @@ struct FSceneGeometry::FImpl
     }
 
     TWeakObjectPtr<AActor> Owner;
+    USceneComponent* ViewRoot;
     FSurfaceLibrary Materials;
     FLinearColor Flows = FLinearColor::Transparent;
     TArray<FLinearColor, TInlineAllocator<16>> Waves;
     TMap<uint32, TSharedPtr<FSurface>> Definitions;
     TMap<uint32, FInstance> Instances;
     TArray<FInstancedStaticMeshInstanceData> Changes;
+    TArray<FInstancedStaticMeshInstanceData> DarkSlots;
+    TArray<int32> RemovedSlots;
+    FSceneSlivers Sprays;
     TArray<FTransform> NewSlots;
 
     // Reuse pose scratch buffers. The procedural draw copies them before
@@ -326,9 +331,11 @@ bool FSceneGeometry::FImpl::FillBatch(UInstancedStaticMeshComponent* ISM, int32 
         NewSlots.Init(FTransform::Identity, Count - Old);
         ISM->AddInstances(NewSlots, false, false, false);
     }
-    for (int32 I = Old - 1; I >= Count; --I)
+    if (Old > Count)
     {
-        if (!ISM->RemoveInstance(I)) return false;
+        RemovedSlots.Reset(Old-Count);
+        for (int32 I = Old-1; I >= Count; --I) RemovedSlots.Add(I);
+        if (!ISM->RemoveInstances(RemovedSlots, true)) return false;
     }
     if (!Changes.IsEmpty() && !ISM->BatchUpdateInstancesData(First, Changes.Num(), Changes.GetData(), false, true)) return false;
     if (ISM->IsRegistered()) ISM->MarkRenderInstancesDirty();
@@ -378,7 +385,7 @@ bool FSceneGeometry::FImpl::Spawn(uint32 ID, FSceneReader& R)
         {
             if (auto* Active = Cast<UInstancedStaticMeshComponent>(Existing->Component.Get()))
             {
-                Active->SetWorldTransform(World);
+                Active->SetRelativeTransform(World);
                 if (!(Flags & UninsurableGeometry::ShadowOnly))
                     Active->SetMaterial(0, Materials.Resolve(Key, Base, Roughness, Metallic, Emission, Flags));
                 return FillBatch(Active);
@@ -440,9 +447,11 @@ bool FSceneGeometry::FImpl::Spawn(uint32 ID, FSceneReader& R)
     {
         Draw->SetMaterial(0, Materials.Resolve(Key, Base, Roughness, Metallic, Emission, Flags));
     }
-    Draw->SetupAttachment(Owner->GetRootComponent());
-    Draw->SetAbsolute(true, true, true);
-    Draw->SetWorldTransform(World);
+    // Streamed poses are in simulation world space. Only first-person
+    // primitives inherit the pending camera correction around the eye.
+    Draw->SetupAttachment(bFirstPerson ? ViewRoot : Owner->GetRootComponent());
+    Draw->SetAbsolute(!bFirstPerson, !bFirstPerson, true);
+    Draw->SetRelativeTransform(World);
     if (Flags & UninsurableGeometry::StoneOrigin)
         Draw->SetCustomPrimitiveDataVector4(0, FVector4(Origin, 1.));
     FInstance& Instance = Instances.FindOrAdd(ID);
@@ -536,8 +545,8 @@ bool FSceneGeometry::FImpl::Pose(uint32 ID, FSceneReader& R)
     return true;
 }
 
-FSceneGeometry::FSceneGeometry(AActor* InOwner)
-    : Implementation(MakeUnique<FImpl>(InOwner))
+FSceneGeometry::FSceneGeometry(AActor* InOwner, USceneComponent* ViewRoot)
+    : Implementation(MakeUnique<FImpl>(InOwner, ViewRoot))
 {
 }
 
@@ -572,8 +581,70 @@ void FSceneGeometry::Animate(float Clock)
     Implementation->Materials.UpdateMotion(Clock, Implementation->Flows, Implementation->Waves);
 }
 
+bool FSceneGeometry::UpdateSprays(float Seconds, bool Received, FSceneReader* Reference)
+{
+    FImpl& Scene = *Implementation;
+    auto& Spray = Scene.Sprays;
+    // Every snapshot replaces the complete list. A missing command retires it.
+    if (Received && !Reference) Spray.Sources.Reset();
+    if (Spray.Sources.IsEmpty()) return true;
+    if (!Received)
+    {
+        // Never advance indefinitely during a stall. A snapshot resynchronizes
+        // every age, including pauses, slow motion and recycled emitters.
+        if (Seconds <= 0.f || Spray.Elapsed >= .05) return true;
+        Spray.Elapsed = FMath::Min(.05, Spray.Elapsed + Seconds);
+    }
+
+    Scene.Changes.Reset();
+    Scene.DarkSlots.Reset();
+    Spray.Evaluate([&](bool Dark, const FMatrix& Pose) {
+        (Dark ? Scene.DarkSlots : Scene.Changes).Emplace(Pose);
+    });
+
+    const bool Compare = Reference && Spray.Verify;
+    const int32 Count = Scene.Changes.Num() + Scene.DarkSlots.Num();
+    double MaxDistance = 0.;
+    const auto Submit = [&](uint32 ID) {
+        const auto* Instance = Scene.Instances.Find(ID);
+        auto* ISM = Instance ? Cast<UInstancedStaticMeshComponent>(Instance->Component.Get()) : nullptr;
+        if (!ISM) return false;
+        if (Compare)
+        {
+            const uint32 ExpectedCount = Reference->U32();
+            if (ExpectedCount != uint32(Scene.Changes.Num()))
+            {
+                UE_LOG(LogTemp, Error, TEXT("Spray %u reference %u instances, received %d"), ID, ExpectedCount, Scene.Changes.Num());
+                return false;
+            }
+            for (const auto& Slot : Scene.Changes)
+            {
+                const FMatrix Expected = UninsurableGeometry::ReadAffine(*Reference);
+                MaxDistance = FMath::Max(MaxDistance, FVector::Dist(Expected.GetOrigin(), Slot.Transform.GetOrigin()));
+                // Godot sends float metres. Compare translation in centimetres
+                // separately from the three dimensionless basis vectors.
+                if (!Reference->Good() || MaxDistance > .001 ||
+                    !Expected.GetScaledAxis(EAxis::X).Equals(Slot.Transform.GetScaledAxis(EAxis::X), .00001) ||
+                    !Expected.GetScaledAxis(EAxis::Y).Equals(Slot.Transform.GetScaledAxis(EAxis::Y), .00001) ||
+                    !Expected.GetScaledAxis(EAxis::Z).Equals(Slot.Transform.GetScaledAxis(EAxis::Z), .00001))
+                {
+                    UE_LOG(LogTemp, Error, TEXT("Spray %u mismatched pose, maximum distance %.8f cm"), ID, MaxDistance);
+                    return false;
+                }
+            }
+        }
+        return Scene.FillBatch(ISM);
+    };
+    if (!Submit(Spray.Bright)) return false;
+    Swap(Scene.Changes, Scene.DarkSlots);
+    if (!Submit(Spray.Dark)) return false;
+    if (Compare) UE_LOG(LogTemp, Display, TEXT("Uninsurable spray parity %d max %.8f cm"), Count, MaxDistance);
+    return true;
+}
+
 bool FSceneGeometry::Read(uint8 Op, FSceneReader& R)
 {
+    if (Op == 24) return Implementation->Sprays.Read(R) && UpdateSprays(0.f, true, &R);
     const uint32 ID = R.U32();
     if (!R.Good()) return false;
     FImpl& Scene = *Implementation;
@@ -586,7 +657,7 @@ bool FSceneGeometry::Read(uint8 Op, FSceneReader& R)
             const FTransform World = R.Transform();
             const auto* Instance = Scene.Instances.Find(ID);
             if (!R.Good() || !Instance || !Instance->Component.IsValid()) return false;
-            Instance->Component->SetWorldTransform(World, false, nullptr, ETeleportType::TeleportPhysics);
+            Instance->Component->SetRelativeTransform(World, false, nullptr, ETeleportType::TeleportPhysics);
             return true;
         }
         case 4: return Scene.Batch(ID, R);
