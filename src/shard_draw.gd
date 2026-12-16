@@ -2,7 +2,7 @@ extends RefCounted
 ## Submit a page of irregular opaque fragments in one draw per pass. The
 ## original bodies remain authoritative, including wake-ups after a blast.
 ## Do not combine transparent shards: the renderer needs their sort order.
-const PAGE=32
+const PAGE=64
 const MIN_BATCH=4
 var pending={}
 # Small plate fragments and structural rubble use different per-instance
@@ -89,6 +89,7 @@ func build(fx,material,queue,core):
 	var normals=PackedVector3Array()
 	var colors=PackedColorArray()
 	var lookup=PackedVector2Array()
+	var slots:=PackedVector2Array()
 	var indices:=PackedInt32Array()
 	var mesh=MeshInstance3D.new()
 	var page={"slots":[],"count":0,"node":mesh,"moved":true}
@@ -106,7 +107,7 @@ func build(fx,material,queue,core):
 		page.count+=1
 		var first=vertices.size()
 		vertices.append_array(data[Mesh.ARRAY_VERTEX])
-		# Mixed pages can contain indexed fresh cuts and unindexed scars.
+		# Plain panels can still share a page with indexed rubble.
 		if data[Mesh.ARRAY_INDEX]!=null:
 			if indices.is_empty():
 				indices.resize(first)
@@ -123,8 +124,9 @@ func build(fx,material,queue,core):
 		else:
 			colors.resize(vertices.size())
 			for j in range(first,vertices.size()): colors[j]=Color.WHITE
-		lookup.resize(vertices.size())
-		for j in range(first,vertices.size()): lookup[j]=Vector2(float(i),0.)
+		slots.resize(vertices.size()-first)
+		slots.fill(Vector2(float(i),0.))
+		lookup.append_array(slots)
 		palette.set_pixel(3,i,vector(visual.scale,1.))
 		palette.set_pixel(4,i,vector(pair[1],1.))
 		update_pose(i,visual)
