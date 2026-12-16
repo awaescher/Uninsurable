@@ -7,6 +7,8 @@ const RecordedBatch=preload("res://src/ue_multimesh.gd")
 class Binding:
 	var id:int
 	var shape:int
+	var mesh:Mesh
+	var shader:Shader
 	var world:Transform3D
 	var material:Material
 	var batch:MultiMesh
@@ -113,8 +115,24 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		# The visible meshes have shadow casting off whenever a proxy exists.
 		if node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: flags|=64
 		var parts:Dictionary=instances[source_id] if instances.has(source_id) else {}
+		# Most loose pieces have a single material and a fixed mesh. Reuse
+		# the binding instead of rebuilding a dictionary and parsing its
+		# shader path every frame. Still check visibility, pose and batches.
+		var surface_count:=mesh.get_surface_count()
+		if surface_count==1 and parts.size()==1:
+			var previous:Binding=parts.get(0)
+			var material:=node.material_override
+			if previous and material and previous.mesh==mesh and previous.material==material \
+					and previous.flags==flags and previous.batch==batch and previous.count==count \
+					and (not material is ShaderMaterial or material.shader==previous.shader) \
+					and not (node is MeshInstance3D and node.skin):
+				used[mesh]=true
+				write_changes(buf,previous,node.global_transform,batch)
+				visible[source_id]=parts
+				instances.erase(source_id)
+				continue
 		var keep={}
-		for i in mesh.get_surface_count():
+		for i in surface_count:
 			var mat:Material=node.material_override
 			if not mat:
 				mat=node.get_active_material(i) if node is MeshInstance3D else mesh.surface_get_material(i)
@@ -167,6 +185,8 @@ func write_surface(buf:StreamPeerBuffer,used:Dictionary,parts:Dictionary,keep:Di
 	var full=state.shape!=surfaces[i] or state.material!=mat or state.flags!=flags or state.batch!=batch or state.count!=count
 	if full:
 		state.shape=surfaces[i]
+		state.mesh=mesh
+		state.shader=mat.shader if mat is ShaderMaterial else null
 		state.material=mat
 		state.flags=flags
 		state.batch=batch
@@ -183,16 +203,19 @@ func write_surface(buf:StreamPeerBuffer,used:Dictionary,parts:Dictionary,keep:Di
 		else:
 			for index in count: write_transform(buf,batch.get_instance_transform(index))
 	else:
-		if state.world!=world:
-			state.world=world
-			buf.put_u8(3)
-			buf.put_u32(state.id)
-			write_transform(buf,state.world)
-		if batch is RecordedBatch and not batch.dirty.is_empty():
-			write_batch(buf,state,batch)
+		write_changes(buf,state,world,batch)
 	if node is MeshInstance3D and node.skin:
 		write_pose(buf,state,node,full)
 	keep[i]=state
+
+static func write_changes(buf:StreamPeerBuffer,state:Binding,world:Transform3D,batch:MultiMesh):
+	if state.world!=world:
+		state.world=world
+		buf.put_u8(3)
+		buf.put_u32(state.id)
+		write_transform(buf,world)
+	if batch is RecordedBatch and not batch.dirty.is_empty():
+		write_batch(buf,state,batch)
 
 static func write_transform(buf:StreamPeerBuffer,t:Transform3D):
 	var b=t.basis

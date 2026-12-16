@@ -21,8 +21,8 @@ func _integrate_forces(state:PhysicsDirectBodyState3D):
 	ready_in-=state.step
 	var strength:=.0
 	var point:=Vector3.ZERO
-	var contacts:=state.get_contact_count() if ready_in<=0. else 0
-	if contacts:
+	var contacts:=state.get_contact_count()
+	if contacts and ready_in<=0.:
 		var center:=state.transform.origin
 		for i in contacts:
 			var n:=state.get_contact_local_normal(i)
@@ -45,19 +45,21 @@ func _integrate_forces(state:PhysicsDirectBodyState3D):
 	if strength>.48:
 		ready_in=.093
 		landed.emit(point,material_kind,strength,mass)
-	if loose: check_rest(state,state.get_contact_count())
+	if loose: check_rest(state,contacts)
 
 func check_rest(state:PhysicsDirectBodyState3D,contacts:int):
 	# A pile can form one Jolt island. One moving chip would keep all
 	# neighbours solving contacts at 90 Hz, even across a settled pile.
+	if prior.length_squared()>.007 or spin.length_squared()>.09:
+		if quiet>.1: call_deferred("emit_signal",&"dislodged")
+		quiet=0.
+		return
 	var pose:=state.transform
-	var moving:=prior.length_squared()>.007 or spin.length_squared()>.09
-	if moving or quiet==0. or pose.origin.distance_squared_to(rest_pose.origin)>.000225 \
+	if quiet==0. or pose.origin.distance_squared_to(rest_pose.origin)>.000225 \
 			or pose.basis.x.dot(rest_pose.basis.x)<.998 or pose.basis.y.dot(rest_pose.basis.y)<.998:
 		if quiet>.1: call_deferred("emit_signal",&"dislodged")
 		rest_pose=pose
 		quiet=0.
-		if moving: return
 	quiet+=state.step
 	if quiet<.22: return
 	for i in contacts:
