@@ -242,8 +242,11 @@ func refill():
 		reload_time=reload_duration
 		game.sound.play("handle",-7,.88)
 
+func look_scale():
+	return game.sensitivity*lerp(1.,.61,aim)
+
 func look(mouse):
-	var d=mouse*game.sensitivity*lerp(1.,.61,aim)
+	var d=mouse*look_scale()
 	yaw-=d.x
 	pitch=clamp(pitch-d.y,-1.47,1.47)
 	sway=(sway+d*.13).limit_length(.055)

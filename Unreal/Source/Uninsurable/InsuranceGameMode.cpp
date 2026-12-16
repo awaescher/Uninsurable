@@ -15,6 +15,7 @@
 #include "UnrealClient.h"
 #include "RenderUtils.h"
 #include "RHIStats.h"
+#include "DynamicRHI.h"
 #include "DataDrivenShaderPlatformInfo.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/Paths.h"
@@ -29,6 +30,74 @@ namespace
 // The simulation sends a vertical angle. Unreal stores a horizontal angle
 // at the camera's reference aspect, then maps it onto the live viewport.
 constexpr float ReferenceAspect = 16.f / 9.f;
+
+// Only change project defaults while the packaged game owns the viewport.
+// Preserve settings from device profiles and higher priority console overrides.
+struct FLightingOverride
+{
+    IConsoleVariable* Var;
+    int32 Initial;
+    explicit FLightingOverride(const TCHAR* Name)
+        : Var(IConsoleManager::Get().FindConsoleVariable(Name)), Initial(Var ? Var->GetInt() : 0) {}
+    void Apply(bool Override, int32 Value)
+    {
+        const int32 Target = Override ? Value : Initial;
+        if (Var && Var->GetInt() != Target && (Var->GetFlags() & ECVF_SetByMask) <= ECVF_SetByCode)
+            Var->Set(Target, ECVF_SetByCode);
+    }
+};
+
+bool LightingEnabled(const IConsoleVariable* Var)
+{
+    return Var && Var->GetBool();
+}
+
+// Keep aiming responsive between world packets. The renderer owns only the
+// unconfirmed angular offset. Position, collisions and the final pose always
+// come from the simulation. Sequence numbers distinguish a fresh packet with
+// an old camera from one that has actually consumed the latest mouse input.
+struct FLocalView
+{
+    struct FSample { uint32 Id; FVector2D Delta; };
+    TArray<FSample, TInlineAllocator<16>> Pending;
+    FTransform Pose = FTransform::Identity;
+    uint32 Sequence = 0;
+    float Pitch = 0.f, Gain = 0.f;
+
+    bool Feedback(FSceneReader& Reader)
+    {
+        const uint32 Confirmed = Reader.U32();
+        Pitch = Reader.F32();
+        Gain = Reader.F32();
+        if (!Reader.Good() || FMath::Abs(Pitch) > UE_PI || Gain < 0.f || Gain > 1.f) return false;
+        Pending.RemoveAll([Confirmed](const FSample& S) { return int32(Confirmed - S.Id) >= 0; });
+        return true;
+    }
+
+    void Apply(ACameraActor* Eye, USceneComponent* ViewRoot) const
+    {
+        FQuat Rotation = Pose.GetRotation();
+        FTransform Correction = FTransform::Identity;
+        const FVector Origin = Pose.GetLocation();
+        if (!Pending.IsEmpty())
+        {
+            double YawDelta = 0., NewPitch = Pitch;
+            for (const FSample& S : Pending)
+            {
+                YawDelta += S.Delta.X * Gain;
+                NewPitch = FMath::Clamp(NewPitch + S.Delta.Y * Gain, -1.47, 1.47);
+            }
+            FRotator Angles = Pose.Rotator();
+            Angles.Yaw += FMath::RadiansToDegrees(YawDelta);
+            Angles.Pitch += FMath::RadiansToDegrees(NewPitch - Pitch);
+            Rotation = Angles.Quaternion();
+            const FQuat Delta = Rotation * Pose.GetRotation().Inverse();
+            Correction = FTransform(Delta, Origin - Delta.RotateVector(Origin));
+        }
+        Eye->SetActorLocationAndRotation(Origin, Rotation);
+        ViewRoot->SetWorldTransform(Correction);
+    }
+};
 
 // Use Slate's position at the event, not the player controller's last tick.
 // The HUD still draws the menu and the shared UI owns every button rectangle.
@@ -99,6 +168,8 @@ struct FInsuranceSession
     AInsuranceController& Player;
     ACameraActor* Eye;
     AActor* Room;
+    USceneComponent* ViewRoot;
+    FLocalView View;
     FSimulationLink Link;
     FSceneHUD Overlay;
     TSharedPtr<SInsuranceMenuInput> MenuInput;
@@ -108,17 +179,29 @@ struct FInsuranceSession
     float DeltaX = 0.f, DeltaY = 0.f;
     float Scale = 0.f;
     float FrameMs = 16.67f;
+    float SpraySpeed = 0.f;
     bool IsTour = FParse::Param(FCommandLine::Get(), TEXT("UninsurableTour"));
     const bool IsColumn = FParse::Param(FCommandLine::Get(), TEXT("UninsurableColumn"));
     const bool IsWardrobe = FParse::Param(FCommandLine::Get(), TEXT("UninsurableWardrobe"));
     const bool IsFraming = FParse::Param(FCommandLine::Get(), TEXT("UninsurableFraming"));
     const bool IsPointerTest = FParse::Param(FCommandLine::Get(), TEXT("UninsurablePointer"));
+    const bool LocalLook = !FParse::Param(FCommandLine::Get(), TEXT("UninsurableRemoteLook"));
+    FQuat ReviewRotation = FQuat::Identity;
+    int32 HoldViewFrames = 0;
     bool IsTest = IsColumn || IsWardrobe || IsFraming || FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest"));
     bool Captured = false;
     bool UsingPaths = false;
     bool PathsUnavailable = false;
     const bool CanTrace = IsRayTracingEnabled() && CanUseRayTracingShaders(GMaxRHIShaderPlatform);
     const bool CanTracePaths = CanTrace && FDataDrivenShaderPlatformInfo::GetSupportsPathTracing(GMaxRHIShaderPlatform);
+    FLightingOverride Shadows{TEXT("r.RayTracing.Shadows")};
+    FLightingOverride LightSamples{TEXT("r.MegaLights.DownsampleMode")};
+    FLightingOverride Reflections{TEXT("r.Lumen.Reflections.DownsampleFactor")};
+    FLightingOverride Checkerboard{TEXT("r.Lumen.Reflections.DownsampleCheckerboard")};
+    FLightingOverride History{TEXT("r.TSR.History.ScreenPercentage")};
+    FLightingOverride Radiance{TEXT("r.Lumen.Reflections.RadianceCache")};
+    FLightingOverride HitLighting{TEXT("r.Lumen.HardwareRayTracing.LightingMode")};
+    int32 LightingStatus = -1;
     bool Done = false;
     double IgnoreMouseUntil = 0.;
     int32 Frames = 0, RoomFrames = 0;
@@ -142,7 +225,10 @@ struct FInsuranceSession
         auto* Root = NewObject<USceneComponent>(Room);
         Room->SetRootComponent(Root);
         Root->RegisterComponent();
-        Lights = MakeUnique<FSceneLights>(Room);
+        ViewRoot = NewObject<USceneComponent>(Room);
+        ViewRoot->SetupAttachment(Root);
+        ViewRoot->RegisterComponent();
+        Lights = MakeUnique<FSceneLights>(Room, ViewRoot);
         SAssignNew(MenuInput, SInsuranceMenuInput, &Player);
         MenuInput->SetVisibility(EVisibility::Collapsed);
         World->GetGameViewport()->AddViewportWidgetContent(MenuInput.ToSharedRef());
@@ -153,6 +239,16 @@ struct FInsuranceSession
 
     ~FInsuranceSession()
     {
+        if (ControlsLighting())
+        {
+            Shadows.Apply(false, 0);
+            LightSamples.Apply(false, 0);
+            Reflections.Apply(false, 0);
+            Checkerboard.Apply(false, 0);
+            History.Apply(false, 0);
+            Radiance.Apply(false, 0);
+            HitLighting.Apply(false, 0);
+        }
         if (auto* Viewport = Player.GetWorld()->GetGameViewport())
             Viewport->RemoveViewportWidgetContent(MenuInput.ToSharedRef());
     }
@@ -199,10 +295,10 @@ struct FInsuranceSession
             return;
         }
         const FIntRect& Rect = Data.GetConstrainedViewRect();
-        const FMinimalViewInfo& View = Player.PlayerCameraManager->GetCameraCacheView();
+        const FMinimalViewInfo& CameraView = Player.PlayerCameraManager->GetCameraCacheView();
         const double ProjectionY = Data.ProjectionMatrix.M[1][1];
         const double WorldY = FMath::RadiansToDegrees(2. * FMath::Atan(1. / ProjectionY));
-        const double EyeY = FMath::RadiansToDegrees(2. * FMath::Atan(1. / (ProjectionY * View.CalculateFirstPersonFOVCorrectionFactor())));
+        const double EyeY = FMath::RadiansToDegrees(2. * FMath::Atan(1. / (ProjectionY * CameraView.CalculateFirstPersonFOVCorrectionFactor())));
         UE_LOG(LogTemp, Display, TEXT("Uninsurable framing %s %dx%d source %.3f world %.3f first %.3f"),
             *Id, Rect.Width(), Rect.Height(), VerticalFov, WorldY, EyeY);
         if (Rect != Data.GetViewRect() || !FMath::IsNearlyEqual(WorldY, double(VerticalFov), .05) ||
@@ -232,27 +328,69 @@ struct FInsuranceSession
             Slate.RoutePointerUpEvent(Path, Event(Released)).IsEventHandled();
     }
 
-    void ReviewPointer(uint8 Map, bool Subpage)
+    void SendLook(float X, float Y)
+    {
+        if (LocalLook && State == TEXT("live") && View.Gain > 0.f && View.Pending.Num() < 512)
+        {
+            View.Pending.Add({++View.Sequence, FVector2D(X, Y)});
+            Link.Send(FString::Printf(TEXT("M 0 0 %.3f %.3f %u\n"), X, -Y, View.Sequence));
+            View.Apply(Eye, ViewRoot);
+        }
+        else Link.Send(FString::Printf(TEXT("M 0 0 %.3f %.3f\n"), X, -Y));
+    }
+
+    void ReviewPointer(uint8 Map, uint8 Flags, uint8 Indirect)
     {
         bool OK = true;
+        const bool Subpage = (Flags & 8) != 0;
+        // Open each new renderer option through Slate and check the returned
+        // packet before restoring it. Continue the regular menu tour afterwards.
         switch (Frames)
         {
             case 20: OK = !Subpage && ClickMenu(160, 757); break;
-            case 26: OK = Subpage && ClickMenu(1428, 114); break;
-            case 32: OK = !Subpage && ClickMenu(550, 475); break;
-            case 38: OK = Map == 1 && ClickMenu(250, 475); break;
-            case 44: OK = Map == 0 && ClickMenu(330, 688); break;
-            case 52:
+            case 25:
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                    FPaths::ScreenShotDir()/TEXT("Review-settings.png")), false, false);
+                OK = Subpage && (!ControlsLighting() || ClickMenu(825, 506));
+                break;
+            case 30:
+                if (ControlsLighting()) OK = ((Flags>>5)&3)==2 && (LightingStatus&15)==0 && ClickMenu(1400, 506);
+                break;
+            case 35: OK = (Flags&96)==0 && ClickMenu(1400, 563); break;
+            case 40: OK = (Indirect>>2)==1 && !(LightingStatus&2) && ClickMenu(825, 563); break;
+            case 44: OK = (Indirect>>2)==0 && ClickMenu(825, 563); break;
+            case 47:
+                OK = (Indirect>>2)==(ControlsLighting() && CanTrace ? 3 : 2) &&
+                    (!ControlsLighting() || !CanTrace || (LightingStatus&32)) && ClickMenu(1400, 563);
+                break;
+            case 50: OK = (Indirect>>2)==0 && !(LightingStatus&32) && ClickMenu(1400, 620); break;
+            case 53: OK = (Flags&128)!=0 && ClickMenu(825, 620); break;
+            case 56: OK = Subpage && !(Flags&128) && ClickMenu(1428, 114); break;
+            case 62: OK = !Subpage && ClickMenu(550, 475); break;
+            case 68: OK = Map == 1 && ClickMenu(250, 475); break;
+            case 74: OK = Map == 0 && ClickMenu(330, 688); break;
+            case 82:
                 OK = State == TEXT("live") && Captured;
                 Link.Send(TEXT("K 1 Escape\nK 0 Escape\n"));
                 break;
-            case 60: OK = State == TEXT("pause") && ClickMenu(320, 450); break;
-            case 68:
+            case 90: OK = State == TEXT("pause") && ClickMenu(320, 450); break;
+            case 98:
                 OK = State == TEXT("live") && Captured;
-                if (OK) UE_LOG(LogTemp, Display, TEXT("Uninsurable Slate pointer passed"));
+                if (!OK) break;
+                UE_LOG(LogTemp, Display, TEXT("Uninsurable Slate pointer passed"));
+                if (!LocalLook) { Quit(); return; }
+                // Deliberately hold incoming scene data for four viewport ticks.
+                // The camera must turn now, then converge without a second turn.
+                HoldViewFrames = 4;
+                ReviewRotation = Eye->GetActorQuat();
+                break;
+            default:
+                if (Frames <= 98 || (!View.Pending.IsEmpty() && Frames < 140)) return;
+                OK = View.Pending.IsEmpty() && ViewRoot->GetComponentTransform().Equals(FTransform::Identity)
+                    && Eye->GetActorQuat().AngularDistance(ReviewRotation) < .008;
+                if (OK) UE_LOG(LogTemp, Display, TEXT("Uninsurable local look passed with four held viewport ticks"));
                 Quit();
                 break;
-            default: return;
         }
         if (!OK)
         {
@@ -352,6 +490,64 @@ struct FInsuranceSession
         }
     }
 
+    bool ControlsLighting() const
+    {
+#if PLATFORM_WINDOWS
+        return Player.GetWorld()->WorldType == EWorldType::Game && GDynamicRHI &&
+            GDynamicRHI->GetInterfaceType() == ERHIInterfaceType::D3D12;
+#else
+        return false;
+#endif
+    }
+
+    void Lighting(UCameraComponent* Camera, uint8 Map, uint8 Quality, uint8 Flags, uint8 Indirect,
+        float Hurt, float Speed, bool Photo, float Pixels, float OutputPixels)
+    {
+        static const auto* Supported = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MegaLights.Supported"));
+        static const auto* Allowed = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MegaLights.Allowed"));
+        static const auto* Diffuse = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+        static const auto* Specular = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
+        // Auto uses UE's many-light pass on High. On retains per-light RT
+        // shadows. Off selects virtual shadow maps and screen space effects.
+        const int32 Mode = (Flags >> 5) & 3;
+        const int32 GI = Indirect & 3, Mirror = (Indirect >> 2) & 3;
+        const bool Off = ControlsLighting() && Mode == 2;
+        const bool Mega = ControlsLighting() && Mode == 0 && CanTrace && Quality == 2 && !Photo
+            && GMaxRHIShaderPlatform == SP_PCD3D_SM6 && LightingEnabled(Supported) && LightingEnabled(Allowed);
+        const bool WantLumen = GI != 1 && (Quality >= 2 || GI >= 2);
+        const bool Lumen = !Off && WantLumen && LightingEnabled(Diffuse);
+        const bool MirrorLumen = !Off && (Mirror == 0 ? WantLumen : Mirror >= 2) && LightingEnabled(Specular);
+        const bool UseCache = ControlsLighting() && CanTrace && MirrorLumen && Mirror == 3 && !Photo;
+        if (ControlsLighting())
+        {
+            Camera->PostProcessSettings.bOverride_bMegaLights = true;
+            Camera->PostProcessSettings.bMegaLights = Mega;
+            Shadows.Apply(Off, 0);
+            LightSamples.Apply(Mega, 1);
+            // At 7680 x 2160 the previous 200% TSR history alone held 66M
+            // pixels. Keep output-sized history for High on very large displays.
+            const bool Wide = OutputPixels >= 2.f * 3840.f * 2160.f;
+            History.Apply(Wide && Quality == 2 && Mode != 1 && !Photo, 100);
+            // Keep the full hit lighting path unless Surface Cache was chosen.
+            // Reuse screen probe radiance for distant, rough reflections.
+            HitLighting.Apply(UseCache, 0);
+            Radiance.Apply(Mega && MirrorLumen, 1);
+            Reflections.Apply(Mega && MirrorLumen, 2);
+            Checkerboard.Apply(Mega && MirrorLumen, !Wide && Pixels < 3840.f * 2160.f ? 1 : 0);
+        }
+        FSceneLights::Grade(Camera, Map, Quality, Lumen, MirrorLumen, Hurt, Speed);
+        const bool RT = CanTrace && LightingEnabled(Shadows.Var);
+        const int32 Status = int32(Lumen) | (int32(MirrorLumen)<<1) | (int32(Mega)<<2) |
+            (int32(RT)<<3) | (int32(ControlsLighting())<<4) |
+            (int32(UseCache && HitLighting.Var && HitLighting.Var->GetInt()==0)<<5);
+        if (Status != LightingStatus)
+        {
+            LightingStatus = Status;
+            UE_LOG(LogTemp, Display, TEXT("Uninsurable lighting GI %d reflections %d MegaLights %d RT shadows %d surface cache %d"),
+                int32(Lumen), int32(MirrorLumen), int32(Mega), int32(RT), int32((Status&32)!=0));
+        }
+    }
+
     bool Receive(FSceneReader& Reader)
     {
         const uint8 Flags=Reader.U8(), Map=Reader.U8(), Quality=Reader.U8(), Indirect=Reader.U8();
@@ -360,7 +556,7 @@ struct FInsuranceSession
         const FTransform Pose = Reader.Transform();
         const float Fov=Reader.F32(), Hurt=Reader.F32(), Speed=Reader.F32();
         if (!Reader.Good() || Map>6 || Fov<=0 || Fov>170) return false;
-        if ((Flags & 1) || !Geometry) Geometry = MakeUnique<FSceneGeometry>(Room);
+        if ((Flags & 1) || !Geometry) Geometry = MakeUnique<FSceneGeometry>(Room, ViewRoot);
         Overlay.Reset();
         Overlay.SetOverlay(NewState!=TEXT("live") && NewState!=TEXT("photo"), (Flags&8)!=0);
         int32 Counts[33]{};
@@ -370,9 +566,10 @@ struct FInsuranceSession
             if (Op==0) break;
             if (Op>32) return false;
             Counts[Op]++;
-            const bool Ok = Op<=8 ? Geometry->Read(Op,Reader) :
+            const bool Ok = (Op<=8 || Op==24) ? Geometry->Read(Op,Reader) :
                 Op==20 ? Lights->Read(Reader) : Op==21 ? Lights->Environment(Reader) :
-                Op==22 ? Geometry->Motion(Reader, Lights->SimulationTime) : Overlay.Read(Op,Reader);
+                Op==22 ? Geometry->Motion(Reader, Lights->SimulationTime) :
+                Op==23 ? View.Feedback(Reader) : Overlay.Read(Op,Reader);
             if (!Ok)
             {
                 UE_LOG(LogTemp,Error,TEXT("Invalid scene command %d at frame %d, %d bytes left"),Op,Frames,Reader.Remaining());
@@ -381,6 +578,8 @@ struct FInsuranceSession
         }
         if (!Reader.Good()) return false;
         Geometry->Animate(Lights->SimulationTime);
+        if (!Counts[24]) Geometry->UpdateSprays(0.f, true);
+        SpraySpeed = NewState==TEXT("live") ? FMath::Clamp(Speed,0.f,1.f) : 0.f;
         Lights->FinishFrame();
         ++Frames;
         RoomFrames = (Map==PreviousMap) ? RoomFrames+1 : 1;
@@ -391,13 +590,17 @@ struct FInsuranceSession
         PointerMode(NewState);
         int32 W,H;
         Player.GetViewportSize(W,H);
-        Eye->SetActorLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
+        if ((Flags & 1) || !Counts[23] || State != TEXT("live")) View.Pending.Reset();
+        if (!Counts[23]) View.Gain = 0.f;
+        View.Pose = Pose;
+        View.Apply(Eye, ViewRoot);
         UCameraComponent* Camera = Eye->GetCameraComponent();
         // MaintainYFOV applies the viewport aspect once, even during a resize.
         // Using W/H here as well would halve the on-screen height at 32:9.
         Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
             FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*ReferenceAspect)));
-        FSceneLights::Grade(Camera, Map, Quality, Indirect, Hurt, Speed);
+        Lighting(Camera, Map, Quality, Flags, Indirect, Hurt, Speed, NewState==TEXT("photo"),
+            float(W)*H*Percentage*Percentage, float(W)*H);
         if (Percentage != Scale)
         {
             Scale = Percentage;
@@ -408,7 +611,7 @@ struct FInsuranceSession
         // samples only on a frozen photo. Never force it on an unsupported RHI.
         auto* Viewport = Player.GetWorld()->GetGameViewport();
         const bool RequestPaths = CanTracePaths && !PathsUnavailable && NewState==TEXT("photo") &&
-            (Indirect==3 || FParse::Param(FCommandLine::Get(),TEXT("UninsurablePath")));
+            ((Flags & 128) || (Indirect & 3)==3 || FParse::Param(FCommandLine::Get(),TEXT("UninsurablePath")));
         if (UsingPaths != RequestPaths)
         {
             Viewport->SetViewMode(RequestPaths ? VMI_PathTracing : VMI_Lit, GLog);
@@ -430,9 +633,10 @@ struct FInsuranceSession
             FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
         }
         const bool Fullscreen = Player.GetWorld()->GetGameViewport()->IsFullScreenViewport();
-        if (IsPointerTest) ReviewPointer(Map, (Flags & 8) != 0);
+        if (IsPointerTest) ReviewPointer(Map, Flags, Indirect);
         else Review(Map, Fov);
-        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen), int32(CanTrace), int32(CanTracePaths && !PathsUnavailable)));
+        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen),
+            int32(CanTrace), int32(CanTracePaths && !PathsUnavailable), LightingStatus));
         return true;
     }
 
@@ -448,15 +652,30 @@ struct FInsuranceSession
                 Frames, Dt * 1000.f, Draws > 0 ? *FString::FromInt(Draws) : TEXT("unavailable"));
         }
         FrameMs = FMath::Lerp(FrameMs,FMath::Clamp(Dt*1000.f,.5f,999.f),.1f);
+        if (HoldViewFrames > 0)
+        {
+            SendLook(14.f, 6.f);
+            if (Eye->GetActorQuat().AngularDistance(ReviewRotation) < .01)
+            {
+                UE_LOG(LogTemp, Error, TEXT("Uninsurable view stalled without a world packet"));
+                Quit();
+            }
+            ReviewRotation = Eye->GetActorQuat();
+            --HoldViewFrames;
+            return;
+        }
         if (Captured && (DeltaX!=0 || DeltaY!=0) && !IsTest && !IsTour && !IsPointerTest)
-            Link.Send(FString::Printf(TEXT("M 0 0 %.3f %.3f\n"),DeltaX,-DeltaY));
+            SendLook(DeltaX, DeltaY);
         DeltaX=DeltaY=0;
         if (!PendingPhoto.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
         {
             Link.Send(FPaths::FileExists(PendingPhoto) ? TEXT("P 1\n") : TEXT("P 0\n"));
             PendingPhoto.Empty();
         }
+        const int32 Before = Frames;
         if (!Link.Pump([this](FSceneReader& Frame){ return Receive(Frame); })) Quit();
+        else if (Frames == Before && Geometry && !IsTest && !IsTour && !IsPointerTest &&
+            !Geometry->UpdateSprays(Dt * SpraySpeed, false)) Quit();
     }
 };
 

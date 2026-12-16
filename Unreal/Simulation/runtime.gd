@@ -26,6 +26,45 @@ var open_folder=false
 var lights={}
 var ambient_energy=-1.
 var buf=StreamPeerBuffer.new()
+var rays=0
+var reflections=0
+var photo_paths=false
+var lighting=0
+var look_received=0
+var look_confirmed=0
+var view_pitch=0.
+var view_gain=0.
+
+func confirm_look(player):
+	look_confirmed=look_received
+	view_pitch=player.pitch
+	view_gain=player.look_scale()
+
+func load_lighting(game,opt):
+	rays=clampi(int(opt.get("ue_rays",0)),0,2)
+	reflections=clampi(int(opt.get("ue_reflections",0)),0,3)
+	photo_paths=opt.get("ue_photo_paths",false) or game.indirect==3
+	# Previously Light Paths requested Lumen during play and PT in photos.
+	game.indirect=clampi(game.indirect,0,2)
+
+func save_lighting(opt):
+	opt.ue_rays=rays
+	opt.ue_reflections=reflections
+	opt.ue_photo_paths=photo_paths
+
+func lighting_options(ui):
+	if lighting&16:
+		ui.option(tr("OPT_UE_RT"),[tr("OPT_AUTO"),tr("OPT_ON"),tr("OPT_OFF")][rays],"ue_rt",476,726,752)
+	ui.option(tr("OPT_MIRROR"),[tr("OPT_AUTO"),tr("OPT_UE_SSR"),tr("OPT_UE_LUMEN"),tr("OPT_UE_CACHE")][reflections],"ue_reflections",534,726,752)
+	ui.option(tr("ACT_PHOTO")+"  ·  "+tr("OPT_PATHS"),tr("OPT_ON" if photo_paths else "OPT_OFF"),"ue_paths",592,726,752)
+
+func active_lighting():
+	var direct=tr("OPT_UE_MEGA") if lighting&4 else tr("OPT_UE_RT" if lighting&8 else "OPT_UE_VSM")
+	return direct+"   ·   "+tr("OPT_UE_LUMEN" if lighting&1 else "OPT_STANDARD")
+
+func active_reflections():
+	if lighting&32: return tr("OPT_UE_CACHE")
+	return tr("OPT_UE_LUMEN" if lighting&2 else "OPT_UE_SSR")
 
 func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
@@ -40,6 +79,8 @@ func _ready():
 	if not active:
 		set_process(false)
 		return
+	geo.particles.native_slivers=not "--ue-cpu-sprays" in OS.get_cmdline_user_args()
+	geo.particles.compare_slivers="--ue-check-sprays" in OS.get_cmdline_user_args()
 	get_tree().node_added.connect(track)
 	get_tree().node_removed.connect(untrack)
 	if peer.connect_to_host("127.0.0.1",port)!=OK: get_tree().quit(1)
@@ -76,6 +117,7 @@ func input_row(row,game):
 			if s.size()>=7:
 				game.hw_query=s[5]=="1"
 				game.hw_pipeline=s[6]=="1"
+			if s.size()>=8: lighting=int(s[7])
 		"W":
 			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="live" and game.hall.spa:
 				game.hall.spa.water.impact(game.hall,Vector3(1.,0.,7.),2.3,"blast")
@@ -113,6 +155,9 @@ func input_row(row,game):
 			m.screen_relative=Vector2(float(s[3]),float(s[4]))
 			m.relative=m.screen_relative
 			Input.parse_input_event(m)
+			if s.size()==6:
+				# read_input flushes this batch before the next physics step.
+				look_received=int(s[5])
 		"B":
 			# Menu clicks carry their own position, even before the first
 			# hover or when several events arrive between scene updates.
@@ -196,13 +241,14 @@ func _process(_dt):
 	last_room=game.hall.get_instance_id()
 	buf.clear()
 	buf.put_u32(0)
-	buf.put_u8(int(reset) | int(toggle_window)<<1 | int(photo)<<2 | int(game.overlay.page!="home")<<3 | int(open_folder)<<4)
+	var flags=int(reset) | int(toggle_window)<<1 | int(photo)<<2 | int(game.overlay.page!="home")<<3 | int(open_folder)<<4
+	buf.put_u8(flags | rays<<5 | int(photo_paths)<<7)
 	open_folder=false
 	toggle_window=false
 	photo=false
 	buf.put_u8(game.layout)
 	buf.put_u8(game.quality)
-	buf.put_u8(game.indirect)
+	buf.put_u8(game.indirect | reflections<<2)
 	buf.put_float(game.SCALES[game.effective])
 	buf.put_utf8_string(game.state)
 	Scene.write_transform(buf,game.camera.global_transform)
@@ -257,6 +303,11 @@ func _process(_dt):
 			buf.put_float(area.x)
 			buf.put_float(area.y)
 	game.overlay.emit_hud()
+	if game.state=="live":
+		buf.put_u8(23)
+		buf.put_u32(look_confirmed)
+		buf.put_float(view_pitch)
+		buf.put_float(view_gain)
 	buf.put_u8(0)
 	buf.seek(0)
 	buf.put_u32(buf.get_size()-4)

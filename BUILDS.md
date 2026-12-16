@@ -1,5 +1,21 @@
 # Uninsurable · Build log
 
+## 0.9.31 · Local camera movement and stone spray in Unreal
+
+The Unreal camera responds to mouse motion between simulation packets. Each update confirms the motion already included in the shared pose. Unreal also animates short-lived stone spray from compact emitter data. Godot retains the game simulation, collision bodies, damage and persistent debris. The standalone game keeps its previous controls and rendering.
+
+On Windows DX12, High with automatic ray tracing reuses Lumen radiance for rough reflections. Large 32∶9 displays use output-sized TSR history and an adjusted reflection sampling pattern. Try Lumen Cache under Reflections for additional speed on hardware with ray tracing. Cached reflections may miss details on procedural surfaces. The default retains hit lighting. Photo mode keeps full sampling.
+
+Windows checks cover four viewport ticks without new scene data, convergence after input confirmation, seven rooms, column damage, particle pose comparisons, photo mode and ten languages. The scripted captures use simulated input. Heavy simultaneous collapses still limit world updates. Cold graphics pipelines can cause startup delays. Physical mouse use, macOS and Linux remain unverified.
+
+## 0.9.30 · Faster lighting on High in Unreal
+
+On Windows DX12 with hardware ray tracing, High now uses Unreal MegaLights for local lights and shares reflection samples between pixels. The game keeps hit lighting, the selected 3D resolution, all fixtures and the full debris simulation. Frozen fragments reuse their Unreal placements until they wake or leave the view. Godot gameplay is unchanged.
+
+Try Raytracing in Options. Auto selects the new High renderer. On keeps the previous per-light shadows and reflection sampling. Off uses virtual shadow maps and screen space lighting during play. Reflections and photo path tracing have separate controls. The active lighting readout comes from Unreal. Ultra and photo mode retain the original sampling.
+
+Windows checks cover the seven rooms, mouse input, the three lighting controls, fallback without hardware tracing, destruction, photo mode and ten languages. The 7680 × 2160 Lobby comparison on an RTX 4090 uses fixed resolution scales. Shadows and fine reflections can differ. Massive collapses still limit fresh simulation updates. The automated captures use scripted input. Physical mouse use, macOS and Linux remain unverified.
+
 ## 0.9.29 · Mouse input through Unreal Slate
 
 Unreal takes menu clicks from the viewport at the instant of the event. The pointer and HUD use the same centered layout at 16∶9 and 32∶9. Sparse changes to rubble groups now keep existing Unreal instance transforms. The standalone Godot game and both graphics presets are unchanged.

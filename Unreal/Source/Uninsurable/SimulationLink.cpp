@@ -52,6 +52,8 @@ bool FSimulationLink::Launch()
     FString Args = FString::Printf(TEXT("%s --max-fps 120 -- --link=%d --session=%s"),
         *Driver, Listener->GetPortNo(), *Session);
     if (Column) Args += TEXT(" --ue-column");
+    if (FParse::Param(FCommandLine::Get(), TEXT("UninsurableCpuSprays"))) Args += TEXT(" --ue-cpu-sprays");
+    if (FParse::Param(FCommandLine::Get(), TEXT("UninsurableCheckSprays"))) Args += TEXT(" --ue-check-sprays");
     if (Wardrobe) Args += TEXT(" --ue-wardrobe");
     if (Column || Wardrobe || FParse::Param(FCommandLine::Get(), TEXT("UninsurablePointer")) ||
         FParse::Param(FCommandLine::Get(), TEXT("UninsurableTest")) ||

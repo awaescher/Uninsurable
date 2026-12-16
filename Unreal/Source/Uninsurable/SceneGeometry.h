@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class AActor;
+class USceneComponent;
 class FSceneReader;
 
 // One render mirror per simulation session. Destroy on the game thread before
@@ -10,10 +11,11 @@ class FSceneReader;
 class FSceneGeometry
 {
 public:
-    explicit FSceneGeometry(AActor* Owner);
+    FSceneGeometry(AActor* Owner, USceneComponent* ViewRoot);
     ~FSceneGeometry();
 
     void Animate(float Clock);
+    bool UpdateSprays(float Seconds, bool Received, FSceneReader* Reference = nullptr);
     bool Motion(FSceneReader& Reader, float& SimulationTime);
     bool Read(uint8 Op, FSceneReader& Reader);
 

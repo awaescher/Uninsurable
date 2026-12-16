@@ -67,3 +67,28 @@ Open `Uninsurable.uproject` and use Play. The default Unreal entry world is inte
 - A local, one-session loopback connection carries input and scene changes. The client sends a per-launch nonce, then length-prefixed frames. An acknowledgement permits the next frame. New rooms reset geometry identifiers. Individual placements, instance slots and skin palettes update independently. There is no video transport.
 - Unreal owns the viewport, camera, mesh components, materials, lights, rendering, UI drawing and photo output. The photo renderer uses the engine's path-tracing viewport when available. It requires the development build's cooked view modes. Validate the packaged result again before changing build configuration.
 - Runtime meshes lack baked distance fields. Simulated shader particles and water do not reproduce every source-shader effect. Rendering and scene transfer can each become expensive. Full native gameplay, independently authored Unreal levels and a Chaos physics conversion are outside this hybrid implementation.
+
+### Separating rendering from simulation
+
+Measure viewport FPS and newly applied world states per second separately. A falling column can leave the viewport drawing the same positions across several ticks. The simulation also performs multiple 90 Hz physics steps per scene update when it falls behind. Test with identical collapse times and fixed seeds, then repeat with the geometry writer disabled in a headless fixture to estimate the work remaining without scene transfer. Use the fixed column replay for comparisons that require identical debris counts.
+
+Two paths now run between scene updates. Keep the executable and its simulation pack together because the frame protocol has changed.
+
+- During live play Unreal applies unconfirmed mouse rotation to the camera, first-person components and eye lights. The staged camera step confirms input sequence numbers. Command 23 carries the last consumed sequence, pitch and sensitivity. Unreal discards those samples and reapplies the remaining rotation to the incoming pose. Translation, collision and aiming in the simulation stay authoritative. Use `-UninsurableRemoteLook` for comparison. The Windows pointer test holds four viewport ticks and checks convergence on resume.
+- Command 24 sends stone spray sources with a shared noise table. Unreal builds the instance transforms and advances the short-lived effect between updates. The simulation still handles persistent debris and all contacts. Use `-UninsurableCpuSprays` for the previous path or `-UninsurableColumn -UninsurableCheckSprays` to compare both sets of transforms on the same tick. The comparison adds work and should be disabled for timings.
+
+For further separation, move purely visual effects first. Keep support changes, broken surfaces, floor openings and persistent piles ordered by simulation tick. A dropped delta can leave obsolete collision or geometry on screen. Compare a native single-room prototype against recorded section IDs, poses, damage and contact outcomes before moving any physics ownership. A full Unreal port would also need native AI, progression, settings, audio and input handling. Keep the shared map definitions, art, pose data and translations usable by the standalone game throughout.
+
+Run the headless comparison from the repository root with a matching Godot binary and the simulation pack from the Unreal build. Use a fresh test profile.
+
+```sh
+godot --headless --main-pack /path/to/Simulation.pck --script tests/ue_collapse.gd --fixed-fps 12 -- --smoke --menu native
+```
+
+Repeat with `off`, `cpu`, `cpu`, `off`, then `native`. Use `native` for compact emitters, `off` to skip scene export and `cpu` for per-particle transforms. Each LAB row records twelve iterations. The total and geometry counters use microseconds. Divide the total number of iterations by elapsed wall seconds to obtain throughput. Compare rows 6 through 11 and report the debris range. This test excludes Unreal, socket traffic and GPU work. Its artificial cadence and small variations in physics outcomes limit comparisons with live FPS.
+
+### Lighting on large Windows displays
+
+On supported DX12 hardware, High with automatic ray tracing selects MegaLights. Lumen reflections can reuse probe radiance. At 16,588,800 output pixels or more, High with automatic ray tracing uses output-sized TSR history and the same reflection sampling grid across internal resolutions. Explicitly enabling ray tracing retains the per-light path. Photo mode restores the existing high-detail settings.
+
+Lumen Cache is an opt-in reflection mode. It uses surface cache lighting for ray hits. Procedural geometry can lack surface coverage, so inspect moving objects and newly exposed surfaces in reflections. The settings feedback reports the active path. Recheck a packaged run with hardware ray tracing disabled when changing the fallback.

@@ -7,20 +7,22 @@ class ULightComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UCameraComponent;
+class USceneComponent;
 
 class FSceneLights
 {
 public:
-    explicit FSceneLights(AActor* InOwner);
+    FSceneLights(AActor* InOwner, USceneComponent* InViewRoot);
     ~FSceneLights();
     bool Read(FSceneReader& Reader);
     bool Environment(FSceneReader& Reader);
     void FinishFrame();
     float SimulationTime = 0.f;
-    static void Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, uint8 Indirect, float Hurt, float Speed);
+    static void Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, bool Lumen, bool LumenReflections, float Hurt, float Speed);
 
 private:
     AActor* Owner;
+    USceneComponent* ViewRoot;
     USkyLightComponent* Sky;
     UExponentialHeightFogComponent* Fog;
     TMap<uint32, ULightComponent*> Sources;
