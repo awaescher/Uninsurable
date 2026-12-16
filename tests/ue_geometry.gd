@@ -234,6 +234,7 @@ func check_lighting():
 	var saved=game.records.settings.duplicate(true)
 	var old_gi=game.indirect
 	check(link.rays==0 and link.reflections==0 and not link.photo_paths,"new renderer defaults")
+	check(game.auto_fps==(60 if OS.has_feature("windows") else 30),"platform resolution target")
 	game.indirect=3
 	link.load_lighting(game,{})
 	check(game.indirect==2 and link.photo_paths,"migrate photo paths separately from Lumen")
@@ -261,7 +262,8 @@ func check_lighting():
 		link.buf.clear()
 		ui.emit_hud()
 		var payload=link.buf.data_array.hex_encode()
-		for label in [game.tr("OPT_UE_RT"),game.tr("OPT_MIRROR"),game.tr("OPT_PATHS"),link.active_lighting(),link.active_reflections()]:
+		for label in [game.tr("OPT_UE_RT"),game.tr("OPT_MIRROR"),game.tr("OPT_PATHS"),game.tr("TIP_RES")%game.auto_fps,
+				link.active_lighting(),link.active_reflections()]:
 			check(label.to_utf8_buffer().hex_encode() in payload,"renderer option %s in %s"%[label,language])
 		ui.command("back")
 	game.languages.select(previous)

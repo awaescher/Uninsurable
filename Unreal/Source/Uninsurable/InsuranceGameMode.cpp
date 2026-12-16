@@ -33,19 +33,26 @@ constexpr float ReferenceAspect = 16.f / 9.f;
 
 // Only change project defaults while the packaged game owns the viewport.
 // Preserve settings from device profiles and higher priority console overrides.
-struct FLightingOverride
+template<typename T>
+struct TLightingOverride
 {
     IConsoleVariable* Var;
-    int32 Initial;
-    explicit FLightingOverride(const TCHAR* Name)
-        : Var(IConsoleManager::Get().FindConsoleVariable(Name)), Initial(Var ? Var->GetInt() : 0) {}
-    void Apply(bool Override, int32 Value)
+    T Initial;
+    T Current() const
     {
-        const int32 Target = Override ? Value : Initial;
-        if (Var && Var->GetInt() != Target && (Var->GetFlags() & ECVF_SetByMask) <= ECVF_SetByCode)
+        if constexpr (std::is_same_v<T, float>) return Var->GetFloat();
+        else return Var->GetInt();
+    }
+    explicit TLightingOverride(const TCHAR* Name)
+        : Var(IConsoleManager::Get().FindConsoleVariable(Name)), Initial(Var ? Current() : T{}) {}
+    void Apply(bool Override, T Value)
+    {
+        const T Target = Override ? Value : Initial;
+        if (Var && Current() != Target && (Var->GetFlags() & ECVF_SetByMask) <= ECVF_SetByCode)
             Var->Set(Target, ECVF_SetByCode);
     }
 };
+using FLightingOverride = TLightingOverride<int32>;
 
 bool LightingEnabled(const IConsoleVariable* Var)
 {
@@ -200,6 +207,8 @@ struct FInsuranceSession
     FLightingOverride Checkerboard{TEXT("r.Lumen.Reflections.DownsampleCheckerboard")};
     FLightingOverride History{TEXT("r.TSR.History.ScreenPercentage")};
     FLightingOverride Radiance{TEXT("r.Lumen.Reflections.RadianceCache")};
+    TLightingOverride<float> RoughDistance{TEXT("r.Lumen.Reflections.RadianceCache.MinTraceDistance")};
+    TLightingOverride<float> GlossDistance{TEXT("r.Lumen.Reflections.RadianceCache.MaxTraceDistance")};
     FLightingOverride HitLighting{TEXT("r.Lumen.HardwareRayTracing.LightingMode")};
     int32 LightingStatus = -1;
     bool Done = false;
@@ -247,6 +256,8 @@ struct FInsuranceSession
             Checkerboard.Apply(false, 0);
             History.Apply(false, 0);
             Radiance.Apply(false, 0);
+            RoughDistance.Apply(false, 0.f);
+            GlossDistance.Apply(false, 0.f);
             HitLighting.Apply(false, 0);
         }
         if (auto* Viewport = Player.GetWorld()->GetGameViewport())
@@ -532,6 +543,12 @@ struct FInsuranceSession
             // Reuse screen probe radiance for distant, rough reflections.
             HitLighting.Apply(UseCache, 0);
             Radiance.Apply(Mega && MirrorLumen, 1);
+            // In these rooms the default 10–50 m reaches across most of
+            // the building. For Auto, reuse probe lighting beyond 1.8–16 m
+            // according to roughness. Mirror-like rays still trace in full.
+            const bool LocalReflections = Mega && MirrorLumen && Lumen && Mirror == 0;
+            RoughDistance.Apply(LocalReflections, 180.f);
+            GlossDistance.Apply(LocalReflections, 1600.f);
             Reflections.Apply(Mega && MirrorLumen, 2);
             Checkerboard.Apply(Mega && MirrorLumen, !Wide && Pixels < 3840.f * 2160.f ? 1 : 0);
         }

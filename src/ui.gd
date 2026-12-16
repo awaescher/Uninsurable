@@ -177,7 +177,7 @@ func preferences():
 	section(tr("UI_OPTIONS"))
 	var g=game
 	var labels=[tr("OPT_QUALITY"),tr("OPT_RES"),tr("OPT_FULL"),tr("OPT_SENS"),tr("OPT_SHAKE"),tr("OPT_VOLUME"),tr("OPT_VOICES"),tr("OPT_MUSIC"),tr("OPT_VIBRATION"),tr("OPT_TRACES"),tr("OPT_GI"),tr("OPT_HITS")]
-	var values=[tr(g.QUALITIES[g.quality]),(tr("OPT_AUTO")+" · 30 FPS" if g.scale_id==g.AUTO else str(roundi(g.SCALES[g.effective]*100))+" %"), tr("OPT_ON") if get_window().mode==Window.MODE_FULLSCREEN else tr("OPT_OFF"),"%d"%roundi(g.sensitivity*10000),"%d %%"%roundi(g.shake*100),"%d %%"%roundi(g.sound.output*100),"%d %%"%roundi(g.sound.voices.gain*100),tr("OPT_ON") if g.sound.music else tr("OPT_OFF"),tr("OPT_ON") if g.vibration else tr("OPT_OFF"),[tr("OPT_LIMIT"),tr("OPT_AUTO"),tr("OPT_ALL")][g.retention],[tr("OPT_AUTO"),tr("OPT_STANDARD"),tr("OPT_RAYS"),tr("OPT_PATHS")][g.indirect],tr("OPT_STRONG") if g.full_feedback else tr("OPT_SUBTLE")]
+	var values=[tr(g.QUALITIES[g.quality]),(tr("OPT_AUTO_FPS")%g.auto_fps if g.scale_id==g.AUTO else str(roundi(g.SCALES[g.effective]*100))+" %"), tr("OPT_ON") if get_window().mode==Window.MODE_FULLSCREEN else tr("OPT_OFF"),"%d"%roundi(g.sensitivity*10000),"%d %%"%roundi(g.shake*100),"%d %%"%roundi(g.sound.output*100),"%d %%"%roundi(g.sound.voices.gain*100),tr("OPT_ON") if g.sound.music else tr("OPT_OFF"),tr("OPT_ON") if g.vibration else tr("OPT_OFF"),[tr("OPT_LIMIT"),tr("OPT_AUTO"),tr("OPT_ALL")][g.retention],[tr("OPT_AUTO"),tr("OPT_STANDARD"),tr("OPT_RAYS"),tr("OPT_PATHS")][g.indirect],tr("OPT_STRONG") if g.full_feedback else tr("OPT_SUBTLE")]
 	if g.quality_auto: values[0]=tr("OPT_AUTO")+" · "+values[0]
 	for i in labels.size():
 		option(labels[i],values[i],["quality","scale","window","sens","shake","volume","voices","music","vibration","retention","indirect","feedback"][i],176+i*58,85,541)
@@ -189,7 +189,7 @@ func preferences():
 		box(739+j*71,390,64,3,GREEN if j<=g.effective else Color("ffffff24"))
 	word(tr("OPT_OUTPUT")+"     %d × %d"%[get_window().size.x,get_window().size.y],739,325,20,PAPER,mono)
 	word(tr("OPT_MIRROR")+"     %d × %d"%[g.mirror.size.x,g.mirror.size.y],739,360,20,PAPER,mono)
-	word(tr("TIP_RES"),739,425,20,FADE,regular,0,screen_size.x-870)
+	word(tr("TIP_RES")%g.auto_fps,739,425,20,FADE,regular,0,screen_size.x-870)
 	word(tr("TIP_FSR"),739,458,20,FADE,regular,0,screen_size.x-870)
 	word(tr("TIP_KEYS"),739,518,20,FADE,regular,0,screen_size.x-870)
 	word(tr("OPT_TRACES"),739,579,19,AMBER,heavy)

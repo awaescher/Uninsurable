@@ -44,6 +44,7 @@ func confirm_look(player):
 	view_gain=player.look_scale()
 
 func load_lighting(game,opt):
+	if OS.has_feature("windows"): game.auto_fps=60
 	rays=clampi(int(opt.get("ue_rays",0)),0,2)
 	reflections=clampi(int(opt.get("ue_reflections",0)),0,3)
 	photo_paths=opt.get("ue_photo_paths",false) or game.indirect==3

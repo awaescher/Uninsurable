@@ -36,6 +36,9 @@ func check_locales(game):
 		expect(lang.active==code and game.records.settings.language==code and ui.page=="home","language persists "+code)
 		for label in get_nodes_in_group("translated_signs"):
 			expect(label.text==label.get_meta("prefix")+game.tr(label.get_meta("message")),"sign "+code)
+		for budget in [30,60]:
+			for key in ["TIP_RES","OPT_AUTO_FPS"]:
+				expect((game.tr(key)%budget).contains(str(budget)),"frame target "+code+" "+key)
 		for key in rows:
 			var message=String(game.tr(key))
 			expect(not message.is_empty() and message==rows[key][col],"translation "+code+" "+key)
@@ -74,6 +77,17 @@ func check_graphics(game):
 	expect(game.quality==2 and game.keep_traces,"overload returns to High with debris intact")
 	for i in 20: game.sample_window(50.)
 	expect(game.effective<5,"auto resolution responds in the menu")
+	var saved_target=game.auto_fps
+	game.auto_fps=60
+	game.effective=4
+	game.apply_quality()
+	# Finish one slow measurement window, then feed only the new scale's
+	# samples during cooldown. Extra slow samples would skew the next mean.
+	for i in 29: game.sample_window(22.)
+	expect(game.effective==3,"60 FPS target responds at 45 FPS")
+	for i in 200: game.sample_window(16.)
+	expect(game.effective==3,"hold scale near 60 FPS")
+	game.auto_fps=saved_target
 	game.overlay.command("quality-")
 	expect(not game.quality_auto and game.quality==3,"manual Ultra available")
 	game.overlay.command("quality+")

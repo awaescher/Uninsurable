@@ -140,6 +140,7 @@ var languages=preload("res://src/languages.gd").new()
 var bindings=preload("res://src/bindings.gd").new()
 var selection=0
 var scale_id=AUTO
+var auto_fps=30
 var effective=4
 var last_draw=0
 var frame_ms=.0
@@ -175,11 +176,13 @@ func sample_window(ms:float):
 	measured=0
 	frame_ms=.0
 	var last=effective
-	stable_windows=stable_windows+1 if mean<21. else 0
+	var fast=auto_fps==60
+	var limit=17.4 if fast else 30.8
+	stable_windows=stable_windows+1 if mean<(13.7 if fast else 21.) else 0
 	# Keep full debris retention and all shadow-casting fixtures in Auto.
 	# Only try Ultra with ample headroom at the requested resolution.
 	if quality_auto:
-		if quality==3 and mean>30.8:
+		if quality==3 and mean>limit:
 			ultra_over_budget=true
 			quality=2
 			apply_quality()
@@ -189,7 +192,7 @@ func sample_window(ms:float):
 			apply_quality()
 			return
 	if scale_id!=AUTO: return
-	if mean>30.8: effective=maxi(0,effective-(2 if mean>45. else 1))
+	if mean>limit: effective=maxi(0,effective-(2 if mean>(26. if fast else 45.) else 1))
 	elif stable_windows>=3: effective=mini(5,effective+1)
 	if effective==last: return
 	stable_windows=0

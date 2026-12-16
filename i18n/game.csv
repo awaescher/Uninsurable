@@ -69,6 +69,7 @@ OPT_MID,BALANCED,BALANCE,ÉQUILIBRÉ,EQUILIBRADA,BILANCIATA,EQUILIBRADA,БАЛА
 OPT_HIGH,HIGH,HOCH,ÉLEVÉ,ALTA,ALTA,ALTA,ВЫСОКОЕ,高,高,높음
 OPT_ULTRA,ULTRA,ULTRA,ULTRA,ULTRA,ULTRA,ULTRA,УЛЬТРА,极高,ウルトラ,최고
 OPT_AUTO,AUTO,AUTO,AUTO,AUTO,AUTO,AUTO,АВТО,自动,自動,자동
+OPT_AUTO_FPS,AUTO · %s FPS,AUTO · %s FPS,AUTO · %s FPS,AUTO · %s FPS,AUTO · %s FPS,AUTO · %s FPS,АВТО · %s FPS,自动 · %s FPS,自動 · %s FPS,자동 · %s FPS
 OPT_ON,ON,AN,OUI,SÍ,SÌ,SIM,ВКЛ.,开,オン,켜기
 OPT_OFF,OFF,AUS,NON,NO,NO,NÃO,ВЫКЛ.,关,オフ,끄기
 OPT_LIMIT,LIMITED,BEGRENZT,LIMITÉ,LIMITADOS,LIMITATA,LIMITADA,ЧАСТИЧНО,有限,制限あり,제한
@@ -81,7 +82,7 @@ OPT_SUBTLE,SUBTLE,DEZENT,DISCRETS,SUTILES,DISCRETI,SUTIS,СЛАБЫЕ,弱,弱,�
 OPT_DISPLAY,DISPLAY & PERFORMANCE,BILD & LEISTUNG,IMAGE ET PERFORMANCES,IMAGEN Y RENDIMIENTO,VIDEO E PRESTAZIONI,IMAGEM E DESEMPENHO,ЭКРАН И СКОРОСТЬ,显示与性能,表示とパフォーマンス,화면 및 성능
 OPT_OUTPUT,Output,Ausgabe,Sortie,Salida,Uscita,Saída,Вывод,输出,出力,출력
 OPT_MIRROR,Reflections,Spiegel,Reflets,Reflejos,Riflessi,Reflexos,Отражения,反射,反射,반사
-TIP_RES,Auto adjusts 3D resolution to target 30 FPS.,Auto passt die 3D-Auflösung an das Ziel von 30 FPS an.,Auto ajuste la résolution 3D pour viser 30 FPS.,Auto ajusta la resolución 3D para alcanzar 30 FPS.,Auto adatta la risoluzione 3D per raggiungere 30 FPS.,Auto ajusta a resolução 3D para atingir 30 FPS.,Авторежим меняет разрешение 3D для достижения 30 FPS.,自动模式会调整 3D 分辨率，目标为 30 FPS。,自動設定では30 FPSを目標に3D解像度を調整します。,자동 설정은 30 FPS를 목표로 3D 해상도를 조절합니다.
+TIP_RES,Auto adjusts 3D resolution to target %s FPS.,Auto passt die 3D-Auflösung an das Ziel von %s FPS an.,Auto ajuste la résolution 3D pour viser %s FPS.,Auto ajusta la resolución 3D para alcanzar %s FPS.,Auto adatta la risoluzione 3D per raggiungere %s FPS.,Auto ajusta a resolução 3D para atingir %s FPS.,Авторежим меняет разрешение 3D для достижения %s FPS.,自动模式会调整 3D 分辨率，目标为 %s FPS。,自動設定では%s FPSを目標に3D解像度を調整します。,자동 설정은 %s FPS를 목표로 3D 해상도를 조절합니다.
 TIP_FSR,"On High and Ultra, Auto uses FSR 2 for upscaling.",Auto nutzt ab Hoch FSR 2 beim Hochskalieren.,"En Élevé et Ultra, Auto utilise FSR 2 pour la mise à l’échelle.","Con calidad alta y ultra, Auto usa FSR 2 para reescalar.","In Alta e Ultra, Auto usa FSR 2 per il ridimensionamento.","Em Alta e Ultra, o modo Auto usa FSR 2 para ampliar a imagem.",На высоком и ультра в авторежиме масштабирует FSR 2.,高和极高画质下，自动模式使用 FSR 2 放大画面。,高以上の自動設定ではFSR 2で拡大します。,높음 이상에서는 자동 설정이 FSR 2로 화면을 확대합니다.
 TIP_KEYS,F3 shows FPS. F11 toggles fullscreen.,F3 zeigt die Bildrate. F11 wechselt ins Vollbild.,F3 affiche les FPS. F11 bascule en plein écran.,F3 muestra los FPS. F11 alterna la pantalla completa.,F3 mostra gli FPS. F11 attiva lo schermo intero.,F3 mostra os FPS. F11 alterna a tela cheia.,F3 показывает FPS. F11 меняет режим экрана.,F3 显示帧率，F11 切换全屏。,F3でFPS表示、F11で全画面を切り替えます。,F3으로 FPS를 표시하고 F11로 전체 화면을 전환합니다.
 TIP_KEEP,"On High and Ultra, Auto keeps debris until the run ends.",Auto hält ab Hoch alle Spuren bis zum Rundenende.,"En Élevé et Ultra, Auto garde les débris jusqu’à la fin.","En alta y ultra, Auto conserva los restos hasta el final.","In Alta e Ultra, Auto conserva i detriti fino alla fine.","Em Alta e Ultra, Auto mantém os detritos até o fim da partida.",На высоком и ультра авторежим хранит обломки до конца игры.,高和极高画质下，自动模式会将残骸保留至本局结束。,高以上の自動設定ではプレイ終了まで残骸が残ります。,높음 이상에서는 자동 설정이 판이 끝날 때까지 잔해를 유지합니다.
