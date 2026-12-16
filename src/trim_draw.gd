@@ -31,6 +31,9 @@ class Batch:
 		body.tree_exiting.connect(remove.bind(visual),CONNECT_ONE_SHOT)
 
 	func sleep_changed(body,visual):
+		# A support leaving the tree can still wake its former neighbours
+		# after their own tree_exiting callbacks have released the slots.
+		if not slots.has(visual): return
 		if body.sleeping or body.freeze:
 			write(slots[visual])
 			moving.erase(visual)

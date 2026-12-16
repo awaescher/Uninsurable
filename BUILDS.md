@@ -1,5 +1,11 @@
 # Uninsurable · Build log
 
+## 0.9.28 · Clean shutdown after a collapse
+
+Late wake notifications no longer update released trim or stone draw slots in Godot. This keeps the automatic menu settings and both engine labels from the preceding builds.
+
+Try leaving a room or quitting while a large pile settles. The Windows tests cover a late notification after removal, destruction, all seven rooms and the ten menu languages. The 32∶9 Unreal menu comparison used the same adaptive renderer and simulation in 0.9.27. Auto can change the internal 3D resolution. Heavy destruction and the existing Godot texture warning on capture shutdown remain open. No Linux or macOS run is included.
+
 ## 0.9.27 · Adaptive graphics from the main menu
 
 ### New

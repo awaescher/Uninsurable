@@ -64,6 +64,20 @@ func run():
 	tile.body.queue_free()
 	for i in 38: await process_frame
 	expect(not extra.freeze and extra.position.y<-.3,"loss of a floor releases the collider")
+	# Reproduce the order at shutdown when one support starts a chain
+	# of wake notifications after another piece has already left the tree.
+	var exiting=drop(fx,SITE+Vector3.UP)
+	var visual=MeshInstance3D.new()
+	visual.mesh=BoxMesh.new()
+	visual.material_override=StandardMaterial3D.new()
+	exiting.add_child(visual)
+	fx.trim_draw.track(fx,visual,Vector3.ZERO)
+	var batch=fx.trim_draw.batches[visual.material_override][0]
+	fx.fragments.erase(exiting)
+	fx.remove_child(exiting)
+	exiting.rest_changed.emit()
+	expect(batch.slots.is_empty() and batch.moving.is_empty(),"released trim stays removed after late wake")
+	exiting.free()
 	game.exit_code=1 if failed else 0
 	if not failed: print("RUBBLE OK ",count," checks")
 	game.shutdown()
