@@ -406,6 +406,8 @@ func start():
 	save_options()
 	records.reset()
 	effects=preload("res://src/fx.gd").new()
+	# The gravel generator is independent of the global benchmark seed.
+	if tester and test_type=="bench": effects.gravel.seed=718
 	add_child(effects)
 	effects.setup(self)
 	field=preload("res://src/field.gd").new()

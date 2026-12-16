@@ -14,13 +14,15 @@ var plate
 var origin:Vector3
 var face:int
 
-func _integrate_forces(state):
+func _integrate_forces(state:PhysicsDirectBodyState3D):
 	if broken: return
 	age+=state.step
-	var strongest=0.
-	var point=Vector3.ZERO
-	for i in state.get_contact_count():
-		var other=state.get_contact_collider_object(i)
+	var strongest:=0.
+	var point:=Vector3.ZERO
+	var contacts:=state.get_contact_count()
+	var center:=state.transform.origin if contacts else Vector3.ZERO
+	for i in contacts:
+		var other:=state.get_contact_collider_object(i)
 		if other is CharacterBody3D and other.has_method("impact"):
 			var id=other.get_instance_id()
 			var area=plate.size.x*plate.size.y*(1.-plate.get("loss",0.))
@@ -29,12 +31,12 @@ func _integrate_forces(state):
 				call_deferred("emit_signal","struck",other)
 			continue
 		if not (other is StaticBody3D or other is RigidBody3D): continue
-		var p=state.get_contact_local_position(i)
-		var n=state.get_contact_local_normal(i)
-		var vel=previous_v+previous_w.cross(p-state.transform.origin)
-		var closing=-(vel-state.get_contact_collider_velocity_at_position(i)).dot(n)
-		var response=state.get_contact_impulse(i).length()/mass
-		var speed=maxf(closing,response)
+		var p:=state.get_contact_local_position(i)
+		var n:=state.get_contact_local_normal(i)
+		var vel:Vector3=previous_v+previous_w.cross(p-center)
+		var closing:=-(vel-state.get_contact_collider_velocity_at_position(i)).dot(n)
+		var response:=state.get_contact_impulse(i).length()/mass
+		var speed:=maxf(closing,response)
 		if speed>strongest:
 			strongest=speed
 			point=p
