@@ -48,13 +48,21 @@ func trial(buttons,heading,steer=KEY_NONE):
 	var peak=0.
 	var eye=0.
 	var ticks=0
-	while p.dash>0. and ticks<200:
+	var corrected=false
+	var photographed=false
+	var release=steer==KEY_S
+	var clock=p.body_time-p.dive_age
+	var drift=0.
+	while p.dash>0. and ticks<1300:
+		drift=maxf(drift,absf(p.dive_age-(p.body_time-clock)))
 		peak=maxf(peak,p.position.y-origin.y)
 		eye=maxf(eye,g.camera.position.y-origin.y)
-		if ticks==36 and steer!=KEY_NONE:
+		if not corrected and p.dive_age>=.21 and steer!=KEY_NONE:
+			corrected=true
 			for code in buttons: key(code,false)
 			key(steer,true)
-		if ticks==66:
+		if not photographed and p.dive_age>=.4:
+			photographed=true
 			for code in buttons: key(code,false)
 			if steer!=KEY_NONE: key(steer,false)
 			var pose=p.position
@@ -71,6 +79,7 @@ func trial(buttons,heading,steer=KEY_NONE):
 			tap(KEY_P)
 			expect(g.state=="live" and not paused and view.is_equal_approx(g.camera.global_transform),"P restores view")
 			if steer!=KEY_NONE: key(steer,true)
+			if release: key(KEY_CTRL,false)
 		await physics_frame
 		ticks+=1
 	for code in buttons: key(code,false)
@@ -78,7 +87,10 @@ func trial(buttons,heading,steer=KEY_NONE):
 	key(KEY_CTRL,false)
 	var delta=p.position-origin
 	print("Dive ",heading," steer ",steer," delta ",delta," peak %.3f eye %.3f ticks %d"%[peak,eye,ticks])
-	expect(ticks>110 and ticks<165 and peak>1.5 and eye>2.22,"airborne arc in slow motion")
+	var seconds=float(ticks)/Engine.physics_ticks_per_second
+	expect(photographed and drift<.002 and peak>1.5 and eye>2.22,"airborne arc on world clock")
+	if release: expect(seconds>6. and seconds<7.2,"release Ctrl mid-flight for normal speed")
+	else: expect(seconds>12.6 and seconds<13.2,"hold Ctrl for full slow motion")
 	expect(delta.dot(heading)>6. and delta.dot(heading)<8.6 and p.is_on_floor(),"landing distance")
 	if steer==KEY_D: expect(delta.x>.75 and delta.x<2.1,"partial right correction")
 	elif steer==KEY_S: expect(delta.dot(heading)<7.2,"reverse input brakes without reversing")

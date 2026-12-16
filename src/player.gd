@@ -69,8 +69,8 @@ var high_speed=0.
 var roll=0.
 var sway=Vector2.ZERO
 var speed=0.
-# In slow motion the room runs at 6.3%. Give the player a readable
-# ballistic arc on the traversal clock, independent of the look controls.
+# The dive follows the same simulation clock as a normal jump.
+# Only input and the first-person hand animation use real time.
 const DIVE_LIFT=8.15
 const GRAVITY=19.8
 const DIVE_TIME=2.*DIVE_LIFT/GRAVITY
@@ -337,14 +337,13 @@ func step(dt):
 	else:
 		focus=min(100.,focus+real*9.)
 	if restore_lag<=0.: hp=min(100.,hp+real*8.2)
-	var move_dt=dt
 	var look_basis=Basis(Vector3.UP,yaw)
 	var axis=Vector2(float(down(KEY_D))-float(down(KEY_A)),float(down(KEY_S))-float(down(KEY_W))).limit_length()
 	var wish=look_basis*Vector3(axis.x,0,axis.y)
 	moving=wish.length_squared()>.1
 	var run=down(KEY_SHIFT) and moving
 	var grounded=is_on_floor()
-	last_ground=.085 if grounded else max(0.,last_ground-move_dt)
+	last_ground=.085 if grounded else max(0.,last_ground-dt)
 	lean=move_toward(lean,float(down(KEY_E))-float(down(KEY_Q)),dt*6.6)
 	aim=move_toward(aim,float(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and reload_time<=0 and not holding and not cooking),real*7.9)
 	if queued_jump and slow and not vault.active and dash<=0. and last_ground>0. and dive_recovery<=0.:
@@ -375,8 +374,8 @@ func step(dt):
 			if not h.is_empty() and abs(h.normal.y)<.2:
 				wall=side
 				wall_normal=h.normal
-				wall_time+=move_dt
-				game.stat("wall",move_dt)
+				wall_time+=dt
+				game.stat("wall",dt)
 				break
 	# Coyote time runs on the world clock. A short pre-landing key press
 	# uses real input time, so slow motion cannot queue a jump for seconds.
@@ -395,16 +394,14 @@ func step(dt):
 			last_ground=0.
 			jump_buffer=.0
 		queued_jump=false
-	if dash>0. or dive_pose>0.:
-		move_dt=maxf(dt,raw*.52)
 	if dash>0.:
-		dive_age+=move_dt
+		dive_age+=dt
 		# A turn nudges the trajectory without replacing takeoff momentum.
 		# Looking around with the mouse alone never changes the heading.
 		var correction=wish.slide(dash_dir)*2.65+dash_dir*minf(0.,wish.dot(dash_dir))*1.9
-		dive_steer=dive_steer.move_toward(correction,move_dt*13.)
+		dive_steer=dive_steer.move_toward(correction,dt*13.)
 		dash=maxf(.01,DIVE_TIME-dive_age)
-	slide=max(0.,slide-move_dt)
+	slide=max(0.,slide-dt)
 	var fast=dash>0. or slide>0.
 	crouch=fast or (down(KEY_C) and not vault.active)
 	if not crouch and shape.shape.height<1.8:
@@ -420,19 +417,16 @@ func step(dt):
 	elif slide>0.: target_vel=dash_dir*(6.+slide*6.)
 	target_vel+=look_basis.z*back_pressure
 	var accel=95. if fast else (48. if grounded else 17.)
-	velocity.x=move_toward(velocity.x,target_vel.x,move_dt*accel)
-	velocity.z=move_toward(velocity.z,target_vel.z,move_dt*accel)
-	velocity.y-=move_dt*GRAVITY
+	velocity.x=move_toward(velocity.x,target_vel.x,dt*accel)
+	velocity.z=move_toward(velocity.z,target_vel.z,dt*accel)
+	velocity.y-=dt*GRAVITY
 	if wall!=0.: velocity.y=max(-.78,velocity.y)
-	if vault.active: vault.guide(self,move_dt)
+	if vault.active: vault.guide(self,dt)
 	var before=position
 	var requested=Vector2(velocity.x,velocity.z).length()
 	if not grounded: falling=maxf(falling,-velocity.y)
-	# move_and_slide integrates the world's physics delta internally.
 	floor_snap_length=.025 if dash>0. else .26
-	velocity*=move_dt/dt
 	stair_offset=minf(.42,stair_offset+preload("res://src/footing.gd").move(self,dt))
-	velocity*=dt/move_dt
 	if dash>0. and (is_on_floor() or dive_age>DIVE_TIME+.26):
 		dash=0.
 		dive_recovery=.3
@@ -441,17 +435,17 @@ func step(dt):
 	if dash>0.:
 		dive_pose=smoothstep(.0,.17,dive_age)
 	else:
-		dive_pose=move_toward(dive_pose,0.,move_dt*5.7)
+		dive_pose=move_toward(dive_pose,0.,dt*5.7)
 	# Count metres actually travelled after sliding and stair correction.
 	# Depenetration, dives and air time cannot generate walking cadence.
-	var motion=((position-before)*Vector3(1.,.0,1.)/move_dt).limit_length(requested)
+	var motion=((position-before)*Vector3(1.,.0,1.)/dt).limit_length(requested)
 	speed=motion.length()
 	var walking=grounded and is_on_floor() and not fast
-	rig.travel_step(move_dt,(motion if walking else Vector3.ZERO)+Vector3.UP*velocity.y,1.)
-	running=move_toward(running,clampf(speed*.156,0.,1.) if walking or wall!=0. else 0.,move_dt*5.)
-	high_speed=move_toward(high_speed,float(run and not fast and aim<.1)*smoothstep(1.,6.,speed),move_dt*6.)
+	rig.travel_step(dt,(motion if walking else Vector3.ZERO)+Vector3.UP*velocity.y,1.)
+	running=move_toward(running,clampf(speed*.156,0.,1.) if walking or wall!=0. else 0.,dt*5.)
+	high_speed=move_toward(high_speed,float(run and not fast and aim<.1)*smoothstep(1.,6.,speed),dt*6.)
 	if walking or wall!=0.:
-		bob+=speed*move_dt*lerpf(2.59,1.64,high_speed)
+		bob+=speed*dt*lerpf(2.59,1.64,high_speed)
 		if bob-last_step>PI:
 			last_step+=PI
 			foot_force=.75
@@ -468,7 +462,7 @@ func step(dt):
 	if position.y< -2.35 or abs(position.x)>10.25 or abs(position.z)>20.65:
 		game.finish(false,"END_ABYSS")
 		return
-	camera_step(move_dt,acting)
+	camera_step(dt,acting)
 	if not holding and game.field.active: game.field.switch(false)
 	if windup>0.:
 		remaining-=dt
