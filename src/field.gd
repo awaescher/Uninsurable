@@ -362,6 +362,12 @@ func advance(s,travel):
 			if s.style!="stake" or s.passed.is_empty():
 				for contact in g.contacts_along(s.p,end,s.passed,span):
 					actor_contact(s,contact)
+					if s.has("pin"):
+						# End this fast flight step exactly at the first contact.
+						s.distance+=s.p.distance_to(contact.position)
+						if g.hall.spa: g.hall.spa.water.cross_surface(g.hall,s.p,contact.position,s.power)
+						s.p=contact.position
+						return "air"
 					if s.style=="stake": break
 			if s.draw and (not s.scatter or s.style=="burst") and span>.00001:
 				g.sound.voices.pressure(g,s.p,dest)
@@ -383,10 +389,10 @@ func advance(s,travel):
 				continue
 			if s.power<.4: return "done"
 			var rim=not s.get("corner",false) and s.style!="fine"
-			var passage=g.hall.surface_hit(h,s.power,s.scatter,style,-s.v,rim)
 			if s.style=="stake":
-				if not passage and g.hall.sections.has(id): stakes.lodge(s,h,id)
+				if not stakes.hit_wall(g,s,h,rim) and g.hall.sections.has(id): stakes.lodge(s,h,id)
 				return "done"
+			var passage=g.hall.surface_hit(h,s.power,s.scatter,style,-s.v,rim)
 			if passage:
 				s.corner=true
 				s.through.append(h.rid)
@@ -428,10 +434,10 @@ func update(dt,real):
 		var travel=real*CATCH_SPEED if active and s.hostile else flight_dt*(64. if s.sent else 35. if s.hostile else 54.)
 		if slow: travel*=FLIGHT_SCALE
 		var stake=s.style=="stake"
-		if stake: travel=flight_dt*stakes.SPEED
+		if stake: travel=flight_dt*(stakes.CARRY_SPEED if s.has("pin") else stakes.SPEED)
 		var result=advance(s,travel if stake or active or g.player.slow else RANGE)
 		if s.has("pin"):
-			if result=="air": stakes.carry(s)
+			if result=="air": stakes.carry(s,flight_dt)
 			else: stakes.release_pin(s.pin)
 		if result!="air":
 			if result!="held": dispose(s)

@@ -5,11 +5,11 @@ platform=${1:-Source}
 set -- "$platform" "${2:-.}"
 project=${2:-.}
 if test "$platform" = Source; then
-    for fixture in columns supports rubble portraits seams gait treads awareness perception traversal abilities view_art; do
+    for fixture in columns supports rubble portraits seams gait treads awareness perception traversal abilities pins view_art; do
         log="$PWD/captures/$platform-$fixture"
         more=""
         if test "$fixture" = supports; then more="--atrium"; fi
-        if ! godot --headless --path "$project" --script "$PWD/tests/$fixture.gd" --fixed-fps 90 --quit-after 2650 \
+        if ! godot --headless --path "$project" --script "$PWD/tests/$fixture.gd" --fixed-fps 90 --quit-after 3100 \
                 --log-file "$log.log" -- --smoke --menu $more > "$log.txt" 2>&1 ||
            ! grep -q "^$(printf '%s' "$fixture" | tr '[:lower:]' '[:upper:]') OK" "$log.txt" ||
            grep -Eq 'ERROR|Error|FAIL|WARNING' "$log.txt"; then

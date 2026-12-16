@@ -1,6 +1,6 @@
 extends Node3D
 ## A single steel prop goes from the hand to the flight path and the wall.
-## The pin joins one moving body to the contact point. All other joints stay live.
+## Only the final wall contact constrains a joint.
 const SPEED=21.
 const REST=Vector3(0.,.115,.442)
 const LENGTH=.50
@@ -9,32 +9,68 @@ static var steel
 var anchors=[]
 var loose=[]
 
+# Cross-sections in the prop's XZ plane. Negative Z is the face seen
+# from above in the hand pose. Flat faces keep the cut steel edges crisp.
+static func facet(tool,a,b,c,color):
+	var normal=(c-a).cross(b-a)
+	if normal.length_squared()<1.e-14: return
+	tool.set_normal(normal.normalized())
+	tool.set_color(color)
+	for point in [a,b,c]: tool.add_vertex(point)
+
+static func strip(tool,from,to,colors,tilt=0.):
+	var ends=[]
+	for row in [from,to]:
+		var points=[]
+		var bevel=row[5]
+		var x=row[3]
+		var z=row[4]
+		for corner in [Vector2(-x+bevel,-z),Vector2(x-bevel,-z),Vector2(x,-z+bevel),Vector2(x,z-bevel),
+				Vector2(x-bevel,z),Vector2(-x+bevel,z),Vector2(-x,z-bevel),Vector2(-x,-z+bevel)]:
+			points.append(Vector3(row[1]+corner.x,row[0]+tilt*corner.x,row[2]+corner.y))
+		ends.append(points)
+	var low=ends[0]
+	var high=ends[1]
+	for i in 8:
+		var j=(i+1)%8
+		var tint=colors[i%colors.size()]
+		facet(tool,low[i],low[j],high[i],tint)
+		facet(tool,high[i],low[j],high[j],tint)
+		if i>0 and i<7:
+			facet(tool,low[0],low[j],low[i],colors[0])
+			facet(tool,high[0],high[i],high[j],colors[0])
+
 static func bolt_mesh():
 	if steel: return steel
-	var lathe=SurfaceTool.new()
-	lathe.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var profile=[Vector2(0,-.25),Vector2(.020,-.25),Vector2(RADIUS,-.245),
-		Vector2(RADIUS,-.231),Vector2(.019,-.228),Vector2(.019,-.213),
-		Vector2(RADIUS,-.21),Vector2(RADIUS,-.197),Vector2(.023,-.194),
-		Vector2(.023,.132),Vector2(RADIUS,.135),Vector2(RADIUS,.16),
-		Vector2(.019,.169),Vector2(.019,.188),Vector2(0,.25)]
-	for i in 24:
-		for j in range(1,profile.size()):
-			var tint=Color("213342") if j in [4,5,6,12,13] else Color("4de6ff") if j in [7,11] else Color("b8c5cc")
-			for k in [0,2,1,2,3,1]:
-				var angle=TAU*(i+k%2)/24.
-				var q=profile[j-1+(k>>1)]
-				lathe.set_color(tint)
-				lathe.add_vertex(Vector3(sin(angle)*q.x,q.y,cos(angle)*q.x))
-	lathe.generate_normals()
-	steel=lathe.commit()
+	var tool=SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dark=Color("202e38")
+	var iron=Color("526575")
+	var edge=Color("c5d5dc")
+	var amber=Color("ffad21")
+	var faces=[iron,edge,dark,iron]
+	# Recessed spine, a split squared tail and two swept shoulder plates.
+	strip(tool,[-.193,0,0,.017,.016,.004],[.141,0,0,.017,.016,.004],faces)
+	for side in [-1,1]:
+		var x=.016*side
+		strip(tool,[-.25,x,0,.009,.025,.004],[-.174,x,0,.009,.022,.004],[dark,edge,iron,edge])
+		strip(tool,[-.228,x,-.024,.006,.001,.0005],[-.182,x,-.0215,.006,.001,.0005],[amber])
+		strip(tool,[-.18,.019*side,0,.006,.021,.003],[.094,.012*side,0,.006,.015,.003],faces)
+	strip(tool,[-.181,0,-.015,.009,.005,.002],[.117,0,-.015,.005,.005,.002],[dark,iron])
+	for i in 3:
+		var y=-.149+.026*i
+		strip(tool,[y,0,-.020,.012,.001,.0005],[y+.013,0,-.020,.012,.001,.0005],[amber],-.55)
+	# Broad, flat facets converge on a single point. No rounded caps.
+	strip(tool,[.084,0,0,.017,.016,.004],[.132,0,0,.025,.021,.010],[dark,edge,iron,edge])
+	strip(tool,[.132,0,0,.025,.021,.010],[.25,0,0,0.,0.,0.],[edge,iron,Color("869caf"),iron])
+	steel=tool.commit()
 	var mat=StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo=true
-	mat.metallic=.76
-	mat.roughness=.24
+	mat.metallic=.67
+	mat.roughness=.32
 	mat.emission_enabled=true
 	mat.emission=Color("afcde2")
-	mat.emission_energy_multiplier=.042
+	mat.emission_energy_multiplier=.012
 	steel.surface_set_material(0,mat)
 	return steel
 
@@ -71,55 +107,160 @@ static func dress(model):
 	for label in ["AimPlane","AimTip"]:
 		model.find_child(label,true,false).position.y=.152
 
+# The moving bolt never pulls a joint. Give the connected pose one
+# bounded push, leaving all collision and joint limits to Jolt.
+const CARRY_SPEED=6.45
+const CARRY_RANGE=4.15
+const SETBACK=.145
+
 func catch_body(s,hit):
 	var a=hit.collider
-	if a.pins>0: return
+	if a.pins>0 or not a.rig.cuts.is_empty(): return
 	var bone=hit.bone
 	if bone.begins_with("Shoulder"): bone="UpperArm"+bone.right(1)
 	if not a.rig.dynamics.has(bone): return
 	var body=a.rig.dynamics[bone][0]
-	var anchor=AnimatableBody3D.new()
-	anchor.sync_to_physics=false
-	anchor.collision_layer=0
-	anchor.collision_mask=0
-	add_child(anchor)
-	anchor.global_position=hit.position
-	var joint=PinJoint3D.new()
-	anchor.add_child(joint)
-	joint.node_a=joint.get_path_to(anchor)
-	joint.node_b=joint.get_path_to(body)
+	# The front surface faces the player. Place the pivot inside the
+	# struck segment, on the same trajectory, never beyond its centre.
+	var inset=clampf((body.global_position-hit.position).dot(s.v),0.,.15)
+	s.struck=a
 	a.pins+=1
+	s.pin={"actor":a,"bone":bone,"start":hit.position,"local":body.to_local(hit.position+s.v*inset),"moving":false}
 	for record in a.rig.dynamics.values():
-		record[0].sleeping=false
-		record[0].linear_velocity=s.v*SPEED
-		record[0].angular_velocity*=.14
-	s.pin={"anchor":anchor,"actor":a,"bone":bone,"start":hit.position}
+		var rb=record[0]
+		rb.sleeping=false
+		rb.linear_velocity=Vector3.ZERO
+		rb.angular_velocity=Vector3.ZERO
 
-func carry(s):
-	if not s.has("pin"): return
-	# Leave room between the contact and the leading end of the bolt.
-	var distance=maxf(0.,s.pin.start.distance_to(s.p)-.19)
-	s.pin.anchor.global_position=s.pin.start+s.v*distance
+func contact(pin):
+	return pin.actor.rig.dynamics[pin.bone][0].to_global(pin.local)
+
+func in_reach(pin,s):
+	var a=pin.actor
+	if not is_instance_valid(a) or not a.rig.cuts.is_empty(): return false
+	if pin.start.distance_squared_to(s.p)>CARRY_RANGE*CARRY_RANGE: return false
+	var delta=s.p-contact(pin)
+	return delta.length_squared()<.42*.42 and delta.slide(s.v).length_squared()<.115*.115
+
+func clearance(rig,axis):
+	# A low divider can stop the hips while the tip flies over it. Sweep
+	# once per hit, and stop the push before the first capsule slams in.
+	var space=get_world_3d().direct_space_state
+	var probe=PhysicsShapeQueryParameters3D.new()
+	probe.collision_mask=1|4
+	var room=CARRY_RANGE
+	for key in rig.dynamics:
+		# Feet can slide over floor joints. Sweep from the shins up.
+		if key.begins_with("Foot"): continue
+		var shape=rig.dynamics[key][0].get_child(0)
+		probe.shape=shape.shape
+		probe.transform=shape.global_transform
+		probe.motion=axis*room
+		if key.begins_with("Knee"):
+			# Let legs bend against the floor when looking down.
+			probe.motion.y=maxf(0.,probe.motion.y)
+		room*=space.cast_motion(probe)[0]
+		if room<.01: break
+	return room
+
+func carry(s,dt):
+	var pin=s.pin
+	if not in_reach(pin,s):
+		release_pin(pin)
+		s.erase("pin")
+		return
+	if pin.get("stopped",false) or pin.start.distance_to(s.p)<SETBACK: return
+	if not pin.moving: pin.room=clearance(pin.actor.rig,s.v)
+	var progress=(contact(pin)-pin.start).dot(s.v)
+	if pin.room-progress<CARRY_SPEED*dt+.027:
+		pin.stopped=true
+		brake(pin,.65)
+		return
+	if pin.moving: return
+	pin.moving=true
+	for record in pin.actor.rig.dynamics.values():
+		var rb=record[0]
+		rb.gravity_scale=.065
+		rb.linear_velocity=s.v*CARRY_SPEED+Vector3.UP*.17
+
+func brake(pin,limit):
+	if not is_instance_valid(pin.actor): return
+	for record in pin.actor.rig.dynamics.values():
+		var rb=record[0]
+		rb.gravity_scale=1.
+		rb.linear_velocity=rb.linear_velocity.limit_length(limit)
+		rb.angular_velocity=rb.angular_velocity.limit_length(2.)
+		rb.sleeping=false
 
 func release_pin(pin):
 	if pin.is_empty(): return
-	pin.anchor.free()
+	if pin.has("anchor"):
+		pin.anchor.free()
+		if is_instance_valid(pin.actor):
+			var body=pin.actor.rig.dynamics[pin.bone][0]
+			body.mass=pin.mass
+			for state in pin.damping:
+				state[0].linear_damp=state[1]
+				state[0].angular_damp=state[2]
 	var a=pin.actor
 	if is_instance_valid(a):
 		a.pins-=1
 		a.rig.rag_time=0.
-		for record in a.rig.dynamics.values():
-			record[0].sleeping=false
+		brake(pin,1.5)
+
+func fasten(s):
+	if not s.has("pin"): return {}
+	var pin=s.pin
+	s.erase("pin")
+	if not in_reach(pin,s):
+		release_pin(pin)
+		return {}
+	# Arrest the whole pose before joining the live contact to the world.
+	# Starting both pivots at the same point avoids any constraint snap.
+	brake(pin,.65)
+	# A light wrist otherwise has to carry the entire hanging pose.
+	# Reduce the mass contrast while supported and restore it on release.
+	var body=pin.actor.rig.dynamics[pin.bone][0]
+	pin.mass=body.mass
+	body.mass=maxf(body.mass,4.)
+	pin.damping=[]
+	for record in pin.actor.rig.dynamics.values():
+		var rb=record[0]
+		pin.damping.append([rb,rb.linear_damp,rb.angular_damp])
+		rb.linear_damp=3.5
+		rb.angular_damp=6.
+		rb.gravity_scale=.68
+	var joint=PinJoint3D.new()
+	add_child(joint)
+	joint.global_position=contact(pin)
+	joint.node_a=joint.get_path_to(body)
+	pin.anchor=joint
+	return pin
+
+# The facing can spawn inside the ragdoll at the impact point. Keep
+# that new debris from wedging the struck pose against the solid wall.
+func separate_fragment(node,actor):
+	if not node is RigidBody3D or not (node.collision_layer&4): return
+	for record in actor.rig.dynamics.values():
+		node.add_collision_exception_with(record[0])
+
+func hit_wall(g,s,hit,rim):
+	var actor=s.get("struck")
+	if not is_instance_valid(actor): return g.hall.surface_hit(hit,s.power,s.scatter,"cleave",-s.v,rim)
+	var separate=separate_fragment.bind(actor)
+	g.effects.child_entered_tree.connect(separate)
+	var passage=g.hall.surface_hit(hit,s.power,s.scatter,"cleave",-s.v,rim)
+	g.effects.child_entered_tree.disconnect(separate)
+	return passage
 
 func lodge(s,hit,id):
-	carry(s)
+	var pin=fasten(s)
 	var shaft=MeshInstance3D.new()
 	shaft.mesh=bolt_mesh()
 	add_child(shaft)
 	shaft.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,s.v)),hit.position-s.v*.16)
 	var mount={"id":id,"pos":hit.position,"normal":hit.normal,"shaft":shaft,
-		"pin":s.get("pin",{}),"check":true,"host":hit.collider,"frame":hit.collider.global_transform}
-	s.erase("pin")
+		"pin":pin,"check":true,"host":hit.collider,"frame":hit.collider.global_transform}
 	anchors.append(mount)
 	if not hit.collider.has_user_signal(&"surface_changed"): hit.collider.add_user_signal(&"surface_changed")
 	hit.collider.connect(&"surface_changed",mark_changed.bind(shaft.get_instance_id()))
