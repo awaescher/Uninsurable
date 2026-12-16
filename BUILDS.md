@@ -1,5 +1,11 @@
 # Uninsurable · Build log
 
+## 0.9.32 · Faster updates during column collapses
+
+The Windows builds use a seven-worker pool for the shared simulation. Debris processes contact data with typed vectors and reuses body properties. Flying chips keep their material and batch information throughout flight. Fresh stone breaks share vertices across triangles and preserve the original collision hulls. The Unreal simulation packs dense effects together and removes settled pieces from its active traversal until they wake or change visibility. Lighting, resolution choices and debris limits are unchanged.
+
+Checks include alternating Windows runs with repeated collapses, a fixed column replay, seven maps, ten languages, input and photo mode. A comparison of 156 fresh cuts matched triangle order, vertex attributes and collision points. Tests exercise mixed fragment pages in motion and at rest. The most severe simultaneous collapses still update the world less often than Unreal draws the scene. The Windows performance results apply to the test PC. Physical input, macOS and Linux remain unverified.
+
 ## 0.9.31 · Local camera movement and stone spray in Unreal
 
 The Unreal camera responds to mouse motion between simulation packets. Each update confirms the motion already included in the shared pose. Unreal also animates short-lived stone spray from compact emitter data. Godot retains the game simulation, collision bodies, damage and persistent debris. The standalone game keeps its previous controls and rendering.
