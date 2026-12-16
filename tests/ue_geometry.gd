@@ -167,6 +167,15 @@ func check_resting():
 	frame(false,true)
 	check(ops.size()==1 and ops.has(3),"physics pose without a scene rebuild")
 	check(frame()==0,"full packet reuses the transmitted pose")
+	body.sleeping=true
+	frame()
+	check(geometry.resting.has(id) and not geometry.tracked.has(id),"park a sleeping Jolt island")
+	# A property assignment alone does not raise Jolt's wake signal.
+	body.sleeping=false
+	body.sleeping_state_changed.emit()
+	body.position.x+=.25
+	frame()
+	check(ops.size()==1 and ops.has(3) and not geometry.resting.has(id),"Jolt wake reuses the placement")
 	piece.hide()
 	body.position.z+=.5
 	check(frame(false,true)==0,"hidden piece waits for a full packet")

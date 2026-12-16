@@ -60,13 +60,19 @@ func resume_body(body:RigidBody3D):
 
 func retain_piece(id:int,node:MeshInstance3D,parts:Dictionary):
 	var body=node.get_parent()
-	if not (body is Rubble and body.loose and body.freeze): return false
+	# Jolt may put a whole island to sleep before the support check has
+	# frozen its individual pieces. Both kinds of rest keep their last
+	# placement. A physics wake and an explicit support release have
+	# distinct signals. Neither needs a new mesh or placement ID.
+	if not (body is Rubble and body.loose and (body.freeze or body.sleeping)): return false
 	var resume=resume_piece.bind(id)
 	if not node.visibility_changed.is_connected(resume):
 		node.visibility_changed.connect(resume)
 	var wake=resume_body.bind(body)
 	if not body.rest_changed.is_connected(wake):
 		body.rest_changed.connect(wake)
+	if not body.sleeping_state_changed.is_connected(wake):
+		body.sleeping_state_changed.connect(wake)
 	resting[id]=parts
 	sleeping_nodes[id]=node
 	parked.append(id)
