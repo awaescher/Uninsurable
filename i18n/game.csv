@@ -13,7 +13,7 @@ UI_SOLO,SINGLE PLAYER,EINZELSPIELER,SOLO,UN JUGADOR,GIOCATORE SINGOLO,UM JOGADOR
 MODE_ESCAPE,Escape,Ausbruch,Évasion,Escape,Fuga,Fuga,Побег,逃脱,脱出,탈출
 MODE_SANDBOX,Sandbox,Freispiel,Bac à sable,Libre,Libera,Livre,Песочница,沙盒,サンドボックス,샌드박스
 MODE_HORDE,Horde,Horde,Horde,Horda,Orda,Horda,Орда,尸潮,ホード,무리
-INTRO_LIFT,Reach the elevator and press %s to call it.,Erreiche den Aufzug und rufe ihn mit %s.,Rejoins l’ascenseur et appelle-le avec %s.,Llega al ascensor y pulsa %s para llamarlo.,Raggiungi l’ascensore e chiamalo con %s.,Chegue ao elevador e aperte %s para chamá-lo.,"Доберись до лифта и нажми %s, чтобы вызвать его.",抵达电梯并按 %s 呼叫。,エレベーターに近づき、%s で呼び出そう。,엘리베이터에 다가가 %s 키로 호출하세요.
+INTRO_LIFT,Reach the elevator and call it.,Erreiche den Aufzug und rufe ihn.,Rejoins l’ascenseur et appelle-le.,Llega al ascensor y llámalo.,Raggiungi l’ascensore e chiamalo.,Chegue ao elevador e chame-o.,Доберись до лифта и вызови его.,抵达并呼叫电梯。,エレベーターに近づいて呼び出そう。,엘리베이터에 다가가 호출하세요.
 INTRO_WAIT,Hold out until the doors open.,"Halte durch, bis sich die Türen öffnen.",Tiens bon jusqu’à l’ouverture des portes.,Resiste hasta que se abran las puertas.,Resisti fino all’apertura delle porte.,Aguente até as portas se abrirem.,"Продержись, пока не откроются двери.",坚持到电梯门打开。,扉が開くまで持ちこたえよう。,문이 열릴 때까지 버티세요.
 INTRO_WAVE,Press %s to bring in a wave.,Mit %s rufst du eine Welle.,Appuie sur %s pour lancer une vague.,Pulsa %s para iniciar una oleada.,Premi %s per avviare un’ondata.,Aperte %s para iniciar uma onda.,"Нажми %s, чтобы вызвать волну.",按 %s 召唤一波敌人。,%s で敵のウェーブを呼び出そう。,%s 키로 적 무리를 불러오세요.
 INTRO_RESET,Press %s to reset the room.,Mit %s setzt du alles zurück.,Appuie sur %s pour réinitialiser la salle.,Pulsa %s para restablecer la sala.,Premi %s per ripristinare la stanza.,Aperte %s para restaurar a sala.,"Нажми %s, чтобы восстановить зал.",按 %s 重置房间。,%s で部屋をリセット。,%s 키로 방을 초기화하세요.
@@ -106,13 +106,14 @@ BIND_WAIT,Press a new key. Esc cancels.,Neue Taste drücken. Esc bricht die Änd
 BIND_RESERVED,Reserved key. Choose another or press Esc.,Diese Taste ist reserviert. Andere Taste wählen oder Esc drücken.,Touche réservée. Choisis-en une autre ou appuie sur Échap.,Tecla reservada. Elige otra o pulsa Esc.,Tasto riservato. Scegline un altro o premi Esc.,Tecla reservada. Escolha outra ou pressione Esc.,Клавиша занята. Выбери другую или нажми Esc.,此键已保留。请选择其他按键或按 Esc。,このキーは予約済みです。別のキーを選ぶかEscを押してください。,예약된 키입니다. 다른 키를 선택하거나 Esc를 누르세요.
 ACT_PHOTO,Photo mode,Fotomodus,Mode photo,Modo foto,Modalità foto,Modo foto,Фоторежим,拍照模式,フォトモード,사진 모드
 ACT_SLOW,Hold for slow motion,Zeitlupe halten,Ralenti (maintenir),Cámara lenta (mantener),Rallentatore (tieni premuto),Câmera lenta (segure),Замедление (удерживать),按住开启慢动作,長押しでスロー,길게 눌러 슬로 모션
-ACT_CATCH,Hold to freeze projectiles,Stillstand halten,Stase (maintenir),Estasis (mantener),Stasi (tieni premuto),Estase (segure),Стазис (удерживать),按住冻结弹丸,長押しで弾を停止,길게 눌러 탄환 정지
+ACT_CATCH,Catch / shockwave (3 kills),Kugelfang / Druckwelle (3 Abschüsse),Capture / onde de choc (3 éliminations),Atrapar / onda de choque (3 bajas),Cattura / onda d’urto (3 uccisioni),Captura / onda de choque (3 abates),Перехват / ударная волна (3 убийства),接弹 / 冲击波（击败3人）,弾を捕捉 / 衝撃波（3体撃破）,탄환 잡기 / 충격파 (3명 처치)
 ACT_NOVA,Hold / throw Nova,Nova halten / werfen,Tenir / lancer Nova,Sujetar / lanzar Nova,Tieni / lancia Nova,Segurar / lançar Nova,Держать / бросить Nova,按住 / 投掷 Nova,Novaを構える / 投げる,Nova 들기 / 던지기
 ACT_JUMP,Jump / wall jump,Springen / Wandabsprung,Saut / saut mural,Salto / salto en pared,Salto / salto a muro,Pulo / salto na parede,Прыжок / отскок от стены,跳跃 / 蹬墙跳,ジャンプ / 壁ジャンプ,점프 / 벽 점프
 ACT_SPRINT,Sprint / wall run,Sprinten / Wandlauf,Sprint / course murale,Esprintar / correr por la pared,Scatto / corsa sul muro,Correr / correr na parede,Спринт / бег по стене,冲刺 / 踏墙跑,ダッシュ / 壁走り,질주 / 벽 달리기
 ACT_DIVE,Dive,Hechtsprung,Plongeon,Lanzarse,Tuffo,Mergulho,Бросок,飞扑,ダイブ,다이빙
-ACT_DIVE_ALT,Dive (alternate),Hechtsprung (alternativ),Plongeon (alternative),Lanzarse (alternativa),Tuffo (alternativo),Mergulho (alternativo),Бросок (доп.),飞扑（备用）,ダイブ（予備）,다이빙 (보조)
-ACT_SLIDE,Slide / crouch,Rutschen / Ducken,Glisser / s’accroupir,Deslizarse / agacharse,Scivola / accovacciati,Deslizar / agachar,Подкат / приседание,滑铲 / 蹲下,スライド / しゃがむ,슬라이드 / 웅크리기
+ACT_CROUCH,Crouch (hold),Ducken (halten),S’accroupir (maintenir),Agacharse (mantener),Accovacciati (tieni premuto),Agachar (segure),Присесть (удерживать),蹲下（按住）,しゃがむ（長押し）,웅크리기 (길게 누르기)
+ACT_STAKE,DORN / stake launcher,DORN / Pflockkanone,DORN / lance-pieux,DORN / lanzador de estacas,DORN / lancia-paletti,DORN / lança-estacas,DORN / коломёт,DORN / 钢桩发射器,DORN / 杭打ち砲,DORN / 말뚝 발사기
+ACT_SLIDE,Slide,Rutschen,Glisser,Deslizarse,Scivola,Deslizar,Подкат,滑铲,スライド,슬라이드
 ACT_LEAN_L,Lean left,Nach links lehnen,Se pencher à gauche,Inclinarse a la izquierda,Sporgiti a sinistra,Inclinar à esquerda,Наклон влево,左倾,左に傾く,왼쪽 기울이기
 ACT_LEAN_R,Lean right,Nach rechts lehnen,Se pencher à droite,Inclinarse a la derecha,Sporgiti a destra,Inclinar à direita,Наклон вправо,右倾,右に傾く,오른쪽 기울이기
 ACT_RELOAD,Reload,Nachladen,Recharger,Recargar,Ricarica,Recarregar,Перезарядка,装填,リロード,재장전
@@ -149,8 +150,8 @@ HUD_HOLD,HOLD,HALTEN,MAINTENIR,MANTENER,TIENI,SEGURE,ДЕРЖАТЬ,按住,長�
 HUD_RELEASE,RELEASE,LOSLASSEN,RELÂCHER,SOLTAR,RILASCIA,SOLTE,ОТПУСТИТЬ,松开,離す,놓기
 HUD_RELOAD,RELOADING,LADEN,RECHARGE,RECARGANDO,RICARICA,RECARREGANDO,ПЕРЕЗАРЯДКА,装填中,リロード中,재장전 중
 HUD_UNLOCK,ACHIEVEMENT,ERFOLG,SUCCÈS,LOGRO,OBIETTIVO,CONQUISTA,ДОСТИЖЕНИЕ,成就,実績,도전 과제
-HUD_FREEZE,STASIS,STILLSTAND,STASE,ESTASIS,STASI,ESTASE,СТАЗИС,静止,静止,정지
-HUD_RETURN,RELEASE TO SEND BACK,LOSLASSEN ZUM ZURÜCKSENDEN,RELÂCHE POUR RENVOYER,SUELTA PARA DEVOLVER,RILASCIA PER RESPINGERE,SOLTE PARA DEVOLVER,"ОТПУСТИ, ЧТОБЫ ВЕРНУТЬ",松开反击,離して跳ね返す,놓아서 되돌리기
+HUD_FREEZE,CATCH,KUGELFANG,CAPTURE,CAPTURA,CATTURA,CAPTURA,ПЕРЕХВАТ,接弹,弾を捕捉,탄환 잡기
+HUD_RETURN,RELEASE TO RETURN FIRE AND EMIT A SHOCKWAVE,LOSLASSEN FÜR RÜCKWURF UND DRUCKWELLE,RELÂCHE POUR RENVOYER LES BALLES ET CRÉER UNE ONDE DE CHOC,SUELTA PARA DEVOLVER Y CREAR UNA ONDA DE CHOQUE,RILASCIA PER RESPINGERE E CREARE UN’ONDA D’URTO,SOLTE PARA DEVOLVER E CRIAR UMA ONDA DE CHOQUE,ОТПУСТИ ДЛЯ ОТРАЖЕНИЯ И УДАРНОЙ ВОЛНЫ,松开反击并释放冲击波,離して弾を跳ね返し衝撃波を放つ,놓아서 반격하고 충격파 발동
 HUD_SLOW,SLOW MOTION,ZEITLUPE,RALENTI,CÁMARA LENTA,RALLENTATORE,CÂMERA LENTA,ЗАМЕДЛЕНИЕ,慢动作,スローモーション,슬로 모션
 HUD_EMPTY,NOVA EMPTY   /   SELECT WITH WHEEL AND RELOAD,NOVA LEER   /   MIT MAUSRAD WÄHLEN UND NACHLADEN,NOVA VIDE   /   SÉLECTIONNE AVEC LA MOLETTE ET RECHARGE,NOVA VACÍA   /   SELECCIONA CON LA RUEDA Y RECARGA,NOVA VUOTA   /   SELEZIONA CON LA ROTELLA E RICARICA,NOVA VAZIA   /   SELECIONE COM A RODA E RECARREGUE,NOVA ПУСТА   /   ВЫБЕРИ КОЛЕСОМ И ПЕРЕЗАРЯДИ,NOVA 已耗尽   /   用滚轮选择并装填,NOVA 残数ゼロ   /   ホイールで選んでリロード,NOVA 소진   /   휠로 선택 후 재장전
 HUD_PHOTO,PHOTO,FOTO,PHOTO,FOTO,FOTO,FOTO,ФОТО,拍照,撮影,사진

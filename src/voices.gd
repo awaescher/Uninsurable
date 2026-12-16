@@ -228,6 +228,7 @@ func scream(a,category):
 	alarm_until=time+3.7
 
 func pressure(game,start,end,shock=false):
+	if not shock and game.player.slow: return
 	# A close pass may interrupt movement. Only hurt() owns pain clips.
 	var best=null
 	var distance=81. if shock else 1.15

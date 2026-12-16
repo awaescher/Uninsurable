@@ -2,6 +2,7 @@ extends RefCounted
 # Animated first-person parts use the same local origin as their GLB.
 var shells=[]
 var glove
+var bolt
 var carrier
 var tokens=[]
 
@@ -12,14 +13,16 @@ func bind(p,hand):
 	var model=hand.node.get_child(0)
 	glove=model.find_child("LoadingGlove",true,false)
 	if glove: glove.hide()
-	if p.equip==5:
+	if p.equip==p.DORN:
+		bolt=model.find_child("SteelBolt",true,false)
+	elif p.equip==5:
 		for label in ["RedLeft","RedRight"]: shells.append(model.find_child(label,true,false))
 	elif p.equip==p.KURIER:
 		carrier=model.find_child("Carrier",true,false)
 		for j in 5: tokens.append(model.find_child("Token"+str(j),true,false))
 
 func cues(p,before):
-	if p.equip not in [5,p.KURIER]: return
+	if p.equip not in [5,p.KURIER,p.DORN]: return
 	for beat in [.23,.61,.86]:
 		var threshold=p.reload_duration*(1.-beat)
 		if before>threshold and p.reload_time<=threshold:
@@ -34,7 +37,14 @@ func pose(p,h,t):
 	glove.visible=t>.34 and t<.84
 	h.support.visible=not glove.visible and reach<1.
 	h.support.position=Vector3(.26,-.32,0.)*reach
-	if p.equip==5:
+	if p.equip==p.DORN:
+		var insert=smoothstep(.42,.74,t)
+		var approach=Vector3(.34,.10,-.1)*(1.-smoothstep(.34,.53,t))
+		bolt.visible=t>.34
+		bolt.position=preload("res://src/stakes.gd").REST+approach+Vector3(0,.097,-.13)*(1.-insert)
+		glove.position=bolt.position+Vector3(-.019,.025,-.17)+away
+		p.rig.loaded_bolt.visible=bolt.visible
+	elif p.equip==5:
 		var open=smoothstep(.08,.31,t)*(1.-smoothstep(.72,.93,t))
 		var pivot=Vector3(0,-.013,.253)
 		var rot=Basis(Vector3.RIGHT,open*.79)

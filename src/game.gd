@@ -556,6 +556,7 @@ func ruined(s,chain):
 
 func defeated(enemy,fell):
 	if state!="live": return
+	if not enemy.repelled: field.add_frag()
 	stat("kill")
 	combo+=1
 	streak=4.2
@@ -602,6 +603,9 @@ func thump(low,high,duration):
 	if tester or not vibration: return
 	for pad in Input.get_connected_joypads():
 		Input.start_joy_vibration(pad,clampf(high,0.,1.),clampf(low,0.,1.),duration)
+
+func can_call_lift():
+	return mode==0 and not called and player.position.distance_to(Vector3(0,0,-18.5))<=3.75
 
 func call_lift():
 	if mode!=0 or called: return

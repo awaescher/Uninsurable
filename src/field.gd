@@ -7,6 +7,10 @@ var g
 var shots=[]
 var held=[]
 var active=false
+const REQUIRED=3
+var charge=0
+var armed=false
+var stakes=preload("res://src/stakes.gd").new()
 var amount=0.
 var age=0.
 var clock=0.
@@ -34,6 +38,7 @@ var rng=RandomNumberGenerator.new()
 
 func setup(manager):
 	g=manager
+	add_child(stakes)
 	rng.seed=12363
 	if g.tester: skip_rng.seed=66017
 	else: skip_rng.randomize()
@@ -98,7 +103,7 @@ func launch(origin,dir,power,hostile=false,injury=0.,scatter=false,style="",show
 	shot.draw=show
 	shot.primary=primary
 	fired+=1
-	if active or g.player.slow: shots.append(shot)
+	if style=="stake" or active or g.player.slow: shots.append(shot)
 	else: advance(shot,RANGE)
 
 const RANGE=56.
@@ -106,13 +111,14 @@ const RANGE=56.
 func visuals(shot):
 	if shot.body or not shot.draw: return
 	var body=MeshInstance3D.new()
-	body.mesh=body_mesh
+	body.mesh=stakes.bolt_mesh() if shot.style=="stake" else body_mesh
 	body.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.visible=false
 	add_child(body)
 	var band=MeshInstance3D.new()
 	band.mesh=band_mesh
 	band.position.y=-.016
+	band.visible=shot.style!="stake"
 	band.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(band)
 	var trail=MeshInstance3D.new()
@@ -146,7 +152,12 @@ func display(s,p,dir,length,still=0.):
 	var size=1.+still*.26
 	if not s.hostile and not s.sent:
 		size=lerpf(.32,1.,smoothstep(.0,1.46,s.distance))
-	s.body.transform=Transform3D(basis.scaled_local(Vector3.ONE*size),p)
+	if s.style=="stake":
+		# Reveal the shaft as it leaves the hand. Its tip must never
+		# lead the swept collision point, even on the first slow tick.
+		var shown=minf(stakes.LENGTH,s.distance)
+		s.body.transform=Transform3D(basis.scaled_local(Vector3(1.,shown/stakes.LENGTH,1.)),p-dir*shown*.5)
+	else: s.body.transform=Transform3D(basis.scaled_local(Vector3.ONE*size),p)
 	s.trail.visible=length>.006
 	s.trail.transform=Transform3D(basis.scaled_local(Vector3(.155,length,.01)),p-dir*length*.5)
 	s.trail.set_instance_shader_parameter("phase",s.phase+clock*3.)
@@ -186,6 +197,15 @@ func fan_point(camera,index,total,center,spin):
 		offset*=Vector2(2.42,2.24)+Vector2(7.85,4.06)*sqrt(t)
 	return camera.global_transform*Vector3(offset.x,offset.y,-LOBBY_LENGTH)
 
+func add_frag():
+	charge=mini(REQUIRED,charge+1)
+
+func arm():
+	if charge<REQUIRED or active: return
+	charge=0
+	armed=true
+	switch(true)
+
 func switch(on):
 	if on==active: return
 	active=on
@@ -194,6 +214,14 @@ func switch(on):
 		g.sound.play("suspend",-5.)
 		g.thump(.13,.21,.11)
 		return
+	if armed:
+		armed=false
+		var wave=preload("res://src/shockwave.gd").new()
+		add_child(wave)
+		wave.burst(g)
+		if held.is_empty():
+			repulse()
+			return
 	if held.is_empty():
 		g.sound.play("rise",-11.,1.16)
 		return
@@ -234,6 +262,9 @@ func switch(on):
 			dispose(s)
 		returned+=1
 	held.clear()
+	repulse()
+
+func repulse():
 	rebound=1.
 	g.sound.foreground_sound("repulse",-1.45,.95)
 	g.thump(.89,1.,.23)
@@ -268,13 +299,17 @@ func actor_contact(s,hit):
 	contacts+=1
 	var kind="close" if s.scatter and s.start.distance_to(hit.position)<=4. else "direct"
 	if s.style=="heavy": kind="heavy"
+	if s.style=="stake": kind="stake"
 	if object.dead:
 		if g.elapsed-object.last_feedback>=.054:
 			object.rig.push(hit.position,s.v,minf(31.,6.2*s.power),hit.bone)
-			object.feedback(hit.position,s.v,s.power,hit.bone,kind)
+		object.feedback(hit.position,s.v,s.power,hit.bone,kind)
 	else:
 		object.impact(hit.position,s.v,s.power,hit.zone,hit.bone,kind)
 		g.player.hit_time=.116
+	if kind=="stake":
+		stakes.catch_body(s,hit)
+		return
 	s.power*=.92 if s.style=="cleave" or s.sent else .69
 
 # The two streams have independent pacing. One ticket per action, so
@@ -324,7 +359,10 @@ func advance(s,travel):
 		if s.hostile:
 			if collect(s,span if h.is_empty() else maxf(0.,span-.001)): return "held"
 		else:
-			for contact in g.contacts_along(s.p,end,s.passed,span): actor_contact(s,contact)
+			if s.style!="stake" or s.passed.is_empty():
+				for contact in g.contacts_along(s.p,end,s.passed,span):
+					actor_contact(s,contact)
+					if s.style=="stake": break
 			if s.draw and (not s.scatter or s.style=="burst") and span>.00001:
 				g.sound.voices.pressure(g,s.p,dest)
 		s.distance+=span
@@ -338,13 +376,17 @@ func advance(s,travel):
 		elif h.collider.has_meta("section"):
 			var id=h.collider.get_meta("section")
 			var surface=g.hall.sections.get(id)
+			var style="cleave" if s.style=="stake" else s.style
 			if surface and surface.get("thin",false):
 				s.through.append(h.rid)
-				g.hall.surface_hit(h,s.power,s.scatter,s.style,-s.v)
+				g.hall.surface_hit(h,s.power,s.scatter,style,-s.v)
 				continue
 			if s.power<.4: return "done"
 			var rim=not s.get("corner",false) and s.style!="fine"
-			var passage=g.hall.surface_hit(h,s.power,s.scatter,s.style,-s.v,rim)
+			var passage=g.hall.surface_hit(h,s.power,s.scatter,style,-s.v,rim)
+			if s.style=="stake":
+				if not passage and g.hall.sections.has(id): stakes.lodge(s,h,id)
+				return "done"
 			if passage:
 				s.corner=true
 				s.through.append(h.rid)
@@ -362,6 +404,7 @@ func action_delta(dt):
 	return maxf(dt,dt/maxf(Engine.time_scale,.01)*.66) if active else dt
 
 func update(dt,real):
+	stakes.tick(g)
 	clock+=real
 	age+=real
 	var prev=amount
@@ -384,7 +427,12 @@ func update(dt,real):
 		var s=shots[i]
 		var travel=real*CATCH_SPEED if active and s.hostile else flight_dt*(64. if s.sent else 35. if s.hostile else 54.)
 		if slow: travel*=FLIGHT_SCALE
-		var result=advance(s,travel if active or g.player.slow else RANGE)
+		var stake=s.style=="stake"
+		if stake: travel=flight_dt*stakes.SPEED
+		var result=advance(s,travel if stake or active or g.player.slow else RANGE)
+		if s.has("pin"):
+			if result=="air": stakes.carry(s)
+			else: stakes.release_pin(s.pin)
 		if result!="air":
 			if result!="held": dispose(s)
 			shots.remove_at(i)

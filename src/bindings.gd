@@ -1,12 +1,12 @@
 extends RefCounted
 # Map physical inputs onto stable action IDs. An occupied key swaps both actions.
 const ACTIONS={
-	KEY_P:"ACT_PHOTO",KEY_V:"ACT_SLOW",KEY_Y:"ACT_CATCH",KEY_G:"ACT_NOVA",KEY_SPACE:"ACT_JUMP",
-	KEY_SHIFT:"ACT_SPRINT",KEY_X:"ACT_DIVE",KEY_ALT:"ACT_DIVE_ALT",
-	KEY_C:"ACT_SLIDE",KEY_Q:"ACT_LEAN_L",KEY_E:"ACT_LEAN_R",
+	KEY_P:"ACT_PHOTO",KEY_CTRL:"ACT_SLOW",KEY_F:"ACT_CATCH",KEY_G:"ACT_NOVA",KEY_SPACE:"ACT_JUMP",
+	KEY_SHIFT:"ACT_SPRINT",KEY_ALT:"ACT_SLIDE",
+	KEY_C:"ACT_CROUCH",KEY_Q:"ACT_LEAN_L",KEY_E:"ACT_LEAN_R",
 	KEY_R:"ACT_RELOAD",
 	KEY_W:"ACT_FORWARD",KEY_S:"ACT_BACK",KEY_A:"ACT_LEFT",KEY_D:"ACT_RIGHT",
-	KEY_T:"ACT_LIGHT",KEY_F:"ACT_LIFT",KEY_N:"ACT_ADD",KEY_BACKSPACE:"ACT_RESET"
+	KEY_T:"ACT_LIGHT",KEY_B:"ACT_STAKE",KEY_N:"ACT_ADD",KEY_BACKSPACE:"ACT_RESET"
 }
 var keys={}
 
@@ -15,11 +15,9 @@ func _init():
 
 func reset():
 	for id in ACTIONS: keys[id]=id
-	if DisplayServer.get_name()!="headless" and DisplayServer.keyboard_get_keycode_from_physical(KEY_Z)==KEY_Y: keys[KEY_Y]=KEY_Z
 
 func allowed(code):
 	if code in [KEY_NONE,KEY_UNKNOWN,KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_F3,KEY_F11,KEY_META,KEY_CAPSLOCK]: return false
-	if code==KEY_CTRL and OS.get_name()=="macOS": return false
 	return code<KEY_0 or code>KEY_9
 
 func assign(id,code):
@@ -32,6 +30,15 @@ func assign(id,code):
 func restore(saved):
 	reset()
 	if not saved is Dictionary: return
+	# Pre-0.9.35 profiles had separate dive and elevator actions. Migrate
+	# custom bindings first, including physical Z for the old German Y.
+	if saved.has(KEY_Y) or saved.has(KEY_X):
+		saved=saved.duplicate()
+		var slow=saved.get(KEY_V,KEY_V)
+		var catch_key=saved.get(KEY_Y,KEY_Y)
+		saved[KEY_CTRL]=KEY_CTRL if slow==KEY_V else slow
+		saved[KEY_F]=KEY_F if catch_key in [KEY_Y,KEY_Z] else catch_key
+		saved.erase(KEY_ALT)
 	for id in ACTIONS:
 		var code=saved.get(id,keys[id])
 		if code is int: assign(id,code)

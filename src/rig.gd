@@ -117,7 +117,9 @@ func costume_transform():
 
 # Share only the prop geometry with the visitor's reflected/photo avatar.
 # The hands belong to the skeleton. Never copy a first-person sleeve.
+var loaded_bolt
 func visitor_loadout(hands,model):
+	loaded_bolt=null
 	wardrobe=model
 	var frame=costume_transform()
 	for old in [prop,offhand]:
@@ -134,6 +136,7 @@ func visitor_loadout(hands,model):
 			if source==h.light or source.name in ["Support","Gauntlet","LoadingGlove"]: continue
 			var copy=MeshInstance3D.new()
 			copy.mesh=source.mesh
+			if source.name=="SteelBolt": loaded_bolt=copy
 			preload("res://src/view_materials.gd").dress(copy)
 			copy.layers=layer
 			holder.add_child(copy)

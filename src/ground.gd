@@ -16,9 +16,10 @@ var rng=RandomNumberGenerator.new()
 func eligible(a,power):
 	return not a.monster and not a.rig.heavy and a.last_zone in ["legs","arms"] and power<3.65
 
-func begin(a,power):
-	if not eligible(a,power): return
-	if rng.randf()>=(.78 if a.last_zone=="legs" else .62): return
+func begin(a,power,after_wave=false):
+	if not after_wave:
+		if not eligible(a,power): return
+		if rng.randf()>=(.78 if a.last_zone=="legs" else .62): return
 	active=true
 	delay=rng.randf_range(2.45,3.8)
 	remaining=rng.randi_range(3,5)

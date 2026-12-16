@@ -62,6 +62,8 @@ var intent=Vector3.ZERO
 var step_offset=.0
 var pooled=false
 var impact_side=.0
+var repelled=false
+var pins=0
 
 func startle(point,shock):
 	startle_cd=1.13+phase*.18
@@ -143,7 +145,7 @@ func animate(dt,move):
 func tick(dt):
 	age+=dt
 	if inactive():
-		if rig.simulate(dt,game.keep_traces or ground.active):
+		if rig.simulate(dt,game.keep_traces or ground.active or pins>0):
 			ground.stop(self)
 			queue_free()
 			return
@@ -351,7 +353,7 @@ func inactive():
 
 func leave_fight(direction,fell,inert,strength,kind_of_hit="direct"):
 	if inactive(): return
-	if not fell: game.sound.voices.hurt(self)
+	if not fell and not repelled: game.sound.voices.hurt(self)
 	incapacitated=not inert
 	dead=inert
 	down_at=game.elapsed
@@ -387,7 +389,7 @@ func leave_fight(direction,fell,inert,strength,kind_of_hit="direct"):
 			var center=rig.dynamics.Chest[0].global_position
 			backed=not game.ray(center,center+direction*1.47,1).is_empty()
 		rig.react(last_zone,sway,strength,backed)
-	if incapacitated: ground.begin(self,strength)
+	if incapacitated: ground.begin(self,strength,kind_of_hit=="wave_return")
 	if not ground.active: credit(fell)
 
 func credit(fell):
@@ -395,18 +397,30 @@ func credit(fell):
 	credited=true
 	game.defeated(self,fell)
 
+func repel(axis,return_fire):
+	repelled=true
+	leave_fight(axis,false,false,1.,"wave_return" if return_fire else "wave")
+	var pivot=rig.dynamics.Pelvis[0].global_position
+	var spin=Vector3.UP.cross(axis)*2.65+axis*sin(phase)*.93
+	for record in rig.dynamics.values():
+		var rb=record[0]
+		rb.linear_velocity=axis*6.37+Vector3.UP*4.15+spin.cross(rb.global_position-pivot)
+		rb.angular_velocity=spin
+
 func knock_down(direction):
 	leave_fight(direction,false,false,1.)
 
 var last_feedback=-1.
 func feedback(p,direction,power,bone,kind_of_hit="direct"):
-	# Group simultaneous contacts into one visual beat.
-	if game.elapsed-last_feedback<.054: return
-	last_feedback=game.elapsed
+	# Budget particles and sound once, but resolve every distinct joint.
+	var beat=game.elapsed-last_feedback>=.054
+	if beat:
+		last_feedback=game.elapsed
+		game.effects.contacts.apply(game.effects,p,direction,power,game.full_feedback,monster)
 	var strong=power>=3.9
-	game.effects.contacts.apply(game.effects,p,direction,power,game.full_feedback,monster)
 	if not game.full_feedback or bone.is_empty(): return
-	if not monster: rig.mark_contact(bone,p,power)
+	if beat and not monster: rig.mark_contact(bone,p,power)
+	if kind_of_hit=="stake": return
 	if not strong and kind_of_hit not in ["close","nova"]: return
 	var segment=""
 	if bone=="Head": segment="Head"
@@ -415,9 +429,20 @@ func feedback(p,direction,power,bone,kind_of_hit="direct"):
 	if bone.begins_with("UpperArm") or bone.begins_with("Thigh"): segment=bone
 	if bone.begins_with("Shoulder"): segment="UpperArm"+bone.right(1)
 	if bone in ["Spine","Chest","Pelvis"] and kind_of_hit in ["close","nova"]: segment="Spine"
-	if segment!="" and rig.release_segment(segment,direction):
+	var released=segment!="" and rig.release_segment(segment,direction)
+	if kind_of_hit=="nova":
+		# Close blasts can release multiple nearby chains in the same step.
+		var nearby=[]
+		for key in ["Head","UpperArmL","UpperArmR","ThighL","ThighR","ElbowL","ElbowR","KneeL","KneeR"]:
+			if not rig.joints.has(key): continue
+			var d=p.distance_squared_to(rig.dynamics[key][0].global_position)
+			if d<.72*.72: nearby.append([d,key])
+		nearby.sort_custom(func(a,b):return a[0]<b[0])
+		for i in mini(2,nearby.size()):
+			if rig.release_segment(nearby[i][1],direction): released=true
+	if released:
 		ground.stop(self)
-		game.sound.at("snap",p,-6.,.74,true)
+		if beat: game.sound.at("snap",p,-6.,.74,true)
 
 func impact(p,direction,power,contact_zone="",bone="",kind_of_hit="direct"):
 	if dead: return
@@ -437,7 +462,7 @@ func impact(p,direction,power,contact_zone="",bone="",kind_of_hit="direct"):
 		# Fragments of one event do not count as another player action.
 		if monster or game.elapsed-last_feedback>=.054:
 			rig.push(p,direction,minf(18.,power*7.),bone)
-		if game.elapsed>down_at+.001:
+		if game.elapsed>down_at+.001 or kind_of_hit=="stake":
 			ground.stop(self)
 			incapacitated=false
 			dead=true
@@ -446,7 +471,7 @@ func impact(p,direction,power,contact_zone="",bone="",kind_of_hit="direct"):
 		return
 	game.sound.play("impact_low",-5.3+3.*strength,(.89 if game.player.slow else 1.)-.18*strength)
 	game.thump(.44+.42*strength,.31+.36*strength,.07+.044*strength)
-	leave_fight(direction,false,high or power>=3.9 or (last_zone=="body" and power>=3.65),power,kind_of_hit)
+	leave_fight(direction,false,kind_of_hit=="stake" or high or power>=3.9 or (last_zone=="body" and power>=3.65),power,kind_of_hit)
 	feedback(p,direction,power,bone,kind_of_hit)
 
 func die(direction,fell):

@@ -9,22 +9,23 @@ var body_time=0.
 var stair_offset=0.
 func time_rate():
 	if game.field.active:
-		return SLOW_RATE if not game.field.held.is_empty() or down(KEY_V) or always_on else .38
+		return SLOW_RATE if not game.field.held.is_empty() or down(KEY_CTRL) or always_on else .38
 	return SLOW_RATE if slow else 1.
-const NAMES=["ARGOS","AUREUS","ARGOS  /  DUO","WESPE","WESPE  /  DUO","DONNER","KOMET","ADLER  /  CHROME","AUREUS  /  DUO","ADLER  /  DUO","KOBALT","NOVA","KURIER","TITAN","ZYKLON"]
-const MODEL=[0,5,0,2,2,3,4,6,5,6,7,8,10,11,12]
-const CADENCE=[.165,.34,.096,.073,.052,.145,.106,.435,.21,.269,.64,1.08,.395,.082,.026]
-const POWER=[1.54,3.41,1.35,.93,.84,8.4,2.1,5.25,2.58,4.27,6.6,1.,10.,5.1,2.41]
-const CAP=[16,8,32,36,64,2,30,6,16,12,7,3,5,200,600]
-const KICK=[.67,1.22,.66,.37,.45,3.25,.59,1.64,1.19,1.31,2.65,.47,1.85,1.34,0.]
+const NAMES=["ARGOS","AUREUS","ARGOS  /  DUO","WESPE","WESPE  /  DUO","DONNER","KOMET","ADLER  /  CHROME","AUREUS  /  DUO","ADLER  /  DUO","KOBALT","NOVA","KURIER","TITAN","ZYKLON","DORN"]
+const MODEL=[0,5,0,2,2,3,4,6,5,6,7,8,10,11,12,10]
+const CADENCE=[.165,.34,.096,.073,.052,.145,.106,.435,.21,.269,.64,1.08,.395,.082,.026,.81]
+const POWER=[1.54,3.41,1.35,.93,.84,8.4,2.1,5.25,2.58,4.27,6.6,1.,10.,5.1,2.41,5.25]
+const CAP=[16,8,32,36,64,2,30,6,16,12,7,3,5,200,600,1]
+const KICK=[.67,1.22,.66,.37,.45,3.25,.59,1.64,1.19,1.31,2.65,.47,1.85,1.34,0.,1.95]
 const NOVA=11
 const KURIER=12
 const TITAN=13
 const ZYKLON=14
+const DORN=15
 const FUSE=1.65
 const SLOTS=[0,3,1,7,6,5,10,KURIER,TITAN,ZYKLON]
 const PAIRS={0:2,3:4,1:8,7:9}
-const DIGIT=[1,3,1,2,2,6,5,4,3,4,7,"G",8,9,0]
+const DIGIT=[1,3,1,2,2,6,5,4,3,4,7,"G",8,9,0,"B"]
 # Indexed by visual model, including the two unassigned model IDs.
 const SOUND=["argos","","wespe","donner","komet","aureus","adler","storm","nova","","kurier","titan","zyklon"]
 var cooking=false
@@ -40,7 +41,8 @@ var shake_life=0.
 var shake_span=1.
 var back_pressure=0.
 var vibration_phase=0.
-var reload_duration=1.04
+const ADLER_RELOAD=1.04
+var reload_duration=ADLER_RELOAD
 var plume=preload("res://src/plume.gd").new()
 var action=preload("res://src/prop_motion.gd").new()
 var throw_delay=0.
@@ -85,11 +87,11 @@ var reload_time=0.
 var swap=0.
 var shots=0
 var ammo=CAP.duplicate()
-var lift_key=false
+var field_pressed=false
+var field_down=false
 var queued_jump=false
 var jump_buffer=.0
 var vault=preload("res://src/vault.gd").new()
-var queued_dive=false
 var queued_slide=false
 var queued_fire=false
 var hit_time=0.
@@ -197,12 +199,14 @@ func switch_to(slot):
 			preload("res://src/view_materials.gd").dress(mesh)
 			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var piece=model.find_child("Shroud",true,false)
+		if equip==DORN: preload("res://src/stakes.gd").dress(model)
 		var glint=MeshInstance3D.new()
 		glint.mesh=QuadMesh.new()
 		var flare=ShaderMaterial.new()
 		flare.shader=preload("res://shaders/flare.gdshader")
 		glint.material_override=flare
 		glint.position=EXITS[MODEL[equip]]
+		if equip==DORN: glint.position.y=preload("res://src/stakes.gd").REST.y
 		var mount=piece
 		if MODEL[equip]==12: mount=model.find_child("Rotor",true,false)
 		glint.layers=8
@@ -218,14 +222,16 @@ func switch_to(slot):
 	swap=.26
 	reload_time=0.
 	cooldown=.2
+	if equip==DORN and ammo[DORN]==0: refill()
 	if game.state=="live": game.sound.play("handle",-10)
 
 func key(keycode):
 	match keycode:
 		KEY_SPACE: queued_jump=true
-		KEY_C: queued_slide=true
-		KEY_X,KEY_ALT: queued_dive=true
-		KEY_F: lift_key=true
+		KEY_ALT: queued_slide=true
+		KEY_F: field_pressed=true
+		KEY_B:
+			if equip!=DORN: switch_to(DORN)
 		KEY_R: refill()
 		KEY_T:
 			torch.visible = not torch.visible
@@ -238,7 +244,7 @@ func key(keycode):
 
 func refill():
 	if not cooking and windup<=0. and reload_time<=0 and ammo[equip]<CAP[equip]:
-		reload_duration=.92 if equip==5 else 1.18 if equip==KURIER else 1.04
+		reload_duration=.92 if equip==5 else 1.18 if equip==KURIER else 2.*ADLER_RELOAD if equip==DORN else ADLER_RELOAD
 		reload_time=reload_duration
 		game.sound.play("handle",-7,.88)
 
@@ -263,7 +269,15 @@ func step(dt):
 	# traversal, throwing motion and recovery keep simulation time.
 	var acting=real*HASTE if slow else dt
 	body_time+=dt
-	var holding=(down(KEY_Y) or force_field) and not cooking and windup<=0.
+	# Decide once per press. Holding the call button cannot spend the field,
+	# and a third kill during a rejected hold cannot arm it unexpectedly.
+	var catch_down=down(KEY_F)
+	if field_pressed or (catch_down and not field_down):
+		if game.can_call_lift(): game.call_lift()
+		elif not cooking and windup<=0.: game.field.arm()
+	field_down=catch_down
+	field_pressed=false
+	var holding=((catch_down and game.field.armed) or force_field) and not cooking and windup<=0.
 	var pressed_mouse=Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if not pressed_mouse: mouse_latched=false
 	if cooking:
@@ -302,7 +316,7 @@ func step(dt):
 	if focus<=.1: locked=true
 	if focus>18: locked=false
 	dive_focus=maxf(.0,dive_focus-real)
-	var want=holding or ((down(KEY_V) or dive_focus>0. or always_on) and not locked)
+	var want=holding or ((down(KEY_CTRL) or dive_focus>0. or always_on) and not locked)
 	if slow!=want:
 		slow=want
 		if game.field.active: pass
@@ -324,7 +338,9 @@ func step(dt):
 	last_ground=.085 if grounded else max(0.,last_ground-move_dt)
 	lean=move_toward(lean,float(down(KEY_E))-float(down(KEY_Q)),dt*6.6)
 	aim=move_toward(aim,float(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and reload_time<=0 and not holding and not cooking),real*7.9)
-	if queued_dive and not vault.active and dash<=0. and last_ground>0. and dive_recovery<=0.:
+	if queued_jump and slow and not vault.active and dash<=0. and last_ground>0. and dive_recovery<=0.:
+		queued_jump=false
+		jump_buffer=0.
 		dash_dir=wish if moving else -look_basis.z
 		dash=.64
 		dive_focus=.53
@@ -337,7 +353,6 @@ func step(dt):
 		dash_dir=wish
 		game.sound.at("shard",position,-13,.45)
 		game.stat("slide")
-	queued_dive=false
 	queued_slide=false
 	wall=0.
 	if grounded: wall_time=0.
@@ -423,9 +438,6 @@ func step(dt):
 	if position.y< -2.35 or abs(position.x)>10.25 or abs(position.z)>20.65:
 		game.finish(false,"END_ABYSS")
 		return
-	if lift_key:
-		game.call_lift()
-		lift_key=false
 	camera_step(dt,acting)
 	if not holding and game.field.active: game.field.switch(false)
 	if windup>0.:
@@ -504,7 +516,7 @@ func camera_step(dt,handling=-1.):
 		var r=hand.kick
 		var weight=float(MODEL[equip] in [2,3,4,7,10,11,12])
 		var progress=1.-reload_time/reload_duration
-		var motion=sin(PI*progress) if reload_time>0. and equip not in [5,KURIER] else 0.
+		var motion=sin(PI*progress) if reload_time>0. and equip not in [5,KURIER,DORN] else 0.
 		var pos=Vector3((.212+weight*.012)*s,-.184-weight*.024,-.389+weight*.064)
 		# Only the largest foreground silhouettes need more space. Blend back
 		# to the common close view below without changing the lens or the art.
@@ -534,7 +546,7 @@ func camera_step(dt,handling=-1.):
 			if s<0.: aligned=Vector3(-.278,-.199+r*.034,-.41)
 			pos=pos.lerp(aligned,sight)
 			rot=rot.lerp(Vector3(.047*r,0.,-.017*r) if s>0. else Vector3(.057+r*.132,-.13,.14),sight)
-		if equip in [5,KURIER]:
+		if equip in [5,KURIER,DORN]:
 			var show_reload=smoothstep(.04,.31,progress)*(1.-smoothstep(.72,1.,progress))
 			pos+=Vector3(-.135,.038,.018)*show_reload
 			rot+=Vector3(-.24,.32,-.16 if equip==5 else .21)*show_reload
@@ -554,7 +566,7 @@ func camera_step(dt,handling=-1.):
 			var cycle_z=-.083*(smoothstep(.085,.259,travel)-smoothstep(.297,.518,travel))
 			hand.slider.position.z=cycle_z
 			hand.support.position.z=cycle_z
-		if equip not in [5,KURIER]: hand.part.position.z=-r*.043
+		if equip not in [5,KURIER,DORN]: hand.part.position.z=-r*.043
 	update_flash()
 
 func update_flash():
@@ -623,7 +635,7 @@ func fire():
 	var level=1.5 if equip in [5,7,9,10,KURIER] else (.1 if equip==TITAN else -1.25)
 	game.sound.foreground_sound(sound_id,level,.86 if slow else 1.)
 	var eye=view.global_position
-	var origin=game.field.visible_start(eye,hand.light.global_position) if slow else eye
+	var origin=game.field.visible_start(eye,hand.light.global_position) if slow or equip==DORN else eye
 	var multi=equip in [5,10]
 	for i in (10 if multi else 1):
 		var spread=(.089 if multi else .013)*(1.-aim*.68)
@@ -634,8 +646,9 @@ func fire():
 		if equip in [1,8]: style="gold"
 		if equip==KURIER: style="deep"
 		if equip==TITAN: style="heavy"
+		if equip==DORN: style="stake"
 		var start=origin
-		if slow:
+		if slow or equip==DORN:
 			var point=game.field.first_point(eye,eye+dir*game.field.RANGE)
 			var depth=eye.distance_to(point)
 			# Shorten a clipped viewmodel's path before a close surface.
@@ -643,7 +656,7 @@ func fire():
 				start=eye+dir*(depth*.65)
 			if depth>.0001: dir=start.direction_to(point)
 		game.field.launch(start,dir,POWER[equip],false,0.,multi,style,i<5,i==0)
-	if equip!=5: game.effects.chunk(view.global_transform*Vector3(.34*hand.side,-.09,-.42),view.global_basis*Vector3(2.4*hand.side,2.2,.97),Vector3(.019,.019,.052),"gold",6.)
+	if equip not in [5,DORN]: game.effects.chunk(view.global_transform*Vector3(.34*hand.side,-.09,-.42),view.global_basis*Vector3(2.4*hand.side,2.2,.97),Vector3(.019,.019,.052),"gold",6.)
 	if ammo[equip]<=0:
 		if equip==KURIER: game.sound.play("ring_out",-.25,1.)
 		refill()

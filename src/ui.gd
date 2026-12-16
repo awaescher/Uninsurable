@@ -25,6 +25,7 @@ var listening=KEY_NONE
 var bind_note=""
 
 func digit(slot):
+	if slot==game.PLAYER.DORN: return game.bindings.name_for(KEY_B)
 	if slot==game.PLAYER.NOVA: return game.bindings.name_for(KEY_G)
 	return str(game.PLAYER.DIGIT[slot])
 
@@ -151,7 +152,7 @@ func home():
 		word(tr(g.MODES[i]),x+80,326,20,AMBER if active else PAPER,heavy,.5,151)
 		line(x,346,x+161,346,AMBER if active else LINE,3. if active else 1.)
 	var intro=[
-		[tr("INTRO_LIFT")%g.bindings.name_for(KEY_F),tr("INTRO_WAIT")],
+		[tr("INTRO_LIFT"),tr("INTRO_WAIT")],
 		[tr("INTRO_WAVE")%g.bindings.name_for(KEY_N),tr("INTRO_RESET")%g.bindings.name_for(KEY_BACKSPACE)],
 		[tr("INTRO_SURVIVE"),tr("INTRO_TORCH")%g.bindings.name_for(KEY_T)]][g.mode]
 	for i in 2: word(intro[i],88,386+i*26,19,Color("cee1dc"),regular,0,486)
@@ -233,7 +234,9 @@ func controls():
 			var over=target(x,y-30,width,49,"bind"+str(id))
 			if over or listening==id: box(x,y-30,width,48,Color("98b5ad1a"))
 			word(tr("BIND_PRESS") if listening==id else game.bindings.name_for(id),x+12,y,18,AMBER,mono,0,190)
-			word(tr(game.bindings.ACTIONS[id]),x+211,y,19,PAPER)
+			var label=tr(game.bindings.ACTIONS[id])
+			if id==KEY_SPACE: label+="   /   "+tr("ACT_DIVE")+" (+"+game.bindings.name_for(KEY_CTRL)+")"
+			word(label,x+211,y,19,PAPER,heavy,0,width-218)
 		else:
 			var fixed=[[tr("BIND_MOUSE"),tr("BIND_FIRE")],[tr("BIND_WHEEL"),tr("BIND_SWAP")],["ESC / F3 / F11",tr("BIND_FIXED")]][i-ids.size()]
 			word(fixed[0],x+12,y,17,FADE,mono)
@@ -292,17 +295,21 @@ func live():
 	if g.mode==0:
 		if g.opened: title=tr("HUD_ENTER")
 		elif g.called: title=tr("HUD_WAIT")+"   %04.1f s"%g.lift_time
-		elif p.position.distance_to(Vector3(0,0,-18.5))<3.75: title="[%s]   "%g.bindings.name_for(KEY_F)+tr("ACT_LIFT").to_upper()
 	box(44,40,299,71,PLATE)
 	box(44,40,3,71,AMBER)
 	word(title,61,69,18,PAPER,heavy,0,271)
 	word(tr("HUD_ACTIVE")%[g.wave,g.enemies.size()],62,95,14,FADE,mono)
 	if g.mode==0 and not g.called:
-		var goal=Vector3(0,3.54,-18.8)
+		var goal=Vector3(0,1.52 if g.can_call_lift() else 3.54,-18.8)
 		if not g.camera.is_position_behind(goal):
 			var raw=g.camera.unproject_position(goal)
 			var pos=(raw-shift)/viewport_scale
-			if pos.distance_to(c)>42:
+			if g.can_call_lift():
+				pos.x=clampf(pos.x,184,w-184)
+				pos.y=clampf(pos.y+76,154,680)
+				box(pos.x-156,pos.y-29,312,44,PLATE)
+				word("[%s]   "%g.bindings.name_for(KEY_F)+tr("ACT_LIFT").to_upper(),pos.x,pos.y,18,AMBER,heavy,.5,294)
+			elif pos.distance_to(c)>42:
 				pos.x=clamp(pos.x,50,w-50)
 				pos.y=clamp(pos.y,114,731)
 				draw_polyline(PackedVector2Array([pos+Vector2(-7,-3),pos+Vector2(0,4),pos+Vector2(7,-3)]),AMBER,2.,true)
@@ -350,8 +357,14 @@ func live():
 	elif p.slow:
 		word(tr("HUD_SLOW"),c.x,714,16,GREEN,mono,.5)
 		draw_arc(c,33,-PI*.5,TAU*p.focus*.01-PI*.5,67,GREEN,1.5,true)
-	if not g.field.active and not p.slow:
-		word("[%s]   %s    [%s]   %s"%[g.bindings.name_for(KEY_Y),tr("HUD_FREEZE"),g.bindings.name_for(KEY_P),tr("HUD_PHOTO")],63,738,15,GREEN,mono)
+	if not g.field.active:
+		var hint_photo="[%s]   %s"%[g.bindings.name_for(KEY_P),tr("HUD_PHOTO")]
+		var charge=g.field.charge
+		if not g.can_call_lift():
+			var verb=tr("HUD_FREEZE")
+			if charge==g.field.REQUIRED: verb+="  /  "+tr("HUD_HOLD")
+			hint_photo="[%s]   %s  %d/%d      "%[g.bindings.name_for(KEY_F),verb,charge,g.field.REQUIRED]+hint_photo
+		word(hint_photo,63,738,15,GREEN if charge==g.field.REQUIRED else PAPER,mono,0,510)
 	if g.show_fps:
 		box(44,125,305,39,PLATE)
 		word("%03d FPS   %d %%   %s"%[Engine.get_frames_per_second(),roundi(100*g.SCALES[g.effective]),tr(g.QUALITIES[g.quality])],60,152,16,GREEN,mono,0,279)

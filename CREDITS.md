@@ -8,6 +8,8 @@ The logo, floor plan, screenshots and animation are project work. The pictures i
 
 ## Architecture, characters and sound design
 
+DORN reuses the project’s original KURIER pose and housing in `art/arc10.glb` with an original animated steel bolt and rails in `src/stakes.gd` and `src/prop_motion.gd`. The wave geometry in `src/shockwave.gd` is also generated in-game. Version 0.9.35 refreshes the UI subset from the same Noto source credited above.
+
 The levels, props, rigs and motion are built in the project. The references for the lobby, the glass offices, the baths and the conservatory were supplied by the creator. They informed the lighting and proportions. The reference footage, other games' models and motion clips are excluded. The lobby lighting also draws on [the ASC cinematography article](https://theasc.com/article/flashback-the-matrix-cinematography/). Procedural poses draw on [the GDC talk on IK rigs](https://gdcvault.com/play/1022984/IK-Rig-Procedural-Pose).
 
 * Lobby and Atrium use custom architecture, lighting, glass, structural damage, metalwork, hanging fixtures, and generated impact and dust shaders. The library's oak grain uses filtered channels from `art/mineral.png`. The library, club and greenhouse are generated in `src/archive.gd`, `neon.gd`, `eden.gd`, `conservatory.gd`, `garden_paths.gd` and `venue.gd`. The teak and linen shaders also use stretched mineral and Concrete Wall 006 textures.
