@@ -25,12 +25,13 @@ class Batch:
 		visual.hide()
 		write(i)
 		node.multimesh.visible_instance_count=visuals.size()
-		if not body.sleeping: moving[visual]=i
+		if not body.sleeping and not body.freeze: moving[visual]=i
 		body.sleeping_state_changed.connect(sleep_changed.bind(body,visual))
+		body.rest_changed.connect(sleep_changed.bind(body,visual))
 		body.tree_exiting.connect(remove.bind(visual),CONNECT_ONE_SHOT)
 
 	func sleep_changed(body,visual):
-		if body.sleeping:
+		if body.sleeping or body.freeze:
 			write(slots[visual])
 			moving.erase(visual)
 		else: moving[visual]=slots[visual]

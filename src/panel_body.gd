@@ -35,6 +35,8 @@ func _integrate_forces(state:PhysicsDirectBodyState3D):
 		var n:=state.get_contact_local_normal(i)
 		var vel:Vector3=previous_v+previous_w.cross(p-center)
 		var closing:=-(vel-state.get_contact_collider_velocity_at_position(i)).dot(n)
+		if closing>1.2 and other is RigidBody3D and other.freeze and other.has_method("wake"):
+			other.call_deferred("wake")
 		var response:=state.get_contact_impulse(i).length()/mass
 		var speed:=maxf(closing,response)
 		if speed>strongest:

@@ -129,9 +129,11 @@ func language_key(key):
 
 func brand():
 	emblem(102,77,16,PAPER)
-	word("v"+str(ProjectSettings.get_setting("application/config/version","dev")),575,83,15,FADE,mono,1)
+	var build=tr("UI_BUILD_GODOT")%ProjectSettings.get_setting("application/config/version","dev")
+	var build_width=mono.get_string_size(build,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+	word(build,575,83,15,FADE,mono,1)
 	var place=["AURELIA   /   "+tr("MAP_LOBBY")+" 01","AURELIA   /   "+tr("MAP_ATRIUM")+" 09","THERMA   /   "+tr("MAP_SPA")+" 03","FOLIO   /   "+tr("MAP_OFFICE")+" 12","EDEN   /   "+tr("MAP_GREENHOUSE"),tr("MAP_ARCHIVE")+"   /   "+tr("MAP_LIBRARY"),"NEON   /   "+tr("MAP_CLUB")][game.layout]
-	word(place,139,83,15,FADE,mono,0,350)
+	word(place,139,83,15,FADE,mono,0,575-build_width-20-139)
 	line(85,116,576,116)
 	word(String(ProjectSettings.get_setting("application/config/name")).to_upper(),82,219,96,PAPER,display,0,509)
 	language_button(screen_size.x-318,51)

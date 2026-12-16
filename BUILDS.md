@@ -1,5 +1,34 @@
 # Uninsurable · Build log
 
+## 0.9.26 · Engine name in the main menu
+
+### New
+
+The main menu now shows Godot or Unreal Engine beside the game version. Long location names fit the remaining space in the header.
+
+### Try it
+
+Open the main menu in each edition and look above the title. Switch to Archive and change the language to French to check the longer location name.
+
+### Verification and limits
+
+Windows checks cover the menu, all ten language catalogs and the seven locations. The Unreal package uses its own label when the shared interface is staged. No changes to gameplay or graphics settings. Linux and macOS remain untested.
+
+## 0.9.25 · Settled rubble after a collapse
+
+### New
+
+Both editions keep resting debris in the scene with its original mesh and collision shape. After a sustained low-motion contact on a support, a piece can stop participating in the dynamic solver. Debris reacts again when its support changes or disappears, when a moving piece strikes it or when a nearby blast moves it. The debris budget, graphics defaults and 90 Hz physics target are unchanged.
+
+### Try it
+
+In Lobby, watch the debris after several columns fall. Inspect a settled pile in photo mode, then break the floor under it. Pieces above the opening should fall again. For a demanding ultrawide display, the existing High quality, Auto 3D resolution and Standard indirect lighting options can reduce GPU work at the cost of visual detail.
+
+### Verification and limits
+
+- The Windows stress test staged three groups of four column failures during successive encounters. Both runs reached 458 broken sections at 7680 × 2160. The number of individual fragments and the order in which they settle can vary. The shared simulation processed the aftermath faster on the test PC. Brief drops below 10 FPS remain possible during the collapse.
+- The new support fixture checks colliders, stacked pieces, renewed motion and floor loss. In Unreal the renderer can repeat the last simulation state. Native Ultra remained GPU-limited on the RTX 4090 at this resolution even before destruction. No Linux or macOS run is included.
+
 ## 0.9.24 · Less work as debris settles
 
 ### New

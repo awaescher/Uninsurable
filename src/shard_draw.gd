@@ -64,7 +64,7 @@ func update_pose(i:int,visual:MeshInstance3D):
 	dirty=true
 
 func wake(i,body,visual):
-	if body.sleeping:
+	if body.sleeping or body.freeze:
 		update_pose(i,visual)
 		active.erase(i)
 	else:
@@ -115,8 +115,9 @@ func build(fx,material,queue,core):
 		palette.set_pixel(3,i,vector(visual.scale,1.))
 		palette.set_pixel(4,i,vector(pair[1],1.))
 		update_pose(i,visual)
-		if not body.sleeping: active[i]=visual
+		if not body.sleeping and not body.freeze: active[i]=visual
 		body.sleeping_state_changed.connect(wake.bind(i,body,visual))
+		body.rest_changed.connect(wake.bind(i,body,visual))
 		body.tree_exiting.connect(remove.bind(i,page),CONNECT_ONE_SHOT)
 		mesh.layers=visual.layers
 		visual.hide()

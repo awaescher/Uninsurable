@@ -41,6 +41,7 @@ def adapt(project):
         ('if not tester:\n\t\tvar warm=', 'if not tester and not Uplink.active:\n\t\tvar warm=')])
     ui = src / "ui.gd"
     replace(ui, [
+        ('tr("UI_BUILD_GODOT")', 'tr("UI_BUILD_UNREAL")'),
         ("func _draw():", "func emit_hud():"),
         ("viewport_scale=min(size.x/1440.,size.y/900.)", "viewport_scale=1."),
         ("screen_size=Vector2(size.x/viewport_scale,900)", "screen_size=Vector2(1600,900)"),

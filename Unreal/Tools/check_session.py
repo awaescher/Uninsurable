@@ -90,11 +90,14 @@ def check(base=ROOT / "Unreal/Content/Simulation", command=None):
                             assert advance("H\n", 3)[:2] == (2, "menu")
                             print("Therma impact, frozen wave field and resume passed")
                     with (ROOT / "i18n/game.csv").open(encoding="utf-8") as file:
-                        translations = next(row[1:] for row in csv.reader(file) if row[0]=="UI_START")
-                    for i, label in enumerate(translations, 1):
+                        labels = {row[0]: row[1:] for row in csv.reader(file) if row and row[0] in ("UI_START", "UI_BUILD_UNREAL")}
+                    version = (ROOT / "VERSION").read_text().strip()
+                    for i, label in enumerate(labels["UI_START"], 1):
                         click(1360, 76)
                         click(220, 220 + i*59)
                         assert label.encode() in payload, label
+                        build = labels["UI_BUILD_UNREAL"][i-1] % version
+                        assert build.encode() in payload, build
                     print("All localized start buttons appeared after mouse selection")
                     assert click(330, 688)[1] == "live"
                     advance(count=4)
