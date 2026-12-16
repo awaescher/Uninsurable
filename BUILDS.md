@@ -1,5 +1,11 @@
 # Uninsurable · Build log
 
+## 0.9.29 · Mouse input through Unreal Slate
+
+Unreal takes menu clicks from the viewport at the instant of the event. The pointer and HUD use the same centered layout at 16∶9 and 32∶9. Sparse changes to rubble groups now keep existing Unreal instance transforms. The standalone Godot game and both graphics presets are unchanged.
+
+Try Options, Back, both map arrows and Start with the mouse. Press Escape and click Resume. Windows checks cover Slate hit testing, clicks after a stale hover, all seven rooms, destruction, photo mode and the ten menu languages. Paired geometry tests reproduced the same 238 scene states with 13.5% fewer geometry bytes. Heavy collapses still limit fresh scene updates. The wide menu remains GPU-bound, particularly in Lumen reflections and shadow denoising. Automated pointer tests use the game window offscreen. Physical mouse input, macOS and Linux were not tested.
+
 ## 0.9.28 · Clean shutdown after a collapse
 
 Late wake notifications no longer update released trim or stone draw slots in Godot. This keeps the automatic menu settings and both engine labels from the preceding builds.
