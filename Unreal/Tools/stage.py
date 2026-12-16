@@ -65,7 +65,8 @@ def adapt(project):
                      "func capture():\n\twriting=true\n\tUplink.photo=true\n\n" +
                      text[text.index("func _process(dt):"):])
 
-def binary(out):
+def binary(out, target):
+    """Use the host to locate Godot, and the target to select its template."""
     version = subprocess.check_output([export.GODOT, "--version"], text=True).strip().split(".official")[0]
     if sys.platform == "darwin":
         data = Path.home() / "Library/Application Support/Godot"
@@ -74,42 +75,47 @@ def binary(out):
     else:
         data = Path(os.environ.get("XDG_DATA_HOME", Path.home()/".local/share")) / "godot"
     templates = Path(os.environ.get("GODOT_TEMPLATES", data / "export_templates" / version))
-    if sys.platform == "darwin":
+    if target == "Mac":
         with zipfile.ZipFile(templates / "macos.zip") as archive:
             with archive.open("macos_template.app/Contents/MacOS/godot_macos_release.universal") as fp:
                 (out / "Simulation").write_bytes(fp.read())
         (out / "Simulation").chmod(0o755)
         subprocess.run(["codesign", "--force", "--sign", "-", out / "Simulation"], check=True)
-        return "Mac"
-    if sys.platform == "win32":
+    elif target == "Windows":
         shutil.copyfile(templates / "windows_release_x86_64.exe", out / "Simulation.exe")
-        return "Windows"
-    shutil.copyfile(templates / "linux_release.x86_64", out / "Simulation")
-    (out / "Simulation").chmod(0o755)
-    return "Linux"
+    elif target == "Linux":
+        shutil.copyfile(templates / "linux_release.x86_64", out / "Simulation")
+        (out / "Simulation").chmod(0o755)
+    else:
+        raise ValueError(f"Unknown simulation target {target}")
 
 
-def main():
+def stage_targets(targets):
+    """Import the common project once and keep each target in its own directory."""
     os.chdir(ROOT)
-    out = UE / "Content/Simulation"
-    out.mkdir(parents=True, exist_ok=True)
     (ROOT / "builds").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="simulation-", dir=ROOT / "builds") as tmp:
-        stage = Path(tmp)
-        project = stage / "project"
-        export.copy_resources(project, export.build_version())
+        project = Path(tmp) / "project"
+        version = export.build_version()
+        export.copy_resources(project, version)
         adapt(project)
-        preset = binary(stage)
         export.godot(project, "--import")
-        export.godot(project, "--export-pack", preset, stage / "Simulation.pck")
-        export.godot(project, "--main-pack", stage / "Simulation.pck", "--script", ROOT / "tests/verify.gd", "--",
-                     export.sha(ROOT / "CREDITS.md"), export.build_version(), require="credits_equal=true")
-        shutil.copyfile(ROOT / "i18n/UninsurableUI.otf", stage / "UninsurableUI.otf")
-        for path in stage.iterdir():
-            if path.is_file():
-                os.replace(path, out / path.name)
-    print("Staged", out)
+        for preset, out in targets.items():
+            dest = Path(tmp) / preset
+            dest.mkdir()
+            binary(dest, preset)
+            pack = dest / "Simulation.pck"
+            export.godot(project, "--export-pack", preset, pack)
+            export.godot(project, "--main-pack", pack, "--script", ROOT / "tests/verify.gd", "--",
+                         export.sha(ROOT / "CREDITS.md"), version, require="credits_equal=true")
+            shutil.copyfile(ROOT / "i18n/UninsurableUI.otf", dest / "UninsurableUI.otf")
+            out.mkdir(parents=True, exist_ok=True)
+            for path in dest.iterdir():
+                if path.is_file():
+                    os.replace(path, out / path.name)
+            print("Staged", preset, out)
 
 
 if __name__ == "__main__":
-    main()
+    target = {"darwin": "Mac", "win32": "Windows", "linux": "Linux"}[sys.platform]
+    stage_targets({target: UE / "Content/Simulation"})

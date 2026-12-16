@@ -273,7 +273,7 @@ func peel(t,n,panel,face):
 	tile.touched.connect(tile_touch)
 	tile.continuous_cd=true
 	tile.max_contacts_reported=6
-	tile.contact_monitor=true
+	# Direct state contacts drive panel impacts. No overlap signals are consumed.
 	tile.fractured.connect(shatter)
 	keep_fragment(tile)
 	game.sound.at("release",t.origin,-1.,.96)
@@ -792,10 +792,15 @@ func tick(dt):
 func render_flakes():
 	trim_draw.sync()
 	shard_draw.sync(self)
-	var dt=flake_step
+	var dt:float=flake_step
 	if dt<=0.: return
 	flake_step=0.
-	var counts={}
+	if flakes.is_empty():
+		# The final nonempty pass already hid every batch. Keep processing
+		# pending pile collision and detail work after the last chip lands.
+		deposits.update_surfaces(game.hall,dt)
+		return
+	var counts:Dictionary[String,int]={}
 	# All transforms are rewritten this frame. Size each material buffer
 	# once before filling it, never download the old GPU buffer mid-flight.
 	if flakes.size()>LIMIT:
@@ -809,18 +814,19 @@ func render_flakes():
 			batch.instance_count=nearest_po2(required)
 		counts[k]=0
 	var shrink=false
-	var spin_axis=Vector3(1,.4,.7).normalized()
-	var gravity=dt*6.35
+	var spin_axis:=Vector3(1,.4,.7).normalized()
+	var gravity:=dt*6.35
 	var hall=game.hall
-	var keep=game.keep_traces
+	var spa=hall.spa
+	var keep:bool=game.keep_traces
 	for i in range(flakes.size()-1,-1,-1):
 		var a:Array=flakes[i]
 		var point:Vector3=a[0]
 		var velocity:Vector3=a[1]
 		var extent:Vector3=a[3]
 		var k:String=a[4]
-		var rock=k=="pale" or k=="dark"
-		var solid=rock or (keep and (k=="gold" or k=="ice" or k=="red"))
+		var rock:=k=="pale" or k=="dark"
+		var solid:=rock or (keep and (k=="gold" or k=="ice" or k=="red"))
 		var slot:int=counts[k]
 		a[5]-=dt
 		if point.y< -3. or (not solid and (a[5]<=0. or slot>=LIMIT)):
@@ -833,11 +839,11 @@ func render_flakes():
 			point+=velocity*dt
 			velocity.y-=gravity
 			spin=spin.rotated(spin_axis,dt*a[6])
-			var top=extent.y*.45
-			if hall.spa and hall.spa.water.wet(hall,point):
+			var top:=extent.y*.45
+			if spa and spa.water.wet(hall,point):
 				if rock and point.y<=-.026 and point.y-velocity.y*dt>-.026:
-					hall.spa.water.impact(hall,point,clampf(extent.length()*2.9,.2,.79),"debris")
-				top-=hall.spa.BASIN
+					spa.water.impact(hall,point,clampf(extent.length()*2.9,.2,.79),"debris")
+				top-=spa.BASIN
 			if solid and point.y<1.6 and velocity.y<0.: top+=deposits.level(point)
 			if point.y<top and velocity.y<0. and hall.floor_below(point)>=0:
 				point.y=top

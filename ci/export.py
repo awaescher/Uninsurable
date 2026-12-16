@@ -23,7 +23,8 @@ PLATFORMS = {
     "Linux ARM": ("Linux-arm64", "Uninsurable.arm64"),
     "Windows ARM": ("Windows-arm64", "Uninsurable.exe"),
 }
-DOCUMENTS = ["README.md", "CREDITS.md", "BUILDS.md", "docs/floor-plan.svg", "i18n/OFL.txt"]
+DOCUMENTS = ["README.md", "CREDITS.md", "BUILDS.md", "docs/floor-plan.svg", "i18n/OFL.txt",
+             "docs/licenses/Godot-LICENSE.txt", "docs/licenses/Godot-COPYRIGHT.txt"]
 
 
 def sha(path):
@@ -120,7 +121,7 @@ def package(folder, dest, version):
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(name, out)
     (folder / "VERSION").write_text(version + "\n")
-    output = dest / f"Uninsurable-{version}-{folder.name}.zip"
+    output = dest / f"Uninsurable-{version}-Godot-{folder.name}.zip"
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         for path in sorted(folder.rglob("*")):
             if path.is_file():
@@ -133,6 +134,7 @@ def package(folder, dest, version):
                 if not item.external_attr >> 16 & stat.S_IXUSR:
                     raise ValueError(f"Missing executable bit in {output}")
     print("Verified", output.name)
+    return output
 
 
 def main():
@@ -152,9 +154,8 @@ def main():
         files = []
         for preset in PLATFORMS:
             folder = export(project, stage, preset, version)
-            package(folder, dest, version)
-            files.append(dest / f"Uninsurable-{version}-{folder.name}.zip")
-        (dest / "SHA256SUMS.txt").write_text("".join(f"{sha(f)}  {f.name}\n" for f in files))
+            files.append(package(folder, dest, version))
+        (dest / "Godot-SHA256SUMS.txt").write_text("".join(f"{sha(f)}  {f.name}\n" for f in files))
     print("Build verified:", dest)
 
 

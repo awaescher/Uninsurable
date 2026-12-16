@@ -56,7 +56,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Uninsurable-${{ steps.version.outputs.version }}
+          name: Uninsurable-${{ steps.version.outputs.version }}-Godot
           path: dist/${{ steps.version.outputs.version }}/
           compression-level: 0
           if-no-files-found: error
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: Uninsurable-${{ needs.build.outputs.version }}
+          name: Uninsurable-${{ needs.build.outputs.version }}-Godot
           path: dist
       - name: Verify and publish release on this exact commit
         working-directory: dist
@@ -80,10 +80,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          sha256sum --check SHA256SUMS.txt
-          shopt -s nullglob
-          packages=(Uninsurable-"$VERSION"-*.zip)
-          test "${#packages[@]}" -eq 5
+          packages=(Uninsurable-"$VERSION"-Godot-{Linux-arm64,Linux-x64,Windows-arm64,Windows-x64,macOS-universal}.zip)
+          sha256sum --check --strict Godot-SHA256SUMS.txt
+          diff -u <(printf '%s\n' "${packages[@]}" | sort) <(awk '{print $2}' Godot-SHA256SUMS.txt | sort)
           tag="v$VERSION"
           if sha=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha 2>/dev/null); then
             test "$sha" = "$GITHUB_SHA" || { echo "Tag already belongs to a different commit."; exit 1; }
@@ -93,9 +92,9 @@ jobs:
               echo "Release $tag is already published."
               exit 0
             fi
-            gh release upload "$tag" "${packages[@]}" SHA256SUMS.txt --clobber
+            gh release upload "$tag" "${packages[@]}" Godot-SHA256SUMS.txt --clobber
             gh release edit "$tag" --target "$GITHUB_SHA" --notes-file release-notes.md --draft=false
           else
             gh release create "$tag" --target "$GITHUB_SHA" --title "Uninsurable $tag" \
-              --notes-file release-notes.md "${packages[@]}" SHA256SUMS.txt
+              --notes-file release-notes.md "${packages[@]}" Godot-SHA256SUMS.txt
           fi

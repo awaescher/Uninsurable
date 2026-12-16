@@ -112,7 +112,7 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		# Opaque architecture shares inexpensive box casters across materials.
 		# The visible meshes have shadow casting off whenever a proxy exists.
 		if node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: flags|=64
-		var parts:Dictionary=instances.get(source_id,{})
+		var parts:Dictionary=instances[source_id] if instances.has(source_id) else {}
 		var keep={}
 		for i in mesh.get_surface_count():
 			var mat:Material=node.material_override
@@ -123,6 +123,7 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 				continue
 			write_surface(buf,used,parts,keep,node,mesh,i,mat,flags,node.global_transform,batch,count)
 		if not keep.is_empty(): visible[source_id]=keep
+		if parts.is_empty(): instances.erase(source_id)
 	for group in particles.batches.values():
 		if not group.count: continue
 		var source_id=group.get_instance_id()
@@ -177,8 +178,10 @@ func write_surface(buf:StreamPeerBuffer,used:Dictionary,parts:Dictionary,keep:Di
 		Surface.describe(buf,mesh,mat,tags.get(mat,""),flags,node)
 		write_transform(buf,state.world)
 		buf.put_u32(count)
-		for index in count:
-			write_transform(buf,batch.get_pose(index) if batch is RecordedBatch else batch.get_instance_transform(index))
+		if batch is RecordedBatch:
+			write_transforms(buf,batch.poses,count)
+		else:
+			for index in count: write_transform(buf,batch.get_instance_transform(index))
 	else:
 		if state.world!=world:
 			state.world=world
@@ -205,6 +208,24 @@ static func write_transform(buf:StreamPeerBuffer,t:Transform3D):
 	buf.put_float(t.origin.x)
 	buf.put_float(t.origin.y)
 	buf.put_float(t.origin.z)
+
+# Each full pose is four consecutive float3s in the little-endian desktop
+# protocol. Pack the visible prefix once instead of 12 calls per instance.
+static func write_transforms(buf:StreamPeerBuffer,poses:Array[Transform3D],count:int):
+	if count<4 or buf.big_endian or OS.has_feature("double"):
+		for i in count:
+			write_transform(buf,poses[i] if i<poses.size() else Transform3D.IDENTITY)
+		return
+	var columns:=PackedVector3Array()
+	columns.resize(count*4)
+	for i in count:
+		var t:=poses[i] if i<poses.size() else Transform3D.IDENTITY
+		var j:=4*i
+		columns[j]=t.basis.x
+		columns[j+1]=t.basis.y
+		columns[j+2]=t.basis.z
+		columns[j+3]=t.origin
+	buf.put_data(columns.to_byte_array())
 
 static func write_batch(buf:StreamPeerBuffer,state:Binding,batch:RecordedBatch):
 	var count=0
@@ -245,4 +266,4 @@ static func write_pose(buf:StreamPeerBuffer,state:Binding,node:MeshInstance3D,fu
 		buf.put_u8(5)
 		buf.put_u32(state.id)
 		buf.put_u32(state.palette.size())
-		for pose in state.palette: write_transform(buf,pose)
+		write_transforms(buf,state.palette,state.palette.size())

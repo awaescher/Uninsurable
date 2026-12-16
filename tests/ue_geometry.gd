@@ -114,7 +114,22 @@ func check_anchors():
 			check(value is Vector4 and anchors[binding.id]==Vector3(value.x,value.y,value.z),
 				"rest coordinates survive serialization in metres")
 
+func check_transform_bytes():
+	var matrices:Array[Transform3D]=[]
+	for i in 64:
+		var axes=Basis(Vector3(-.25*i,.41,0.),Vector3(0.,2.1,i*.14),Vector3(.1,-.35,1.))
+		matrices.append(Transform3D(axes,Vector3(24.-i,.01*i,-35.7)))
+	matrices[5]=Transform3D(Basis.from_scale(Vector3.ZERO),Vector3.ZERO)
+	for count in [0,1,3,4,5,37,64,68]:
+		var scalar=StreamPeerBuffer.new()
+		var packed=StreamPeerBuffer.new()
+		for i in count:
+			geometry.write_transform(scalar,matrices[i] if i<matrices.size() else Transform3D.IDENTITY)
+		geometry.write_transforms(packed,matrices,count)
+		check(scalar.data_array==packed.data_array,"UE transform bytes, count %d"%count)
+
 func stage():
+	check_transform_bytes()
 	game=load("res://scenes/atrium.tscn").instantiate()
 	root.add_child(game)
 	game.test_type="display"

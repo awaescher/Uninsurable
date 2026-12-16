@@ -8,17 +8,18 @@ import struct
 import subprocess
 import sys
 
-base = Path(__file__).resolve().parents[1] / "Content/Simulation"
-binary = base / ("Simulation.exe" if sys.platform == "win32" else "Simulation")
+ROOT = Path(__file__).resolve().parents[2]
 
 
-def check():
+def check(base=ROOT / "Unreal/Content/Simulation", command=None):
+    if command is None:
+        command = [base / ("Simulation.exe" if sys.platform == "win32" else "Simulation")]
     with socket.socket() as host:
         host.bind(("127.0.0.1", 0))
         host.settimeout(30)
         host.listen(1)
         nonce = secrets.token_hex(16)
-        with subprocess.Popen([binary, "--headless",
+        with subprocess.Popen([*command, "--headless",
                                "--max-fps", "90", "--", "--ue-review", "--link="+str(host.getsockname()[1]),
                                "--session="+nonce]) as sim:
             try:
@@ -88,7 +89,7 @@ def check():
                             key("Escape", 2, "pause")
                             assert advance("H\n", 3)[:2] == (2, "menu")
                             print("Therma impact, frozen wave field and resume passed")
-                    with (base.parents[2] / "i18n/game.csv").open(encoding="utf-8") as file:
+                    with (ROOT / "i18n/game.csv").open(encoding="utf-8") as file:
                         translations = next(row[1:] for row in csv.reader(file) if row[0]=="UI_START")
                     for i, label in enumerate(translations, 1):
                         click(1360, 76)

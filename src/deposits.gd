@@ -78,28 +78,29 @@ func faceted_stone(vertices:PackedVector3Array):
 	surface.index()
 	return surface.commit()
 
-func bucket(p):
+func bucket(p:Vector3)->Vector2i:
 	return Vector2i(floori(p.x*10.),floori(p.z*10.))
 
-func position_at(k):
+func position_at(k:Vector2i)->Vector3:
 	return Vector3((k.x+.5)*CELL,0.,(k.y+.5)*CELL)
 
-func level(p):
+func level(p:Vector3)->float:
 	return heights.get(bucket(p),0.)
 
-func downhill(hall,k):
+func downhill(hall,k:Vector2i)->Vector2i:
 	# A 10 cm bin cannot stand much higher than its neighbours. Let the
 	# next stone roll down the steepest exposed side, even across a joint.
 	for step in 18:
-		var high=heights.get(k,0.)
+		var high:float=heights.get(k,0.)
 		if high<.072: break
-		var candidate=k
-		var drop=.072
-		var offset=rng.randi_range(0,7)
+		var candidate:=k
+		var drop:=.072
+		var offset:=rng.randi_range(0,7)
 		for j in 8:
-			var i=(offset+j)%8
-			var other=k+NEIGHBORS[i]
-			var slope=(high-heights.get(other,0.))*(.7071 if i>=4 else 1.)
+			var i:=(offset+j)%8
+			var other:Vector2i=k+NEIGHBORS[i]
+			var neighbor:float=heights.get(other,0.)
+			var slope:=(high-neighbor)*(.7071 if i>=4 else 1.)
 			if slope>drop:
 				drop=slope
 				candidate=other
@@ -108,14 +109,14 @@ func downhill(hall,k):
 		if hall.floor_below(position_at(k))<0: break
 	return k
 
-func deposit(fx,p,basis,extent,key):
+func deposit(fx,p:Vector3,basis:Basis,extent:Vector3,key:String):
 	var hall=fx.game.hall
-	var tile=hall.floor_below(p)
+	var tile:int=hall.floor_below(p)
 	if tile<0: return
-	var rock=key in ["pale","dark"]
-	var k=bucket(p)
+	var rock:=key=="pale" or key=="dark"
+	var k:=bucket(p)
 	if rock:
-		var next=downhill(hall,k)
+		var next:=downhill(hall,k)
 		if next!=k:
 			k=next
 			p=position_at(k)+Vector3(rng.randf_range(-.044,.044),0.,rng.randf_range(-.044,.044))
@@ -123,16 +124,18 @@ func deposit(fx,p,basis,extent,key):
 			if tile<0: return
 	# Only solid stone displaces the next layer. Fine dust, shells, glass
 	# and stains cannot turn into a structural mound.
-	var lift=heights.get(k,0.)
-	var base=extent.y*.43+lift+(.0015 if key=="red" else .0)
+	var lift:float=heights.get(k,0.)
+	var base:=extent.y*.43+lift+(.0015 if key=="red" else .0)
+	var height:=lift
 	if rock:
-		var rise=extent.x*extent.y*extent.z/(CELL*CELL)*1.23
-		heights[k]=lift+minf(extent.y*.91,rise)
-		if heights[k]>.105: pending[tile]=true
-		var tilt=.13+minf(.39,lift*1.6)
+		var rise:=extent.x*extent.y*extent.z/(CELL*CELL)*1.23
+		height+=minf(extent.y*.91,rise)
+		heights[k]=height
+		if height>.105: pending[tile]=true
+		var tilt:=.13+minf(.39,lift*1.6)
 		basis=basis*Basis.from_euler(Vector3(rng.randf_range(-tilt,tilt),0.,rng.randf_range(-tilt,tilt)))
 	p.y=base+hall.paving_height(p,tile)
-	var rec=Grain.new()
+	var rec:=Grain.new()
 	rec.pose=Transform3D(basis.scaled_local(extent),p)
 	rec.cell=k
 	rec.lift=base
@@ -144,8 +147,8 @@ func deposit(fx,p,basis,extent,key):
 		if not by_cell.has(k): by_cell[k]=[]
 		by_cell[k].append(rec)
 		if use_lod:
-			if covers.has(k) or heights[k]>.08: schedule(k)
-			if int(heights[k]*20.)>int(lift*20.):
+			if covers.has(k) or height>.08: schedule(k)
+			if int(height*20.)>int(lift*20.):
 				for offset in NEIGHBORS:
 					if by_cell.has(k+offset): schedule(k+offset)
 	insert(rec,false)
