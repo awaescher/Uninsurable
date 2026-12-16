@@ -71,6 +71,27 @@ func depth_at(surface,uv):
 	return field[i]
 
 func piece(poly,size,face,thickness,surface={},fractured=false):
+	return publish(geometry(poly,size,face,thickness,surface,fractured))
+
+# A broken paving tile has several independent, densely sampled faces.
+# Workers read the same frozen damage field and fill disjoint result slots.
+# Keep scene, physics and rendering objects on the caller's thread.
+func build_cell(i:int,parts:Array,polys:Array,size:Vector3,face:int,thickness:float,surface:Dictionary,fractured:bool):
+	parts[i]=geometry(polys[i],size,face,thickness,surface,fractured)
+
+func pieces(polys:Array,size:Vector3,face:int,thickness:float,surface:Dictionary,fractured:bool):
+	var parts:=[]
+	parts.resize(polys.size())
+	if polys.size()>=2 and not surface.is_empty() and OS.get_processor_count()>2:
+		var work:=build_cell.bind(parts,polys,size,face,thickness,surface,fractured)
+		var task:=WorkerThreadPool.add_group_task(work,polys.size(),-1,true,"Panel cuts")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for i in polys.size(): build_cell(i,parts,polys,size,face,thickness,surface,fractured)
+	for i in parts.size(): parts[i]=publish(parts[i])
+	return parts
+
+func geometry(poly:PackedVector2Array,size:Vector3,face:int,thickness:float,surface:Dictionary,fractured:bool):
 	var axis=face>>1
 	var norm=AXES[axis]*(1. if face%2 else -1.)
 	var right=AXES[(axis+1)%3]
@@ -120,9 +141,7 @@ func piece(poly,size,face,thickness,surface={},fractured=false):
 	# fan, jagged perimeter and hard edge normals with shared face vertices.
 	if rough_split:
 		var fan=fresh_fan(samples,dim,right,up,norm,norm*thickness/size[axis])
-		return finished(fan,points,mid,area)
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		return [fan,points,mid,area]
 	var front=PackedVector3Array()
 	var rear=PackedVector3Array()
 	var tint=PackedColorArray()
@@ -136,6 +155,11 @@ func piece(poly,size,face,thickness,surface={},fractured=false):
 		rear.append(base-norm*thickness/size[axis])
 		tint.append(Color(1.,1.,1.,1.-clampf(deep*21.+(.17 if deep>0. else 0.),0.,1.)))
 	var tris=Geometry2D.triangulate_delaunay(samples)
+	if not surface.is_empty():
+		var data:=scarred(tris,samples,through,front,rear,tint,rim,norm,right,up,fractured)
+		return [] if data.is_empty() else [data,points,mid,area]
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var solid=false
 	for i in range(0,tris.size(),3):
 		var a=tris[i]
@@ -155,14 +179,80 @@ func piece(poly,size,face,thickness,surface={},fractured=false):
 		st.set_color(BACKING if fractured else EDGE)
 		st.set_normal(-norm)
 		for k in [a,b,c]: st.add_vertex(rear[k])
-	if not solid: return {}
+	if not solid: return []
 	st.set_color(EDGE)
 	for i in rim:
 		var j=(i+1)%rim
 		var axis_vec=(right*(samples[j].x-samples[i].x)+up*(samples[j].y-samples[i].y))
 		st.set_normal(axis_vec.cross(norm).normalized())
 		for p in [front[i],front[j],rear[i],rear[i],front[j],rear[j]]: st.add_vertex(p)
-	return finished(st.commit_to_arrays(),points,mid,area)
+	return [st.commit_to_arrays(),points,mid,area]
+
+# Reuse the two vertices of a depth sample on every incident triangle.
+# Don't emit unused samples inside holes, which would inflate the bounds.
+# Side walls have their own normals, with four vertices per edge.
+func scarred(tris:PackedInt32Array,samples:PackedVector2Array,through:PackedByteArray,
+		front:PackedVector3Array,rear:PackedVector3Array,tint:PackedColorArray,rim:int,
+		norm:Vector3,right:Vector3,up:Vector3,fractured:bool)->Array:
+	var slots:=PackedInt32Array()
+	slots.resize(samples.size())
+	slots.fill(-1)
+	var v:=PackedVector3Array()
+	var n:=PackedVector3Array()
+	var c:=PackedColorArray()
+	var order:=PackedInt32Array()
+	var back:=BACKING if fractured else EDGE
+	for i in range(0,tris.size(),3):
+		var a:=tris[i]
+		var b:=tris[i+1]
+		var d:=tris[i+2]
+		if through[a] and through[b] and through[d]: continue
+		if (samples[b]-samples[a]).cross(samples[d]-samples[a])<0.:
+			var tmp:=b
+			b=d
+			d=tmp
+		for k in range(i,i+3):
+			var s:=tris[k]
+			if slots[s]>=0: continue
+			slots[s]=v.size()
+			v.append(front[s])
+			v.append(rear[s])
+			n.append(norm)
+			n.append(-norm)
+			c.append(tint[s])
+			c.append(back)
+		order.append(slots[a])
+		order.append(slots[d])
+		order.append(slots[b])
+		order.append(slots[a]+1)
+		order.append(slots[b]+1)
+		order.append(slots[d]+1)
+	if order.is_empty(): return []
+	for i in rim:
+		var j:=(i+1)%rim
+		var delta:=samples[j]-samples[i]
+		var side:=(right*delta.x+up*delta.y).cross(norm).normalized()
+		var edge:=v.size()
+		v.append(front[i])
+		v.append(front[j])
+		v.append(rear[i])
+		v.append(rear[j])
+		for k in 4:
+			n.append(side)
+			c.append(EDGE)
+		order.append(edge)
+		order.append(edge+1)
+		order.append(edge+2)
+		order.append(edge+2)
+		order.append(edge+1)
+		order.append(edge+3)
+	var data:=[]
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX]=v
+	data[Mesh.ARRAY_NORMAL]=n
+	data[Mesh.ARRAY_COLOR]=c
+	data[Mesh.ARRAY_INDEX]=order
+	return data
 
 func fresh_fan(samples:PackedVector2Array,dim:Vector2,right:Vector3,up:Vector3,norm:Vector3,depth:Vector3):
 	var rim:=samples.size()-1
@@ -220,15 +310,17 @@ func fresh_fan(samples:PackedVector2Array,dim:Vector2,right:Vector3,up:Vector3,n
 	data[Mesh.ARRAY_INDEX]=order
 	return data
 
-func finished(data:Array,points:PackedVector3Array,mid:Vector3,area:float):
+func publish(result:Array):
+	if result.is_empty(): return {}
+	var data:Array=result[0]
 	var shape=ConvexPolygonShape3D.new()
-	shape.points=points
+	shape.points=result[1]
 	shape.margin=.0015
 	# Keep the original triangle order, including all cut edges. The
 	# submission queue releases the CPU arrays as soon as the page is built.
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	return {"mid":mid,"mesh":mesh,"shape":shape,"area":absf(area)*.5,"surface":data}
+	return {"mid":result[2],"mesh":mesh,"shape":shape,"area":absf(result[3])*.5,"surface":data}
 
 func measure(poly):
 	var area=0.

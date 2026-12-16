@@ -22,6 +22,7 @@ class Flake:
 	var batch:FlightBatch
 
 var flights:Dictionary[String,FlightBatch]={}
+var fragment_material:=PhysicsMaterial.new()
 var flakes:Array[Flake]=[]
 var flake_step=0.
 var deposits=preload("res://src/deposits.gd").new()
@@ -63,6 +64,8 @@ func spark_quality(level):
 
 func setup(owner_game):
 	game=owner_game
+	fragment_material.friction=.74
+	fragment_material.bounce=.14
 	add_child(deposits)
 	var points=PackedVector3Array([Vector3(-.52,-.51,-.47),Vector3(-.46,-.34,.49),Vector3(.51,-.5,.4),Vector3(.23,-.5,-.49),Vector3(-.37,.48,-.4),Vector3(-.4,.36,.25),Vector3(.48,.12,.43),Vector3(.31,.44,-.11)])
 	var st=SurfaceTool.new()
@@ -338,9 +341,7 @@ func piece_body(part,t,size,material,origin,thickness):
 	rb.collision_mask=1|4
 	rb.continuous_cd=true
 	rb.transform=t.translated_local(part.mid)
-	rb.physics_material_override=PhysicsMaterial.new()
-	rb.physics_material_override.friction=.74
-	rb.physics_material_override.bounce=.14
+	rb.physics_material_override=fragment_material
 	var shape=CollisionShape3D.new()
 	shape.shape=part.shape
 	rb.add_child(shape)
@@ -368,8 +369,8 @@ func lift_paving(t,panel,uv):
 	var dim=Vector2(size.z,size.x)
 	var frame=Transform3D(t.basis.orthonormalized(),t.origin+Vector3.UP*.099)
 	var mat=paving_finish()
-	for poly in cutting.partition(dim,uv*dim,false):
-		var part=cutting.piece(poly,size,3,size.y,panel.sides[3])
+	var polys=cutting.partition(dim,uv*dim,false)
+	for part in cutting.pieces(polys,size,3,size.y,panel.sides[3],false):
 		if part.is_empty(): continue
 		var rb=piece_body(part,frame,size,mat,t.origin,size.y)
 		rb.linear_velocity=part.mid*1.41+Vector3.UP*randf_range(.73,2.4)
@@ -414,8 +415,7 @@ func shatter(tile,contact,speed):
 	panel_breaks+=1
 	if split: split_count+=1
 	var skin=tile.plate.sides.get(tile.face,{})
-	for poly in pieces:
-		var part=cutting.piece(poly,size,tile.face,size.z,skin,true)
+	for part in cutting.pieces(pieces,size,tile.face,size.z,skin,true):
 		if part.is_empty(): continue
 		var rb=piece_body(part,t,size,game.hall.materials[tile.plate.finish],tile.origin,size.z)
 		var lever=t.basis*part.mid
@@ -495,11 +495,8 @@ func slam(a,b,r):
 			var impact=s.p+n*s.size*.5
 			aftershocks.append([s.id,impact,n])
 			# Twenty times the structural wear of a single secondary Nova contact.
-			if s.kind in ["bay","wall"]:
-				for j in 19:
-					if h.structure_model.erode(s,impact,1.52):
-						h.remove_section(s.id,impact,n,true)
-						break
+			if s.kind in ["bay","wall"] and h.structure_model.erode(s,impact,1.52,19):
+				h.remove_section(s.id,impact,n,true)
 
 var floor_crushes=0
 var rim_breaks=0
@@ -601,8 +598,8 @@ func release_facing(s,a,crushed=false):
 	# A failing floor must drop with its backing. A pair of wide halves
 	# kicked up over the intact rim would bridge the hole.
 	var split=not floor_panel and dim.x<1.5
-	for poly in cutting.partition(dim,dim*.5,split):
-		var part=cutting.piece(poly,size,face,thickness,skin,true)
+	var polys=cutting.partition(dim,dim*.5,split)
+	for part in cutting.pieces(polys,size,face,thickness,skin,true):
 		if part.is_empty(): continue
 		var rb=piece_body(part,frame,size,finish,origin,thickness)
 		if crushed:

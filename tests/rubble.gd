@@ -27,6 +27,43 @@ func drop(fx,center):
 	fx.keep_fragment(rb)
 	return rb
 
+func damaged_panel():
+	var cut=preload("res://src/panel_cut.gd").new()
+	var dim=Vector2(1.2,.8)
+	var size=Vector3(dim.x,dim.y,.06)
+	var cells=cut.partition(dim,dim*.5,false)
+	var wear=PackedFloat32Array()
+	for i in 81: wear.append(.07 if i in range(32,49) else .012)
+	var skin={"dims":Vector2i.ONE,"cuts":{Vector2i.ZERO:wear}}
+	var parts=cut.pieces(cells,size,5,size.z,skin,true)
+	expect(parts.size()==cells.size(),"each cell has a result in generation order")
+	for i in cells.size():
+		var serial=cut.piece(cells[i],size,5,size.z,skin,true)
+		var part=parts[i]
+		if serial.is_empty():
+			expect(part.is_empty(),"a hole stays open")
+			continue
+		expect(part.mid==serial.mid and part.area==serial.area and part.shape.points==serial.shape.points,
+				"parallel cut preserves hull, placement and area")
+		expect(part.surface==serial.surface and part.mesh.get_faces()==serial.mesh.get_faces(),
+				"parallel cut preserves winding and attributes")
+	wear.fill(.07)
+	skin.cuts[Vector2i.ZERO]=wear
+	for part in cut.pieces(cells,size,5,size.z,skin,true):
+		expect(part.is_empty(),"fully breached plate produces no mesh or collider")
+
+func repeated_wear(h,tile):
+	for hits in [1,18,19,60]:
+		var single={"kind":"floor","size":tile.size,"body":tile.body}
+		var batch=single.duplicate()
+		var failed_once=false
+		for i in hits:
+			failed_once=h.structure_model.erode(single,SITE,1.52)
+			if failed_once: break
+		var failed_batch=h.structure_model.erode(batch,SITE,1.52,hits)
+		expect(failed_once==failed_batch and single.slices==batch.slices and single.integrity==batch.integrity,
+				"repeated wear keeps tie order and stops at the original failure threshold")
+
 func mixed_page(fx):
 	# Fresh and previously scarred faces can share a page. Keep their
 	# triangle order when either type is the first draw in that page.
@@ -77,8 +114,10 @@ func run():
 	game.start()
 	var h=game.hall
 	var fx=game.effects
+	damaged_panel()
 	mixed_page(fx)
 	var tile=h.section("floor",SITE-Vector3.UP*.1,Vector3(3,.2,3),7.)
+	repeated_wear(h,tile)
 	var lower=drop(fx,SITE+Vector3.UP*.24)
 	var upper=drop(fx,SITE+Vector3.UP*.59)
 	await process_frame
