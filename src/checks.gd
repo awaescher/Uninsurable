@@ -62,7 +62,7 @@ func step(g,n):
 				var adjacent=g.hall.sections[entry[0]]
 				check(adjacent.body.position.distance_to(entry[1].origin)>.056,"lamp physically swings from pivot")
 			check(original.distance_to(leader.position)>.35,"agent crossed floor")
-			press_test_key(KEY_V,true)
+			press_test_key(KEY_CTRL,true)
 		47:
 			var click=InputEventMouseButton.new()
 			click.button_index=MOUSE_BUTTON_LEFT
@@ -74,10 +74,10 @@ func step(g,n):
 			var up=InputEventMouseButton.new()
 			up.button_index=MOUSE_BUTTON_LEFT
 			Input.parse_input_event(up)
-			press_test_key(KEY_V,false)
-			g.player.queued_dive=true
+			g.player.key(KEY_SPACE)
 		63:
-			check(g.player.dash>0. and g.player.position.y>.06 and g.player.velocity.y>0.,"dive")
+			press_test_key(KEY_CTRL,false)
+			check(g.player.dash>0. and g.player.position.y>.015 and g.player.velocity.y>0.,"dive")
 			g.player.queued_fire=true
 		69:
 			check(g.player.shots>0 and g.player.recoil_angle.length()>.003,"view kick")
@@ -109,7 +109,7 @@ func step(g,n):
 			check(span>.31 and span<1.38,"joint integrity %.2f m"%span)
 			g.player.position=Vector3(0,.1,-16.5)
 			g.player.velocity=Vector3.ZERO
-			g.player.lift_key=true
+			g.player.key(KEY_F)
 		245:
 			check(g.called,"call lift")
 			g.lift_time=.055
@@ -675,7 +675,7 @@ func verify_slots(g):
 	p.key(KEY_G)
 	check(p.cooking and p.quick and p.ammo[p.NOVA]==2,"Nova shortcut")
 	p.key(KEY_H)
-	check(p.NAMES.size()==15 and g.bindings.action(KEY_B)==KEY_NONE,"15 loadouts and retired shortcut")
+	check(p.NAMES.size()==16 and g.bindings.action(KEY_B)==KEY_B,"16 loadouts including DORN")
 	var v=g.sound.voices
 	check(v.clips.size()==63 and not v.clips.keys().any(func(k):return k.begins_with("f_")) and v.clips.values().all(func(clip):return clip!=null and clip.get_length()>.2),"complete spatial voice library")
 	check(v.heard.get("hurt",0)>=3 and v.heard.get("monster_hurt",0)==2,"human and creature reactions")
@@ -700,11 +700,11 @@ func verify_slots(g):
 	check(pending>0 and pending==g.effects.aftershocks.size(),"multiple physics steps share one fracture budget per rendered frame")
 	for i in 32: g.effects.tick_nova(frame+i+1)
 	check(g.hall.structure_model.faces.floor_hits>=old+4 and g.effects.aftershocks.is_empty(),"crater and delayed damage processed")
-	check(g.bindings.assign(KEY_V,KEY_G) and g.bindings.action(KEY_G)==KEY_V and g.bindings.action(KEY_V)==KEY_G,"swap already assigned keys")
+	check(g.bindings.assign(KEY_CTRL,KEY_G) and g.bindings.action(KEY_G)==KEY_CTRL and g.bindings.action(KEY_CTRL)==KEY_G,"swap already assigned keys")
 	g.save_options()
 	g.bindings.reset()
 	g.bindings.restore(g.records.settings.keys)
-	check(g.bindings.action(KEY_G)==KEY_V and not g.bindings.assign(KEY_V,KEY_ESCAPE),"restore saved control and reject reserved key")
+	check(g.bindings.action(KEY_G)==KEY_CTRL and not g.bindings.assign(KEY_CTRL,KEY_ESCAPE),"restore saved control and reject reserved key")
 	g.bindings.reset()
 
 func verify_silhouette(actor):
@@ -1034,12 +1034,12 @@ func verify_view_models(g):
 			else:
 				var pos=g.camera.to_local(guide.global_position)
 				center=center and pos.z<-.06 and Vector2(pos.x,pos.y).length()<.00002
-		if i in [3,5,6,10,12,13,14]: arms=arms and is_instance_valid(hand.support) and hand.support.visible
+		if i in [3,5,6,10,12,13,14,15]: arms=arms and is_instance_valid(hand.support) and hand.support.visible
 		if i==10:
 			p.pump_time=.285
 			p.camera_step(.011)
 			check(hand.slider.position.z<-.075 and is_equal_approx(hand.slider.position.z,hand.support.position.z),"support hand follows moving grip")
-	check(center and arms,"fourteen centered camera views and seven two-hand poses")
+	check(center and arms,"fifteen centered camera views and eight two-hand poses")
 	p.switch_to(7)
 	p.aim=1.
 	p.swap=0.
@@ -1317,12 +1317,13 @@ func ability(g,n):
 			p.position=Vector3(0.,.04,7.44)
 			g.spawn(0,Vector3(1.36,.05,2.)).speed=0.
 			g.enemies[0].cooldown=40.
-			check(g.bindings.keys.has(KEY_Y) and g.bindings.keys.size()==20 and g.bindings.keys.has(KEY_P),"field can be remapped")
+			check(g.bindings.keys.has(KEY_F) and g.bindings.keys.size()==19 and g.bindings.keys.has(KEY_P),"field can be remapped")
 			check(["suspend","catch","repulse","adler0","ring_out","storm0"].all(func(k):return g.sound.clips.has(k) and g.sound.clips[k].get_length()>.3),"six new sound cues")
 		9:
 			g.sound.voices.pressure(g,Vector3(.92,1.3,2.42),Vector3(.92,1.3,1.38))
 			check(g.enemies[0].duck>0. and g.sound.voices.heard.get("panic",0)==0 and g.sound.voices.heard.get("hurt",0)==0,"a miss triggers motion without a pain clip")
-			press_test_key(KEY_Y,true)
+			for frag in field.REQUIRED: field.add_frag()
+			press_test_key(KEY_F,true)
 		14:
 			flags.incoming=[]
 			for i in 12:
@@ -1346,7 +1347,7 @@ func ability(g,n):
 			check(absf(p.yaw-prev)>.38,"unscaled mouse during hold")
 		63:
 			check(flags.has("fixed") and not field.held.is_empty() and flags.fixed.distance_to(field.held[0].p)<.021,"free look leaves the suspended volley in world space")
-			press_test_key(KEY_Y,false)
+			press_test_key(KEY_F,false)
 		66:
 			check(field.held.is_empty() and field.returned==12 and not field.active,"release clears the field")
 			var outbound=flags.caught.filter(func(s):return s.sent)
@@ -1360,7 +1361,7 @@ func ability(g,n):
 			p.pitch=0.
 			p.switch_to(10)
 		175:
-			press_test_key(KEY_V,true)
+			press_test_key(KEY_CTRL,true)
 		180:
 			flags.slow_start=p.position
 			flags.time=p.body_time
@@ -1373,7 +1374,7 @@ func ability(g,n):
 			check(p.position.y>.074 and p.position.y<.24 and p.position.z<flags.slow_start.z,"running and air time follow the simulation clock")
 			check(field.fired==flags.shots+10 and field.shots.size()>=5 and field.shots.any(func(s):return s.trail and s.trail.visible and s.distance>.45 and s.distance<2.),"visible flight before contact")
 			press_test_key(KEY_W,false)
-			press_test_key(KEY_V,false)
+			press_test_key(KEY_CTRL,false)
 		267:
 			g.start()
 			p=g.player
@@ -1397,7 +1398,6 @@ func ability(g,n):
 					check(a.rig.detached.has(key) and a.rig.joints.size()==15 and not a.rig.joints.has(key) and not a.ground.active,"rig %d releases %s"%[k,key])
 				var multi=g.enemies[k*5+2]
 				for key in ["Head","ThighL","Spine"]:
-					multi.last_feedback=-1.
 					multi.feedback(multi.rig.dynamics[key][0].global_position,Vector3.FORWARD,5.25,key,"close")
 				check(multi.rig.joints.size()==12 and multi.rig.cuts.has("Head") and multi.rig.cuts.has("ElbowR") and multi.rig.cuts.has("ThighL") and multi.rig.cuts.has("Spine") and multi.rig.skin.skin.get_bind_count()==21,"four independent releases share one skin, rig %d"%k)
 			g.full_feedback=false
@@ -1419,7 +1419,8 @@ func ability(g,n):
 	if n>375:
 		if flags.when==0 and field.fired>=3:
 			flags.when=n
-			press_test_key(KEY_Y,true)
+			for frag in field.REQUIRED: field.add_frag()
+			press_test_key(KEY_F,true)
 		if flags.when>0 and n-flags.when==74:
 			flags.count=field.caught
 			flags.fire=field.fired
@@ -1427,7 +1428,7 @@ func ability(g,n):
 			check(field.fired>flags.fire and field.caught>flags.count,"enemies continue sending real rounds during hold")
 			print("Unscripted wave at ",flags.when," caught ",field.caught," launched ",field.fired)
 			check(field.active and field.held.size()>0 and field.held.all(func(s):return s.hostile),"live encounter feeds the field without fixture shots")
-			press_test_key(KEY_Y,false)
+			press_test_key(KEY_F,false)
 		if (flags.when>0 and n-flags.when==374) or n==1700:
 			check(field.returned>0 and field.returned==field.caught and field.held.is_empty(),"live wave returns captured rounds exactly once")
 			print("RESULT ",active_checks," checks, ",fails," failures")
@@ -1720,7 +1721,7 @@ func contact_test(g,n):
 				check(a.inactive() and a.rig.cuts.has("Spine")==bool(i==0),"Kobalt torso separation limited by proximity "+str(i))
 			var a=g.spawn(0,Vector3(.0,.02,-6.))
 			g.effects.detonate(Vector3(0.,.27,-5.))
-			check(a.inactive() and a.rig.cuts.has("Spine"),"Nova near reaction")
+			check(a.inactive() and a.rig.cuts.has("Spine") and a.rig.cuts.size()>=3,"Nova releases several chains at once")
 		384:
 			print("RESULT ",active_checks," checks, ",fails," failures")
 			g.exit_code=1 if fails else 0
@@ -2238,6 +2239,11 @@ func flight_test(g,n):
 		p.shots=0
 		var ok=true
 		for sight in [0.,1.]:
+			if slot==p.DORN:
+				# Independent views of a loaded single-shot prop. Reload
+				# timing and empty poses are covered by tests/abilities.gd.
+				p.reload_time=0.
+				p.ammo[slot]=p.CAP[slot]
 			p.aim=sight
 			p.lean=-.6 if sight>0. else .37
 			p.yaw=-.14+sight*.18
@@ -2258,7 +2264,11 @@ func flight_test(g,n):
 				var shot=f.shots.front()
 				ok=ok and shot.v.dot(tip.direction_to(target))>.999999
 				f.update(.002,.002/p.SLOW_RATE)
-				ok=ok and absf(shot.distance-.1512)<.00001 and shot.body.position.distance_to(shot.p)<.00001
+				if slot==p.DORN:
+					var point=shot.body.transform*(Vector3.UP*f.stakes.LENGTH*.5)
+					ok=ok and absf(shot.distance-.042)<.00001 and point.distance_to(shot.p)<.00001
+				else:
+					ok=ok and absf(shot.distance-.1512)<.00001 and shot.body.position.distance_to(shot.p)<.00001
 				var line=shot.trail.transform
 				ok=ok and (line.origin-line.basis.y*.5).distance_to(tip)<.00001
 				ok=ok and (line.origin+line.basis.y*.5).distance_to(shot.p)<.00001

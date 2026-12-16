@@ -273,6 +273,7 @@ func _process(_dt):
 		review_frame+=1
 		if game.state=="live": review_column(game)
 	if wardrobe_review and game.state=="live":
+		if last_pose=="": game.field.charge=game.field.REQUIRED
 		var pose="open" if game.field.palm.visible else ("quick" if game.player.throwing_hand.visible else str(game.player.equip))
 		if pose!=last_pose:
 			print("Wardrobe pose ",pose)

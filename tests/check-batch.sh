@@ -5,7 +5,7 @@ platform=${1:-Source}
 set -- "$platform" "${2:-.}"
 project=${2:-.}
 if test "$platform" = Source; then
-    for fixture in columns supports rubble portraits seams gait treads awareness perception traversal view_art; do
+    for fixture in columns supports rubble portraits seams gait treads awareness perception traversal abilities view_art; do
         log="$PWD/captures/$platform-$fixture"
         more=""
         if test "$fixture" = supports; then more="--atrium"; fi

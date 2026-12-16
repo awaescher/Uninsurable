@@ -424,9 +424,9 @@ struct FInsuranceSession
             // Drive the normal input path and let the pose and temporal history settle.
             if (Frames == 28) Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n"));
             if (Frames == 55) Capture(IsFraming ? TEXT("frame-single") : TEXT("pose-0"));
-            if (Frames == 58) Link.Send(TEXT("K 1 Y\n"));
+            if (Frames == 58) Link.Send(TEXT("K 1 F\n"));
             if (Frames == 86) Capture(IsFraming ? TEXT("frame-open") : TEXT("pose-open"));
-            if (Frames == 89) Link.Send(TEXT("K 0 Y\n"));
+            if (Frames == 89) Link.Send(TEXT("K 0 F\n"));
             if (IsFraming)
             {
                 if (Frames == 112) Link.Send(TEXT("B 1 2\n"));
@@ -444,20 +444,21 @@ struct FInsuranceSession
                 if (Frames == 236) Quit();
                 return;
             }
-            constexpr int32 Keys[] = {1,2,2,3,3,4,4,5,6,7,8,9,0};
+            constexpr TCHAR Keys[] = TEXT("1223344567890B");
+            constexpr int32 KeyCount = UE_ARRAY_COUNT(Keys) - 1;
             const int32 Step = Frames - 112;
             constexpr int32 Interval = 25;
-            if (Step >= 0 && Step / Interval < int32(UE_ARRAY_COUNT(Keys)))
+            if (Step >= 0 && Step / Interval < KeyCount)
             {
                 const int32 Index = Step / Interval;
                 if (Step % Interval == 0)
-                    Link.Send(FString::Printf(TEXT("K 1 %d\nK 0 %d\n"), Keys[Index], Keys[Index]));
+                    Link.Send(FString::Printf(TEXT("K 1 %c\nK 0 %c\n"), Keys[Index], Keys[Index]));
                 if (Step % Interval == Interval - 2)
                     Capture(FString::Printf(TEXT("pose-%d"), Index + 1));
             }
-            if (Step == Interval * int32(UE_ARRAY_COUNT(Keys))) Link.Send(TEXT("K 1 G\n"));
-            if (Step == Interval * int32(UE_ARRAY_COUNT(Keys)) + 20) Capture(TEXT("pose-quick"));
-            if (Step == Interval * int32(UE_ARRAY_COUNT(Keys)) + 27) Quit();
+            if (Step == Interval * KeyCount) Link.Send(TEXT("K 1 G\n"));
+            if (Step == Interval * KeyCount + 20) Capture(TEXT("pose-quick"));
+            if (Step == Interval * KeyCount + 27) Quit();
             return;
         }
         if (IsColumn)

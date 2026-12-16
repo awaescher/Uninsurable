@@ -120,9 +120,9 @@ def render():
                 if size != f"{width}x720" or any(abs(float(a) - expected[name]) > .05 for a in angles):
                     raise ValueError(f"Incorrect projection in {path} for {name}: {size}, {angles}")
         elif label == "wardrobe":
-            ids = [f"pose-{i}" for i in range(14)] + ["pose-open", "pose-quick"]
+            ids = [f"pose-{i}" for i in range(15)] + ["pose-open", "pose-quick"]
             poses = re.findall(r"Wardrobe pose (\w+)", log)
-            if poses != "0 open 0 2 3 4 1 8 7 9 6 5 10 12 13 14 quick".split():
+            if poses != "0 open 0 2 3 4 1 8 7 9 6 5 10 12 13 14 15 quick".split():
                 raise ValueError(f"Unexpected first-person sequence in {path}: {poses}")
         elif label == "column":
             ids = ["pillar", "chips", "steel"]
