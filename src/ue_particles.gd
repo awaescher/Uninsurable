@@ -64,6 +64,7 @@ func begin(view:Camera3D,theme=0,detail=3):
 func group(key:String,mesh:Mesh,color:Color,glow=0.,hand=false)->Group:
 	if batches.has(key): return batches[key]
 	var batch=Group.new()
+	batch.dense=true
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	batch.mesh=mesh
 	var mat=batch.material

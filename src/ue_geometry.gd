@@ -31,6 +31,8 @@ var tracked:Dictionary[int,GeometryInstance3D]={}
 # there until the body wakes, leaves the tree or changes visibility.
 var resting:Dictionary[int,Dictionary]={}
 var pinned:Dictionary[Mesh,int]={}
+var sleeping_nodes:Dictionary[int,MeshInstance3D]={}
+var parked:Array[int]=[]
 var last_mask=0
 var fog:Dictionary[int,FogVolume]={}
 var signs={}
@@ -42,6 +44,8 @@ func resume_piece(id:int):
 	if pinned[mesh]==1: pinned.erase(mesh)
 	else: pinned[mesh]-=1
 	instances[id]=parts
+	tracked[id]=sleeping_nodes[id]
+	sleeping_nodes.erase(id)
 	resting.erase(id)
 
 func resume_all():
@@ -61,6 +65,8 @@ func retain_piece(id:int,node:MeshInstance3D,parts:Dictionary):
 	if not body.rest_changed.is_connected(wake):
 		body.rest_changed.connect(wake)
 	resting[id]=parts
+	sleeping_nodes[id]=node
+	parked.append(id)
 	var mesh:Mesh=node.mesh
 	pinned[mesh]=pinned.get(mesh,0)+1
 	return true
@@ -132,7 +138,6 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 	var used={}
 	var changed={}
 	for source_id in tracked:
-		if resting.has(source_id): continue
 		var node:GeometryInstance3D=tracked[source_id]
 		if not (node.layers & mask) or not node.is_visible_in_tree() or node.is_queued_for_deletion():
 			continue
@@ -149,7 +154,7 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 			mesh=batch.mesh
 			count=batch.visible_instance_count if batch.visible_instance_count>=0 else batch.instance_count
 			if count==0: continue
-			if batch is RecordedBatch and not batch.dirty.is_empty():
+			if batch is RecordedBatch and (batch.rewritten or not batch.dirty.is_empty()):
 				changed[batch]=true
 		if not mesh: continue
 		var flags=1 if node.layers&8 else 0
@@ -162,7 +167,7 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		# the binding instead of rebuilding a dictionary and parsing its
 		# shader path every frame. Still check visibility, pose and batches.
 		var surface_count:=mesh.get_surface_count()
-		if surface_count==1 and parts.size()==1:
+		if surface_count==1 and parts.size()==1 and not (batch is RecordedBatch and batch.rewritten):
 			var previous:Binding=parts.get(0)
 			var material:=node.material_override
 			if previous and material and previous.mesh==mesh and previous.material==material \
@@ -186,6 +191,10 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 			write_surface(buf,used,parts,keep,node,mesh,i,mat,flags,node.global_transform,batch,count)
 		if not keep.is_empty(): visible[source_id]=keep
 		if parts.is_empty(): instances.erase(source_id)
+	# Iterating all settled pieces or mutating the dictionary during its
+	# traversal both get costly in a pile. Wake/hide puts the node back.
+	for id in parked: tracked.erase(id)
+	parked.clear()
 	for group in particles.batches.values():
 		if not group.count: continue
 		var source_id=group.get_instance_id()
@@ -193,9 +202,9 @@ func append_frame(game,buf:StreamPeerBuffer,reset:bool):
 		write_surface(buf,used,instances.get(source_id,{}),keep,null,group.mesh,0,
 			group.material,group.flags,Transform3D.IDENTITY,group,group.count)
 		visible[source_id]=keep
-		group.dirty.clear()
+		group.acknowledge()
 	# All consumers of a shared batch must see the same changed slots.
-	for batch in changed: batch.dirty.clear()
+	for batch in changed: batch.acknowledge()
 	for parts in instances.values():
 		for state in parts.values():
 			buf.put_u8(6)
@@ -232,6 +241,9 @@ func write_surface(buf:StreamPeerBuffer,used:Dictionary,parts:Dictionary,keep:Di
 	else:
 		parts.erase(i)
 	var full=state.shape!=surfaces[i] or state.material!=mat or state.flags!=flags or state.batch!=batch
+	# Dense effects use the existing packed update. Unreal reuses the
+	# component and its slot storage even when the visible count changes.
+	if batch is RecordedBatch and batch.rewritten: full=true
 	# Growing rubble pages used to replay thousands of stationary transforms
 	# whenever a single chip landed. Keep dense rewrites on the packed path.
 	var prefix=mini(state.count,count)

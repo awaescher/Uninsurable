@@ -151,7 +151,7 @@ func check_resting():
 	game.add_child(body)
 	var id=piece.get_instance_id()
 	frame()
-	check(frame()==0 and geometry.resting.has(id),"retain frozen loose piece")
+	check(frame()==0 and geometry.resting.has(id) and not geometry.tracked.has(id),"park frozen piece outside active traversal")
 	piece.hide()
 	frame()
 	check(ops.has(6) and not geometry.pinned.has(piece.mesh),"hide retained piece")
@@ -161,7 +161,7 @@ func check_resting():
 	body.wake()
 	body.position.x+=1.
 	frame()
-	check(ops.has(3) and not geometry.resting.has(id),"update waking piece")
+	check(ops.has(3) and not geometry.resting.has(id) and geometry.tracked.has(id),"update waking piece")
 	body.freeze=true
 	frame()
 	var mask=game.camera.cull_mask
@@ -174,7 +174,26 @@ func check_resting():
 	check(geometry.resting.has(id),"retain after camera reset")
 	body.free()
 	frame()
-	check(ops.has(6) and not geometry.resting.has(id),"remove retained piece")
+	check(ops.has(6) and not geometry.resting.has(id) and not geometry.sleeping_nodes.has(id),"remove retained piece")
+
+func check_dense():
+	var node=MultiMeshInstance3D.new()
+	var batch=preload("res://src/ue_multimesh.gd").new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.mesh=BoxMesh.new()
+	batch.instance_count=64
+	batch.dense=true
+	node.multimesh=batch
+	node.material_override=StandardMaterial3D.new()
+	game.add_child(node)
+	for pass_id in 3:
+		for i in 64: batch.set_pose(i,Transform3D(Basis.IDENTITY,Vector3(i,pass_id,0)))
+		check(batch.dirty.is_empty() and batch.rewritten,"dense poses do not allocate sparse entries")
+		frame()
+		check(ops.has(2) and not ops.has(4) and not batch.rewritten,"dense poses sent as a single packed update")
+		check(frame()==0,"no repeated dense update on pause")
+	node.free()
+	frame()
 
 func check_resize():
 	var node=MultiMeshInstance3D.new()
@@ -262,6 +281,7 @@ func stage():
 	check(frame()==0,"stationary frame should be empty")
 	check_resize()
 	check_resting()
+	check_dense()
 	game.photo.begin()
 	frame()
 	check(not flags.values().any(func(f):return f&1) and poses.size()>=2,"photo mode shows avatar without first-person draws")

@@ -27,6 +27,10 @@ def replace(path, changes):
 def adapt(project):
     prepare(project)
     src = project / "src"
+    # Flight buffers rewrite every visible slot. The headless recorder
+    # can skip building a hash table of the same indices each frame.
+    replace(src / "fx.gd", [
+        ("flight.mesh=node.multimesh", "flight.mesh=node.multimesh\n\t\tflight.mesh.dense=true")])
     shutil.copyfile(UE / "Simulation/runtime.gd", src / "ue_runtime.gd")
     replace(project / "project.godot", [
         ('config/name="Uninsurable"', 'config/name="Uninsurable"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Uninsurable UE"'),
