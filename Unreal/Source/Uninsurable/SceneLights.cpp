@@ -198,20 +198,19 @@ void FSceneLights::FinishFrame()
     Active.Reset();
 }
 
-void FSceneLights::Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, uint8 Indirect, float Hurt, float Speed)
+void FSceneLights::Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, bool Lumen, bool LumenReflections, float Hurt, float Speed)
 {
     FPostProcessSettings& Settings = Camera->PostProcessSettings;
     const bool High = Quality >= 2, Ultra = Quality == 3;
-    const bool Lumen = Indirect != 1 && (High || Indirect >= 2);
     // Keep material colours consistent across the seven sets, including very
     // bright emitters, without letting one short flash close the iris.
 #define SET_PP(Field, Value) Settings.bOverride_##Field = true; Settings.Field = Value
     SET_PP(DynamicGlobalIlluminationMethod, Lumen ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::ScreenSpace);
-    SET_PP(ReflectionMethod, Lumen ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace);
+    SET_PP(ReflectionMethod, LumenReflections ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace);
     SET_PP(LumenSceneLightingQuality, Ultra ? 4.f : 1.f);
     SET_PP(LumenSceneLightingUpdateSpeed, Ultra ? 2.5f : 1.f);
     SET_PP(LumenFinalGatherLightingUpdateSpeed, High ? 2.f : 1.f);
-    SET_PP(LumenFrontLayerTranslucencyReflections, Lumen && Ultra);
+    SET_PP(LumenFrontLayerTranslucencyReflections, LumenReflections && Ultra);
     SET_PP(LumenDiffuseColorBoost, 1.09f);
     SET_PP(LumenSkylightLeaking, Room==2 ? .18f : .26f);
     SET_PP(LumenFullSkylightLeakingDistance, 32.f);

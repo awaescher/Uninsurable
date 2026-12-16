@@ -52,8 +52,8 @@ def simulation_log(host):
 
 def save_frames(profile, dest, label, text):
     if label == "pointer":
-        return
-    if label == "tour":
+        frames = ["settings"]
+    elif label == "tour":
         frames = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
     elif label == "damage":
         frames = ["menu", "live", "fracture", "photo"]
@@ -66,7 +66,7 @@ def save_frames(profile, dest, label, text):
         with picture.open("rb") as stream:
             header = stream.read(24)
         if (picture.stat().st_size < 100000 or not header.startswith(b"\x89PNG\r\n\x1a\n")
-                or struct.unpack_from(">II", header, 16) != (1280, 720)):
+                or struct.unpack_from(">II", header, 16) != (2560 if label == "pointer" else 1280, 720)):
             raise ValueError(f"Blank or unexpected resolution in {picture}")
         shutil.copyfile(picture, dest / picture.name)
 

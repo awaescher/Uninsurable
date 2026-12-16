@@ -140,6 +140,42 @@ func check_transform_bytes():
 		geometry.write_transforms(reference,matrices,39+count)
 		check(packed.data_array==reference.data_array.slice(39*48),"nonzero slot offset %d"%count)
 
+func check_resting():
+	var body=preload("res://src/rubble_body.gd").new()
+	body.loose=true
+	body.freeze=true
+	var piece=MeshInstance3D.new()
+	piece.mesh=BoxMesh.new()
+	piece.material_override=StandardMaterial3D.new()
+	body.add_child(piece)
+	game.add_child(body)
+	var id=piece.get_instance_id()
+	frame()
+	check(frame()==0 and geometry.resting.has(id),"retain frozen loose piece")
+	piece.hide()
+	frame()
+	check(ops.has(6) and not geometry.pinned.has(piece.mesh),"hide retained piece")
+	piece.show()
+	frame()
+	frame()
+	body.wake()
+	body.position.x+=1.
+	frame()
+	check(ops.has(3) and not geometry.resting.has(id),"update waking piece")
+	body.freeze=true
+	frame()
+	var mask=game.camera.cull_mask
+	game.camera.cull_mask=mask & ~piece.layers
+	frame()
+	check(not geometry.resting.has(id) and not geometry.pinned.has(piece.mesh),"drop masked piece")
+	game.camera.cull_mask=mask
+	frame(true)
+	frame()
+	check(geometry.resting.has(id),"retain after camera reset")
+	body.free()
+	frame()
+	check(ops.has(6) and not geometry.resting.has(id),"remove retained piece")
+
 func check_resize():
 	var node=MultiMeshInstance3D.new()
 	var batch=preload("res://src/ue_multimesh.gd").new()
@@ -163,11 +199,45 @@ func check_resize():
 	node.free()
 	frame()
 
+func check_lighting():
+	var link=root.get_node("Uplink")
+	var ui=game.overlay
+	var saved=game.records.settings.duplicate(true)
+	var old_gi=game.indirect
+	check(link.rays==0 and link.reflections==0 and not link.photo_paths,"new renderer defaults")
+	game.indirect=3
+	link.load_lighting(game,{})
+	check(game.indirect==2 and link.photo_paths,"migrate photo paths separately from Lumen")
+	link.input_row("A 16 1600 900 0 1 1 31",game)
+	ui.command("settings")
+	ui.command("ue_rt-")
+	ui.command("ue_reflections+")
+	ui.command("ue_paths-")
+	ui.command("back")
+	link.load_lighting(game,{})
+	link.load_lighting(game,game.records.settings)
+	check(link.rays==2 and link.reflections==1 and not link.photo_paths and game.indirect==2,"persist independent lighting settings")
+	var previous=game.languages.preference
+	for language in game.languages.NAMES:
+		game.languages.select(language)
+		ui.command("settings")
+		link.buf.clear()
+		ui.emit_hud()
+		var payload=link.buf.data_array.hex_encode()
+		for label in [game.tr("OPT_UE_RT"),game.tr("OPT_MIRROR"),game.tr("OPT_PATHS"),link.active_lighting()]:
+			check(label.to_utf8_buffer().hex_encode() in payload,"renderer option %s in %s"%[label,language])
+		ui.command("back")
+	game.languages.select(previous)
+	game.records.settings=saved
+	game.indirect=old_gi
+	link.load_lighting(game,saved)
+
 func stage():
 	check_transform_bytes()
 	game=load("res://scenes/atrium.tscn").instantiate()
 	root.add_child(game)
 	game.test_type="display"
+	check_lighting()
 	game.mode=1
 	game.start()
 	game.set_physics_process(false)
@@ -183,6 +253,7 @@ func stage():
 	check(intact_shadows>0,"shared architecture casts shadows")
 	check(frame()==0,"stationary frame should be empty")
 	check_resize()
+	check_resting()
 	game.photo.begin()
 	frame()
 	check(not flags.values().any(func(f):return f&1) and poses.size()>=2,"photo mode shows avatar without first-person draws")

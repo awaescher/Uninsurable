@@ -1,6 +1,11 @@
 keys,en,de,fr,es,it,pt,ru,zh,ja,ko
 UI_BUILD_GODOT,Godot · v%s,Godot · v%s,Godot · v%s,Godot · v%s,Godot · v%s,Godot · v%s,Godot · v%s,Godot · v%s,Godot · v%s,Godot · v%s
 UI_BUILD_UNREAL,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s,Unreal Engine · v%s
+OPT_UE_RT,Raytracing,Raytracing,Raytracing,Raytracing,Raytracing,Raytracing,Raytracing,Raytracing,Raytracing,Raytracing
+OPT_UE_MEGA,MegaLights,MegaLights,MegaLights,MegaLights,MegaLights,MegaLights,MegaLights,MegaLights,MegaLights,MegaLights
+OPT_UE_LUMEN,Lumen,Lumen,Lumen,Lumen,Lumen,Lumen,Lumen,Lumen,Lumen,Lumen
+OPT_UE_SSR,SSR,SSR,SSR,SSR,SSR,SSR,SSR,SSR,SSR,SSR
+OPT_UE_VSM,VSM,VSM,VSM,VSM,VSM,VSM,VSM,VSM,VSM,VSM
 UI_LANGUAGE,Language,Sprache,Langue,Idioma,Lingua,Idioma,Язык,语言,言語,언어
 UI_SYSTEM,System default,Systemsprache,Langue du système,Idioma del sistema,Lingua del sistema,Idioma do sistema,Язык системы,跟随系统,システム設定,시스템 언어
 UI_SOLO,SINGLE PLAYER,EINZELSPIELER,SOLO,UN JUGADOR,GIOCATORE SINGOLO,UM JOGADOR,ОДИНОЧНАЯ ИГРА,单人游戏,シングルプレイ,싱글 플레이

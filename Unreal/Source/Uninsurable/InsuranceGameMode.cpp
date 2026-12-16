@@ -15,6 +15,7 @@
 #include "UnrealClient.h"
 #include "RenderUtils.h"
 #include "RHIStats.h"
+#include "DynamicRHI.h"
 #include "DataDrivenShaderPlatformInfo.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/Paths.h"
@@ -29,6 +30,27 @@ namespace
 // The simulation sends a vertical angle. Unreal stores a horizontal angle
 // at the camera's reference aspect, then maps it onto the live viewport.
 constexpr float ReferenceAspect = 16.f / 9.f;
+
+// Only change project defaults while the packaged game owns the viewport.
+// Preserve settings from device profiles and higher priority console overrides.
+struct FLightingOverride
+{
+    IConsoleVariable* Var;
+    int32 Initial;
+    explicit FLightingOverride(const TCHAR* Name)
+        : Var(IConsoleManager::Get().FindConsoleVariable(Name)), Initial(Var ? Var->GetInt() : 0) {}
+    void Apply(bool Override, int32 Value)
+    {
+        const int32 Target = Override ? Value : Initial;
+        if (Var && Var->GetInt() != Target && (Var->GetFlags() & ECVF_SetByMask) <= ECVF_SetByCode)
+            Var->Set(Target, ECVF_SetByCode);
+    }
+};
+
+bool LightingEnabled(const IConsoleVariable* Var)
+{
+    return Var && Var->GetBool();
+}
 
 // Use Slate's position at the event, not the player controller's last tick.
 // The HUD still draws the menu and the shared UI owns every button rectangle.
@@ -119,6 +141,11 @@ struct FInsuranceSession
     bool PathsUnavailable = false;
     const bool CanTrace = IsRayTracingEnabled() && CanUseRayTracingShaders(GMaxRHIShaderPlatform);
     const bool CanTracePaths = CanTrace && FDataDrivenShaderPlatformInfo::GetSupportsPathTracing(GMaxRHIShaderPlatform);
+    FLightingOverride Shadows{TEXT("r.RayTracing.Shadows")};
+    FLightingOverride LightSamples{TEXT("r.MegaLights.DownsampleMode")};
+    FLightingOverride Reflections{TEXT("r.Lumen.Reflections.DownsampleFactor")};
+    FLightingOverride Checkerboard{TEXT("r.Lumen.Reflections.DownsampleCheckerboard")};
+    int32 LightingStatus = -1;
     bool Done = false;
     double IgnoreMouseUntil = 0.;
     int32 Frames = 0, RoomFrames = 0;
@@ -153,6 +180,13 @@ struct FInsuranceSession
 
     ~FInsuranceSession()
     {
+        if (ControlsLighting())
+        {
+            Shadows.Apply(false, 0);
+            LightSamples.Apply(false, 0);
+            Reflections.Apply(false, 0);
+            Checkerboard.Apply(false, 0);
+        }
         if (auto* Viewport = Player.GetWorld()->GetGameViewport())
             Viewport->RemoveViewportWidgetContent(MenuInput.ToSharedRef());
     }
@@ -232,22 +266,37 @@ struct FInsuranceSession
             Slate.RoutePointerUpEvent(Path, Event(Released)).IsEventHandled();
     }
 
-    void ReviewPointer(uint8 Map, bool Subpage)
+    void ReviewPointer(uint8 Map, uint8 Flags, uint8 Indirect)
     {
         bool OK = true;
+        const bool Subpage = (Flags & 8) != 0;
+        // Open each new renderer option through Slate and check the returned
+        // packet before restoring it. Continue the regular menu tour afterwards.
         switch (Frames)
         {
             case 20: OK = !Subpage && ClickMenu(160, 757); break;
-            case 26: OK = Subpage && ClickMenu(1428, 114); break;
-            case 32: OK = !Subpage && ClickMenu(550, 475); break;
-            case 38: OK = Map == 1 && ClickMenu(250, 475); break;
-            case 44: OK = Map == 0 && ClickMenu(330, 688); break;
-            case 52:
+            case 25:
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                    FPaths::ScreenShotDir()/TEXT("Review-settings.png")), false, false);
+                OK = Subpage && (!ControlsLighting() || ClickMenu(825, 506));
+                break;
+            case 30:
+                if (ControlsLighting()) OK = ((Flags>>5)&3)==2 && (LightingStatus&15)==0 && ClickMenu(1400, 506);
+                break;
+            case 35: OK = (Flags&96)==0 && ClickMenu(1400, 563); break;
+            case 40: OK = (Indirect>>2)==1 && !(LightingStatus&2) && ClickMenu(825, 563); break;
+            case 45: OK = (Indirect>>2)==0 && ClickMenu(1400, 620); break;
+            case 50: OK = (Flags&128)!=0 && ClickMenu(825, 620); break;
+            case 56: OK = Subpage && !(Flags&128) && ClickMenu(1428, 114); break;
+            case 62: OK = !Subpage && ClickMenu(550, 475); break;
+            case 68: OK = Map == 1 && ClickMenu(250, 475); break;
+            case 74: OK = Map == 0 && ClickMenu(330, 688); break;
+            case 82:
                 OK = State == TEXT("live") && Captured;
                 Link.Send(TEXT("K 1 Escape\nK 0 Escape\n"));
                 break;
-            case 60: OK = State == TEXT("pause") && ClickMenu(320, 450); break;
-            case 68:
+            case 90: OK = State == TEXT("pause") && ClickMenu(320, 450); break;
+            case 98:
                 OK = State == TEXT("live") && Captured;
                 if (OK) UE_LOG(LogTemp, Display, TEXT("Uninsurable Slate pointer passed"));
                 Quit();
@@ -352,6 +401,56 @@ struct FInsuranceSession
         }
     }
 
+    bool ControlsLighting() const
+    {
+#if PLATFORM_WINDOWS
+        return Player.GetWorld()->WorldType == EWorldType::Game && GDynamicRHI &&
+            GDynamicRHI->GetInterfaceType() == ERHIInterfaceType::D3D12;
+#else
+        return false;
+#endif
+    }
+
+    void Lighting(UCameraComponent* Camera, uint8 Map, uint8 Quality, uint8 Flags, uint8 Indirect,
+        float Hurt, float Speed, bool Photo, float Pixels)
+    {
+        static const auto* Supported = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MegaLights.Supported"));
+        static const auto* Allowed = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MegaLights.Allowed"));
+        static const auto* Diffuse = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+        static const auto* Specular = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
+        // Auto uses UE's many-light pass on High. On retains per-light RT
+        // shadows. Off selects virtual shadow maps and screen space effects.
+        const int32 Mode = (Flags >> 5) & 3;
+        const int32 GI = Indirect & 3, Mirror = (Indirect >> 2) & 3;
+        const bool Off = ControlsLighting() && Mode == 2;
+        const bool Mega = ControlsLighting() && Mode == 0 && CanTrace && Quality == 2 && !Photo
+            && GMaxRHIShaderPlatform == SP_PCD3D_SM6 && LightingEnabled(Supported) && LightingEnabled(Allowed);
+        const bool WantLumen = GI != 1 && (Quality >= 2 || GI >= 2);
+        const bool Lumen = !Off && WantLumen && LightingEnabled(Diffuse);
+        const bool MirrorLumen = !Off && (Mirror == 0 ? WantLumen : Mirror == 2) && LightingEnabled(Specular);
+        if (ControlsLighting())
+        {
+            Camera->PostProcessSettings.bOverride_bMegaLights = true;
+            Camera->PostProcessSettings.bMegaLights = Mega;
+            Shadows.Apply(Off, 0);
+            LightSamples.Apply(Mega, 1);
+            // Keep hit lighting, all light sources, and the original TSR input.
+            // Interleave reflection rays below 4K. Above it, trace one per quad.
+            Reflections.Apply(Mega && MirrorLumen, 2);
+            Checkerboard.Apply(Mega && MirrorLumen, Pixels < 3840.f * 2160.f ? 1 : 0);
+        }
+        FSceneLights::Grade(Camera, Map, Quality, Lumen, MirrorLumen, Hurt, Speed);
+        const bool RT = CanTrace && LightingEnabled(Shadows.Var);
+        const int32 Status = int32(Lumen) | (int32(MirrorLumen)<<1) | (int32(Mega)<<2) |
+            (int32(RT)<<3) | (int32(ControlsLighting())<<4);
+        if (Status != LightingStatus)
+        {
+            LightingStatus = Status;
+            UE_LOG(LogTemp, Display, TEXT("Uninsurable lighting GI %d reflections %d MegaLights %d RT shadows %d"),
+                int32(Lumen), int32(MirrorLumen), int32(Mega), int32(RT));
+        }
+    }
+
     bool Receive(FSceneReader& Reader)
     {
         const uint8 Flags=Reader.U8(), Map=Reader.U8(), Quality=Reader.U8(), Indirect=Reader.U8();
@@ -397,7 +496,8 @@ struct FInsuranceSession
         // Using W/H here as well would halve the on-screen height at 32:9.
         Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(
             FMath::Tan(.5f*FMath::DegreesToRadians(Fov))*ReferenceAspect)));
-        FSceneLights::Grade(Camera, Map, Quality, Indirect, Hurt, Speed);
+        Lighting(Camera, Map, Quality, Flags, Indirect, Hurt, Speed, NewState==TEXT("photo"),
+            float(W)*H*Percentage*Percentage);
         if (Percentage != Scale)
         {
             Scale = Percentage;
@@ -408,7 +508,7 @@ struct FInsuranceSession
         // samples only on a frozen photo. Never force it on an unsupported RHI.
         auto* Viewport = Player.GetWorld()->GetGameViewport();
         const bool RequestPaths = CanTracePaths && !PathsUnavailable && NewState==TEXT("photo") &&
-            (Indirect==3 || FParse::Param(FCommandLine::Get(),TEXT("UninsurablePath")));
+            ((Flags & 128) || (Indirect & 3)==3 || FParse::Param(FCommandLine::Get(),TEXT("UninsurablePath")));
         if (UsingPaths != RequestPaths)
         {
             Viewport->SetViewMode(RequestPaths ? VMI_PathTracing : VMI_Lit, GLog);
@@ -430,9 +530,10 @@ struct FInsuranceSession
             FScreenshotRequest::RequestScreenshot(PendingPhoto,false,false);
         }
         const bool Fullscreen = Player.GetWorld()->GetGameViewport()->IsFullScreenViewport();
-        if (IsPointerTest) ReviewPointer(Map, (Flags & 8) != 0);
+        if (IsPointerTest) ReviewPointer(Map, Flags, Indirect);
         else Review(Map, Fov);
-        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen), int32(CanTrace), int32(CanTracePaths && !PathsUnavailable)));
+        Link.Send(FString::Printf(TEXT("A %.3f %d %d %d %d %d %d\n"), FrameMs, W,H,int32(Fullscreen),
+            int32(CanTrace), int32(CanTracePaths && !PathsUnavailable), LightingStatus));
         return true;
     }
 

@@ -26,6 +26,32 @@ var open_folder=false
 var lights={}
 var ambient_energy=-1.
 var buf=StreamPeerBuffer.new()
+var rays=0
+var reflections=0
+var photo_paths=false
+var lighting=0
+
+func load_lighting(game,opt):
+	rays=clampi(int(opt.get("ue_rays",0)),0,2)
+	reflections=clampi(int(opt.get("ue_reflections",0)),0,2)
+	photo_paths=opt.get("ue_photo_paths",false) or game.indirect==3
+	# Previously Light Paths requested Lumen during play and PT in photos.
+	game.indirect=clampi(game.indirect,0,2)
+
+func save_lighting(opt):
+	opt.ue_rays=rays
+	opt.ue_reflections=reflections
+	opt.ue_photo_paths=photo_paths
+
+func lighting_options(ui):
+	if lighting&16:
+		ui.option(tr("OPT_UE_RT"),[tr("OPT_AUTO"),tr("OPT_ON"),tr("OPT_OFF")][rays],"ue_rt",476,726,752)
+	ui.option(tr("OPT_MIRROR"),[tr("OPT_AUTO"),tr("OPT_UE_SSR"),tr("OPT_UE_LUMEN")][reflections],"ue_reflections",534,726,752)
+	ui.option(tr("ACT_PHOTO")+"  ·  "+tr("OPT_PATHS"),tr("OPT_ON" if photo_paths else "OPT_OFF"),"ue_paths",592,726,752)
+
+func active_lighting():
+	var direct=tr("OPT_UE_MEGA") if lighting&4 else tr("OPT_UE_RT" if lighting&8 else "OPT_UE_VSM")
+	return direct+"   ·   "+tr("OPT_UE_LUMEN" if lighting&1 else "OPT_STANDARD")
 
 func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
@@ -76,6 +102,7 @@ func input_row(row,game):
 			if s.size()>=7:
 				game.hw_query=s[5]=="1"
 				game.hw_pipeline=s[6]=="1"
+			if s.size()>=8: lighting=int(s[7])
 		"W":
 			if "--ue-review" in OS.get_cmdline_user_args() and game.state=="live" and game.hall.spa:
 				game.hall.spa.water.impact(game.hall,Vector3(1.,0.,7.),2.3,"blast")
@@ -196,13 +223,14 @@ func _process(_dt):
 	last_room=game.hall.get_instance_id()
 	buf.clear()
 	buf.put_u32(0)
-	buf.put_u8(int(reset) | int(toggle_window)<<1 | int(photo)<<2 | int(game.overlay.page!="home")<<3 | int(open_folder)<<4)
+	var flags=int(reset) | int(toggle_window)<<1 | int(photo)<<2 | int(game.overlay.page!="home")<<3 | int(open_folder)<<4
+	buf.put_u8(flags | rays<<5 | int(photo_paths)<<7)
 	open_folder=false
 	toggle_window=false
 	photo=false
 	buf.put_u8(game.layout)
 	buf.put_u8(game.quality)
-	buf.put_u8(game.indirect)
+	buf.put_u8(game.indirect | reflections<<2)
 	buf.put_float(game.SCALES[game.effective])
 	buf.put_utf8_string(game.state)
 	Scene.write_transform(buf,game.camera.global_transform)

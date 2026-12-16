@@ -17,7 +17,7 @@ public:
     bool Environment(FSceneReader& Reader);
     void FinishFrame();
     float SimulationTime = 0.f;
-    static void Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, uint8 Indirect, float Hurt, float Speed);
+    static void Grade(UCameraComponent* Camera, uint8 Room, uint8 Quality, bool Lumen, bool LumenReflections, float Hurt, float Speed);
 
 private:
     AActor* Owner;
