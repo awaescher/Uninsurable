@@ -1,5 +1,21 @@
 # Uninsurable · Build log
 
+## 0.9.27 · Adaptive graphics from the main menu
+
+### New
+
+New profiles start with automatic quality and 3D resolution in both editions. The previous default pairs also switch to Auto once. Other saved presets and new manual choices persist. Auto works in the menu and during play. It starts at High and can use Ultra with sustained headroom. It keeps the menu text at output resolution, full shadow coverage and the existing debris settings. Unreal samples the renderer once per acknowledged frame.
+
+The Unreal simulation reuses unchanged mesh bindings while continuing to send movement, damage and visibility changes. Fast-moving debris skips the stability checks it cannot pass.
+
+### Try it
+
+Open Options from the main menu. Quality shows Auto with the current preset, and 3D resolution can adjust independently. Select a fixed preset or resolution to override either control.
+
+### Verification and limits
+
+The Windows menu comparison uses the Lobby at 7680 × 2160. The automatic preset can change fine detail and the internal rendering resolution. A comparison of 238 geometry packets during and after three groups of column collapses matched byte for byte. Heavy destruction can still bring the frame rate below the target. No macOS or Linux run is included.
+
 ## 0.9.26 · Engine name in the main menu
 
 ### New
