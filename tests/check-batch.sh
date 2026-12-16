@@ -9,7 +9,10 @@ if test "$platform" = Source; then
         log="$PWD/captures/$platform-$fixture"
         more=""
         if test "$fixture" = supports; then more="--atrium"; fi
-        if ! godot --headless --path "$project" --script "$PWD/tests/$fixture.gd" --fixed-fps 90 --quit-after 3100 \
+        limit=3100
+        if test "$fixture" = dive; then limit=14000; fi
+        if test "$fixture" = pins; then limit=5000; fi
+        if ! godot --headless --path "$project" --script "$PWD/tests/$fixture.gd" --fixed-fps 90 --quit-after "$limit" \
                 --log-file "$log.log" -- --smoke --menu $more > "$log.txt" 2>&1 ||
            ! grep -q "^$(printf '%s' "$fixture" | tr '[:lower:]' '[:upper:]') OK" "$log.txt" ||
            grep -Eq 'ERROR|Error|FAIL|WARNING' "$log.txt"; then

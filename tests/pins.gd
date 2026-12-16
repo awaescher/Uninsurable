@@ -70,13 +70,68 @@ func impact(bone,at,obstacle=false,turned=false,check_hold=true):
 		expect(peak_travel>.22,"rapid whole-body displacement "+bone)
 	if obstacle: expect(distance<1.6,"divider stops the body")
 	if not check_hold: return
-	if obstacle or at.z<10. or (bone=="WristR" and not turned):
-		expect(a.pins==0 and distance<6.,"release when blocked or too far")
+	if obstacle or (bone=="WristR" and not turned):
+		expect(a.pins==0 and distance<6.,"release when blocked or limb out of reach")
 	else:
-		expect(a.pins==1 and f.stakes.anchors.size()==1,"near wall holds "+bone)
+		if at.z<10.: expect(distance>14.5,"cross the Lobby to the far wall")
+		expect(a.pins==1 and f.stakes.anchors.size()==1,"wall holds "+bone)
 		if a.pins==1 and not f.stakes.anchors.is_empty():
 			var pin=f.stakes.anchors[0].pin
 			expect(pin.bone==bone and f.stakes.contact(pin).distance_to(pin.anchor.global_position)<.06,"contact stays on "+bone)
+
+# Follow a real contact through a long open lane. The low barrier goes
+# up after the hit so a sweep cached at takeoff would miss it entirely.
+func crossing(slow,barrier):
+	g.start()
+	var p=g.player
+	var start=Vector3(.8,.04,3.8 if slow else -14.)
+	p.position=start-Vector3.BACK*1.6
+	p.always_on=slow
+	var a=g.spawn(0,start)
+	a.speed=0.
+	a.cooldown=40.
+	for i in 8: await physics_frame
+	var f=g.field
+	f.launch(start+Vector3.UP*1.32-Vector3.BACK*.9,Vector3.BACK,p.POWER[p.DORN],false,0.,false,"stake")
+	var passed=false
+	var released=false
+	var pos=start.z
+	var ticks=0
+	while not f.shots.is_empty() and ticks<1300:
+		await physics_frame
+		ticks+=1
+		if not a.dead: continue
+		pos=a.rig.dynamics.Pelvis[0].global_position.z
+		if pos>start.z+6. and not passed:
+			passed=true
+			if barrier:
+				var block=StaticBody3D.new()
+				var col=CollisionShape3D.new()
+				col.shape=BoxShape3D.new()
+				col.shape.size=Vector3(1.8,.74,.2)
+				block.add_child(col)
+				block.position=start+Vector3(0.,.37,10.)
+				g.hall.add_child(block)
+		if a.pins==0: released=true
+	print("Crossing slow ",slow," barrier ",barrier," carried %.2f m in %d ticks"%[pos-start.z,ticks])
+	expect(passed and f.shots.is_empty(),"continues beyond the old cutoff")
+	if not a.dead: return
+	expect(a.rig.dynamics.values().all(func(rec):return not rec[0].freeze),"return to physics at obstacle")
+	if barrier:
+		expect(released and pos-start.z>9. and pos-start.z<10.1,"new low obstacle intercepts the pose")
+	else:
+		expect(not released and pos>18.1 and a.pins==1,"far wall holds without losing contact")
+		if not f.stakes.anchors.is_empty():
+			var m=f.stakes.anchors[0]
+			expect(not m.pin.is_empty() and m.pos.z>18.8,"held at first solid wall")
+			for i in 18:
+				var hit=g.ray(m.pos+m.normal*.45,m.pos-m.normal*.55,1)
+				if hit.is_empty(): break
+				g.hall.surface_hit(hit,p.POWER[p.ADLER],false,"cleave",m.normal,true)
+				await physics_frame
+				if f.stakes.anchors.is_empty(): break
+			expect(a.pins==0 and f.stakes.loose.size()==1,"loss of distant support releases the pose")
+		else: expect(false,"missing wall contact")
 
 func run():
 	g=load("res://scenes/atrium.tscn").instantiate()
@@ -95,6 +150,9 @@ func run():
 	for i in 12:
 		var key=["UpperArmL","WristR","Chest","ElbowL","ThighR","Pelvis"][i%6]
 		await impact(key,Vector3(.8,.04,18.1-.245*i),false,i%3!=0,false)
+	await crossing(false,false)
+	await crossing(true,false)
+	await crossing(false,true)
 	if not failed: print("PINS OK ",count," checks")
 	g.exit_code=1 if failed else 0
 	g.shutdown()

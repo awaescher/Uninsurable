@@ -110,7 +110,8 @@ static func dress(model):
 # Sweep the connected pose as one unit for the impact, then let
 # Jolt handle the hanging pose or the unsupported fall.
 const CARRY_SPEED=6.45*3.5
-const CARRY_RANGE=4.15
+const CLEARANCE_MARGIN=.025
+const EXPOSED=LENGTH-.035
 const SETBACK=.145
 
 func catch_body(s,hit):
@@ -125,7 +126,7 @@ func catch_body(s,hit):
 	var inset=clampf((body.global_position-hit.position).dot(s.v),0.,.15)
 	s.struck=a
 	a.pins+=1
-	s.pin={"actor":a,"bone":bone,"start":hit.position,"local":body.to_local(hit.position+s.v*inset),"moving":false}
+	s.pin={"actor":a,"bone":bone,"start":hit.position,"local":body.to_local(hit.position+s.v*inset),"distance":0.}
 	for record in a.rig.dynamics.values():
 		var rb=record[0]
 		rb.freeze=true
@@ -138,17 +139,29 @@ func contact(pin):
 func in_reach(pin,s):
 	var a=pin.actor
 	if not is_instance_valid(a) or not a.rig.cuts.is_empty(): return false
-	if pin.start.distance_squared_to(s.p)>CARRY_RANGE*CARRY_RANGE: return false
 	var delta=s.p-contact(pin)
-	return delta.length_squared()<.42*.42 and delta.slide(s.v).length_squared()<.115*.115
+	if delta.slide(s.v).length_squared()>.115*.115: return false
+	if delta.length_squared()<=.42*.42: return true
+	# A hand can reach the wall first. Keep the original limb attached
+	# only while the exposed shaft still overlaps its physical capsule.
+	var body=a.rig.dynamics[pin.bone][0]
+	var col=body.get_child(0)
+	var capsule=col.shape
+	var tail=s.p-s.v*EXPOSED
+	var point=col.to_local(tail)
+	var half=capsule.height*.5-capsule.radius
+	point.y-=clampf(point.y,-half,half)
+	if point.length_squared()>capsule.radius*capsule.radius: return false
+	pin.local=body.to_local(tail)
+	return true
 
-func clearance(rig,axis):
-	# A low divider can stop the hips while the tip flies over it. Sweep
-	# once per hit, and stop the push before the first capsule slams in.
+func clearance(rig,axis,step):
+	# Sweep only the next movement. A door or a falling slab can change
+	# the path between impact and arrival, especially in slow motion.
 	var space=get_world_3d().direct_space_state
 	var probe=PhysicsShapeQueryParameters3D.new()
 	probe.collision_mask=1|4
-	var room=CARRY_RANGE
+	var room=step+CLEARANCE_MARGIN
 	for key in rig.dynamics:
 		# Allow shoes to skim over floor seams.
 		var shape=rig.dynamics[key][0].get_child(0)
@@ -160,7 +173,7 @@ func clearance(rig,axis):
 			probe.motion.y=maxf(0.,probe.motion.y)
 		room*=space.cast_motion(probe)[0]
 		if room<.01: break
-	return room
+	return clampf(room-CLEARANCE_MARGIN,0.,step)
 
 # When a downward impact brings the hips closer to the floor, flex the
 # knees instead of pushing the feet through the floor. Use the same joint
@@ -201,22 +214,16 @@ func carry(s):
 	var pin=s.pin
 	var a=pin.actor
 	if is_instance_valid(a) and a.rig.cuts.is_empty():
-		if not pin.moving:
-			pin.moving=true
-			pin.room=maxf(0.,clearance(a.rig,s.v)-.025)
-			pin.distance=0.
-		var distance=clampf(pin.start.distance_to(s.p)-SETBACK,0.,pin.room)
-		var shift=s.v*(distance-pin.distance)
-		if distance>pin.distance:
+		var step=pin.start.distance_to(s.p)-SETBACK-pin.distance
+		if step>0.:
+			var travel=clearance(a.rig,s.v,step)
+			var shift=s.v*travel
 			for record in a.rig.dynamics.values():
 				record[0].global_position+=shift
 			if shift.y<0.: flex_legs(a.rig,s.v)
-			pin.distance=distance
+			pin.distance+=travel
 	if not in_reach(pin,s):
 		release_pin(pin)
-		# Only carry momentum into a free fall if the sweep was clear.
-		if is_instance_valid(a) and pin.get("room",0.)>=CARRY_RANGE-.03 and pin.distance>=pin.room:
-			for record in a.rig.dynamics.values(): record[0].linear_velocity=s.v*2.8
 		s.erase("pin")
 
 func brake(pin,limit):
@@ -295,7 +302,9 @@ func lodge(s,hit,id):
 	var shaft=MeshInstance3D.new()
 	shaft.mesh=bolt_mesh()
 	add_child(shaft)
-	shaft.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,s.v)),hit.position-s.v*.16)
+	var length=.41
+	if not pin.is_empty(): length=clampf((hit.position-contact(pin)).dot(s.v)+.01,length,EXPOSED)
+	shaft.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,s.v)),hit.position-s.v*(length-LENGTH*.5))
 	var mount={"id":id,"pos":hit.position,"normal":hit.normal,"shaft":shaft,
 		"pin":pin,"check":true,"host":hit.collider,"frame":hit.collider.global_transform}
 	anchors.append(mount)
