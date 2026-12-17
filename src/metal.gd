@@ -3,28 +3,38 @@ extends RefCounted
 ## promoted from the static instance buffer. The bore is open on both sides.
 var count=0
 var perforations=0
-var finishes={}
-var dark=StandardMaterial3D.new()
-
-func _init():
-	dark.albedo_color=Color("090d0d")
-	dark.roughness=.83
-	dark.cull_mode=BaseMaterial3D.CULL_DISABLED
-
-func finish(key):
-	if finishes.has(key): return finishes[key]
-	var m=ShaderMaterial.new()
-	m.shader=preload("res://shaders/bent.gdshader")
-	m.set_shader_parameter("finish",preload("res://art/pbr/metal_plate_03_Diffuse.jpg"))
-	m.set_shader_parameter("arm",preload("res://art/pbr/metal_plate_03_arm.jpg"))
-	m.set_shader_parameter("paint",Color("b89766") if key in ["bronze","ribbed"] else Color("84918f") if key=="alloy" else Color("434d4b"))
-	m.set_shader_parameter("ribbed",key=="ribbed")
-	m.set_shader_parameter("emboss",preload("res://art/pbr/metal_plate_03_nor_gl.jpg"))
-	finishes[key]=m
-	return m
+# Instances promoted to individual meshes retain the original renderer
+# material and its rest-space texture anchor, including when a door moves.
+func surface(h,node,part):
+	node.material_override=h.materials[part[0]]
+	if node.material_override is ShaderMaterial:
+		var origin=part[2].origin
+		node.set_instance_shader_parameter("stone_origin",Vector4(origin.x,origin.y,origin.z,1.))
 
 func impact(h,s,p,n,energy,scatter):
-	var normal=Vector3.BACK if s.kind=="lift" else s.body.basis.transposed()*n
+	var normal=s.body.basis.transposed()*n
+	var strength=clampf(sqrt(energy),.61,1.66)
+	# Composite cabin sections contain several materials and recessed
+	# panels. Keep those parts in place and mark the contacted finish.
+	if s.kind=="frame" and (s.parts.is_empty() or not s.parts[0][2].basis.get_scale().is_equal_approx(s.size)):
+		h.game.effects.mark(s.body,p,n,.092*strength)
+		h.game.effects.metal_contact(p,n)
+		h.game.sound.surface("iron",p,strength,scatter,h.clock)
+		s.hp-=strength*(.21 if scatter else 1.)
+		return s.hp<=0.
+	if s.kind=="lift":
+		if not s.has("metal"):
+			promote_door(h,s)
+			count+=1
+		var panel=s.metal
+		var local=s.body.to_local(p)
+		dent_door(panel.rear if normal.z<0. else panel,Vector2(local.x,local.y),strength,scatter)
+		h.game.effects.metal_contact(p,n)
+		h.game.sound.surface("iron",p,strength,scatter,h.clock)
+		if h.clock-panel.get("flex_at",-1.)>.075:
+			panel.flex_at=h.clock
+			h.game.sound.at("flex%d"%int(s.p.x>0.),p,-.5,.87 if h.game.player.slow else 1.,true)
+		return h.structure_model.erode(s,p,strength*(.13 if scatter else .78))
 	if not s.has("metal"):
 		var axis=normal.abs().max_axis_index()
 		var out=Vector3.ZERO
@@ -38,24 +48,17 @@ func impact(h,s,p,n,energy,scatter):
 		var basis=Basis(u,v,out)
 		var shape=(basis.transposed()*s.size).abs()
 		var vis=MeshInstance3D.new()
+		vis.scale=s.size
 		s.body.add_child(vis)
 		s.metal={"node":vis,"size":shape,"basis":basis,"marks":[],"wear":0.}
-		for part in s.parts: h.hide_part(part)
+		surface(h,vis,s.parts[0])
+		h.hide_part(s.parts[0])
 		count+=1
 	var panel=s.metal
 	var point=panel.basis.transposed()*s.body.to_local(p)
 	var dim=Vector2(panel.size.x,panel.size.y)
 	var center=Vector2(point.x,point.y).clamp(-dim*.5,dim*.5)
-	var strength=clampf(sqrt(energy),.61,1.66)
 	panel.wear+=strength*(.21 if scatter else 1.)
-	if s.kind=="lift":
-		dent_door(s,center,strength,scatter,h.layout)
-		h.game.effects.metal_contact(p,n)
-		h.game.sound.surface("iron",p,strength,scatter,h.clock)
-		if h.clock-panel.get("flex_at",-1.)>.075:
-			panel.flex_at=h.clock
-			h.game.sound.at("flex%d"%int(s.p.x>0.),p,-.5,.87 if h.game.player.slow else 1.,true)
-		return h.structure_model.erode(s,p,strength*(.13 if scatter else .78))
 	var through=panel.wear>=1.55 or energy>2.
 	var radius=minf(dim.y*.29,.051*strength)
 	if through: perforations+=1
@@ -110,7 +113,7 @@ func rebuild(s):
 		tint.append(Color(minf(1.,wear),0.,0.,1.))
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(finish(s.parts[0][0]))
+	st.set_material(panel.node.material_override)
 	st.set_smooth_group(0)
 	var shell=PackedVector3Array()
 	var rim={}
@@ -136,18 +139,18 @@ func rebuild(s):
 				var vert=front[id] if layer==0 else back[id]
 				st.set_color(tint[id])
 				st.set_uv(sites[id]/1.24)
-				st.add_vertex(vert)
+				st.add_vertex(vert/s.size)
 				shell.append(vert)
 	if shell.is_empty(): return
 	st.generate_normals()
 	var mesh=st.commit()
 	st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(dark)
+	st.set_material(panel.node.material_override)
 	st.set_smooth_group(-1)
 	for e in rim:
 		for v in [front[e.x],front[e.y],back[e.x],back[e.x],front[e.y],back[e.y]]:
-			st.add_vertex(v)
+			st.add_vertex(v/s.size)
 			shell.append(v)
 	st.generate_normals()
 	st.commit(mesh)
@@ -161,56 +164,105 @@ func rebuild(s):
 # envelope. Deformation stays local to the moving face and cannot open a hole.
 const GRID=72
 const STRIDE=GRID+1
-func dent_door(s,center,strength,scatter,layout):
-	var panel=s.metal
-	var size=Vector2(s.size.x-.009,s.size.y-.007)
+func promote_door(h,s):
+	# A leaf can be a single plate or a lacquered core with a different
+	# facing. Retain the bevels and edge strips, replacing only flat faces.
+	var front
+	var back
+	var top=-INF
+	var bottom=INF
+	var moved=[]
+	for part in s.parts:
+		var pose=part[2]
+		var size=pose.basis.get_scale()
+		if size.x<1.4 or size.y<1.4: continue
+		var z=pose.origin.z-s.p.z
+		if z+size.z*.5>top:
+			front=part
+			top=z+size.z*.5
+		if z-size.z*.5<bottom:
+			back=part
+			bottom=z-size.z*.5
+		var arrays=h.batches[part[0]].mesh.surface_get_arrays(0)
+		var indices=arrays[Mesh.ARRAY_INDEX]
+		var vertices=arrays[Mesh.ARRAY_VERTEX]
+		var sides=PackedInt32Array()
+		for i in range(0,indices.size(),3):
+			var tri=indices.slice(i,i+3)
+			var z0=vertices[tri[0]].z
+			if absf(z0)>.4999 and vertices[tri[1]].z==z0 and vertices[tri[2]].z==z0: continue
+			sides.append_array(tri)
+		arrays[Mesh.ARRAY_INDEX]=sides
+		var edge=MeshInstance3D.new()
+		edge.mesh=ArrayMesh.new()
+		edge.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		edge.transform=pose.translated(-s.p)
+		surface(h,edge,part)
+		s.body.add_child(edge)
+		h.hide_part(part)
+		moved.append(part)
+	s.metal=door_face(h,s,front,top,1.)
+	s.metal.rear=door_face(h,s,back,bottom,-1.)
+	s.metal.moved=moved
+
+func door_face(h,s,part,z,side):
+	var node=MeshInstance3D.new()
+	node.transform=part[2].translated(-s.p)
+	s.body.add_child(node)
+	surface(h,node,part)
+	var extent=part[2].basis.get_scale()
+	var size=Vector2(extent.x,extent.y)
+	if h.batches[part[0]].mesh==h.rounded: size*=.982
+	var panel={"node":node,"size":size,"face":z,"side":side,"extent":extent}
+	# Keep the rear face to two triangles until it is actually hit.
+	grid(panel,1)
+	return panel
+
+func grid(panel,resolution):
+	var sheet=[]
+	sheet.resize(Mesh.ARRAY_MAX)
+	var vertices=PackedVector3Array()
+	var normals=PackedVector3Array()
+	var indices=PackedInt32Array()
+	var stride=resolution+1
+	for j in stride:
+		for i in stride:
+			var p=(Vector2(i,j)/resolution-Vector2.ONE*.5)*panel.size
+			vertices.append(Vector3(p.x/panel.extent.x,p.y/panel.extent.y,panel.side*.5))
+			normals.append(Vector3.BACK*panel.side)
+			if i<resolution and j<resolution:
+				var v=i+j*stride
+				indices.append_array(PackedInt32Array([v,v+stride,v+1,v+1,v+stride,v+stride+1]))
+	if panel.side<0.: indices.reverse()
+	sheet[Mesh.ARRAY_VERTEX]=vertices
+	sheet[Mesh.ARRAY_NORMAL]=normals
+	sheet[Mesh.ARRAY_INDEX]=indices
+	panel.sheet=sheet
+	if resolution==1: commit_face(panel)
+
+func commit_face(panel):
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,panel.sheet)
+	mesh.surface_set_material(0,panel.node.material_override)
+	panel.node.mesh=mesh
+
+func dent_door(panel,center,strength,scatter):
+	var size=panel.size
 	var step=size/GRID
-	if not panel.has("sheet"):
-		var sheet=[]
-		sheet.resize(Mesh.ARRAY_MAX)
-		var vertices=PackedVector3Array()
-		var uv=PackedVector2Array()
-		var colors=PackedColorArray()
-		var normals=PackedVector3Array()
-		var indices=PackedInt32Array()
-		var face=.2685 if layout==0 else .2175
-		panel.face=face
-		for j in STRIDE:
-			for i in STRIDE:
-				var p=Vector2(i,j)*step-size*.5
-				vertices.append(Vector3(p.x,p.y,face))
-				colors.append(Color(0,0,p.x/1.6+.5,1))
-				uv.append((Vector2(s.p.x,s.p.y)+p)/1.24)
-				normals.append(Vector3.BACK)
-				if i<GRID and j<GRID:
-					var v=i+j*STRIDE
-					indices.append_array(PackedInt32Array([v,v+STRIDE,v+1,v+1,v+STRIDE,v+STRIDE+1]))
-		sheet[Mesh.ARRAY_VERTEX]=vertices
-		sheet[Mesh.ARRAY_TEX_UV]=uv
-		sheet[Mesh.ARRAY_COLOR]=colors
-		sheet[Mesh.ARRAY_NORMAL]=normals
-		sheet[Mesh.ARRAY_INDEX]=indices
-		panel.sheet=sheet
-		# A recessed dark backing closes the edge silhouette as the doors slide.
-		var back=MeshInstance3D.new()
-		back.mesh=BoxMesh.new()
-		back.mesh.size=Vector3(size.x,size.y,.29)
-		back.position.z=-.074
-		back.material_override=dark
-		s.body.add_child(back)
+	center=center.clamp(-size*.5,size*.5)
+	if not panel.has("last_center"): grid(panel,GRID)
 	var radius=(.123+.023*strength)*(.64 if scatter else 1.)
 	var bounds=Vector2.ONE*radius*1.35
 	var lo=Vector2i(((center-bounds+size*.5)/step).floor()).max(Vector2i.ZERO)
 	var hi=Vector2i(((center+bounds+size*.5)/step).ceil()).min(Vector2i(GRID,GRID))
 	var verts=panel.sheet[Mesh.ARRAY_VERTEX]
-	var tint=panel.sheet[Mesh.ARRAY_COLOR]
 	var normals=panel.sheet[Mesh.ARRAY_NORMAL]
-	var face=panel.face
+	var face=panel.side*.5
 	var depth=(.031+.011*strength)*(.48 if scatter else 1.)
 	for y in range(lo.y,hi.y+1):
 		for x in range(lo.x,hi.x+1):
 			var k=x+y*STRIDE
-			var d=Vector2(verts[k].x,verts[k].y)-center
+			var d=Vector2(verts[k].x*panel.extent.x,verts[k].y*panel.extent.y)-center
 			var a=d.angle()
 			var r=d.length()/radius*(1.+.043*cos(3.*a+center.y*31.)+.032*sin(7.*a))
 			if r>1.3: continue
@@ -218,18 +270,15 @@ func dent_door(s,center,strength,scatter,layout):
 			var lip=exp(-pow((r-.91)*7.,2.))
 			var fold=sin(a*8.+r*3.)*exp(-pow((r-.65)*4.,2.))
 			var push=depth*(bowl-.137*lip+.046*fold)
-			verts[k].z=clampf(verts[k].z-push,face-.103,face+.012)
-			tint[k].r=maxf(tint[k].r,.32*lip+.78*exp(-pow((r-.24)*9.,2.)))
-			tint[k].g=clampf((face-verts[k].z)/.086,0.,1.)
+			var border=mini(mini(x,GRID-x),mini(y,GRID-y))
+			var depth_now=(face-verts[k].z)*panel.side*panel.extent.z+push*smoothstep(0.,2.,border)
+			verts[k].z=face-clampf(depth_now,-.012,.103)*panel.side/panel.extent.z
 	for y in range(maxi(0,lo.y-1),mini(GRID,hi.y+1)+1):
 		for x in range(maxi(0,lo.x-1),mini(GRID,hi.x+1)+1):
 			var k=x+y*STRIDE
 			var dx=verts[k+int(x<GRID)]-verts[k-int(x>0)]
 			var dy=verts[k+STRIDE*int(y<GRID)]-verts[k-STRIDE*int(y>0)]
-			normals[k]=dx.cross(dy).normalized()
-	var mesh=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,panel.sheet)
-	mesh.surface_set_material(0,finish("ribbed" if layout!=0 else "slate"))
-	panel.node.mesh=mesh
+			normals[k]=dx.cross(dy).normalized()*panel.side
+	commit_face(panel)
 	panel.last_radius=radius
 	panel.last_center=center

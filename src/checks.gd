@@ -498,13 +498,13 @@ func verify_metal(g):
 	h.hit(item.id,item.p,dir,1.)
 	check(g.effects.powder.sequence==before,"no stone powder on lift metal")
 	var panel=item.metal
-	var first_depth=panel.face-panel.node.mesh.get_aabb().position.z
+	var first_depth=panel.face-(panel.node.transform*panel.node.mesh.get_aabb()).position.z
 	check(panel.last_radius>.12 and panel.last_radius<.18 and first_depth>.044,"wide concave door panel, depth %.3f"%first_depth)
 	check(not g.ray(a,b,1).is_empty(),"dent still solid")
 	h.hit(item.id,item.p,dir,1.)
-	check(panel.face-panel.node.mesh.get_aabb().position.z>first_depth+.02,"repeated contact deepens dish")
+	check(panel.face-(panel.node.transform*panel.node.mesh.get_aabb()).position.z>first_depth+.02,"repeated contact deepens dish")
 	for i in 5: h.hit(item.id,item.p,dir,1.)
-	check(not g.ray(a,b,1).is_empty() and not g.ray(b,a,1).is_empty() and panel.node.mesh.get_aabb().position.z>.08,"deep dent stays closed on both sides")
+	check(not g.ray(a,b,1).is_empty() and not g.ray(b,a,1).is_empty() and (panel.node.transform*panel.node.mesh.get_aabb()).position.z>.08,"deep dent stays closed on both sides")
 	check(h.lift_ok and h.sections.has(item.id),"dent does not destroy entire lift")
 
 # Only active in --reel --action. Time-coded impacts exercise the same surfaces

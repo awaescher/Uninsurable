@@ -569,7 +569,7 @@ func drop_part(s,a,n):
 	if s.has("metal"):
 		model.mesh=s.metal.node.mesh
 		model.material_override=null
-		model.scale=Vector3.ONE
+		model.scale=s.metal.node.scale
 	rb.add_child(model)
 	rb.linear_velocity=n*randf_range(.78,1.56)+Vector3.DOWN*.17
 	rb.angular_velocity=Vector3(randf()-.5,randf()-.5,randf()-.5)*3.2
@@ -959,7 +959,7 @@ func prepare_pipeline(temporary=false):
 	var sample=cutting.piece(cutting.perimeter(Vector2.ONE),slab,5,.06)
 	var finish=mats.granite if game.layout==0 else mats.onyx
 	preview.append_array([[sample.mesh,finish],[sample.mesh,mats.crystal],[sample.mesh,mats.get("soffit",mats.pane)],
-		[sample.mesh,paving_finish()],[sample.mesh,game.hall.metal.finish("slate")],
+		[sample.mesh,paving_finish()],[sample.mesh,game.hall.materials.slate],
 		[game.hall.cube,mats.iron],[game.hall.rebar.mesh,game.hall.rebar.finish],
 		[fracture.get_pieces(Vector3(1.599,.239,1.599))[0][1],mats.slate]])
 	for i in preview.size():

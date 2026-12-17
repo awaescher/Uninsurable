@@ -870,8 +870,8 @@ func tick(dt,opened):
 				if not sections.has(child): continue
 				var unit=sections[child]
 				unit.body.position=unit.p+off
-				if unit.has("metal"): continue
 				for a in unit.parts:
+					if unit.has("metal") and a in unit.metal.get("moved",unit.parts): continue
 					if a.size()==3: batches[a[0]].set_instance_transform(a[1],a[2].translated(off))
 	if theme==2:
 		var pulse=.84+.16*cos(clock*2.7)
