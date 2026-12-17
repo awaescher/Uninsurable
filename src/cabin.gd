@@ -5,6 +5,36 @@ const SILL=-19.2
 const BACK=-22.2
 const MID=(BACK+SILL)*.5
 var deck=-1
+const RETRY_DELAY=3.
+var retry=0.
+var blocked=false
+var curtain=PhysicsShapeQueryParameters3D.new()
+
+func _init():
+	curtain.shape=BoxShape3D.new()
+	# Live characters, physical props, loose limbs and substantial rubble.
+	# Rounds and their visual trails do not belong to these physics layers.
+	curtain.collision_mask=2|4|16|64
+
+func check_door(g,dt):
+	if not g.closing and retry<=0.: return
+	var h=g.hall
+	var p=g.player.position
+	# Check the actual moving aperture, including the space just in front
+	# of the leaves. Small floor chips below the sill sensor cannot jam it.
+	curtain.shape.size=Vector3(maxf(.04,3.04*h.open_amount),3.12,.96)
+	curtain.transform=Transform3D(Basis.IDENTITY,Vector3(0,1.64,h.sections[h.doors[0]].p.z))
+	blocked=not inside(p) or not h.get_world_3d().direct_space_state.intersect_shape(curtain,1).is_empty()
+	if blocked:
+		if g.closing: g.sound.play("chime",-3.,.78)
+		g.closing=false
+		# Walking back into the room cancels departure altogether.
+		retry=0. if p.z>SILL+.7 else RETRY_DELAY
+	elif retry>0. and h.open_amount==1.:
+		retry=maxf(0.,retry-dt)
+		if retry==0.:
+			g.closing=true
+			g.sound.play("chime")
 
 func at_door(p):
 	return absf(p.x)<2.95 and p.z>=SILL and p.z<=-14.65 and p.y>=-.2 and p.y<2.8

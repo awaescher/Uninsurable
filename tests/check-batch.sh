@@ -12,7 +12,7 @@ if test "$platform" = Source; then
         limit=3100
         if test "$fixture" = dive; then limit=14000; fi
         if test "$fixture" = pins; then limit=5000; fi
-        if test "$fixture" = cabin; then limit=4800; fi
+        if test "$fixture" = cabin; then limit=7000; fi
         if ! godot --headless --path "$project" --script "$PWD/tests/$fixture.gd" --fixed-fps 90 --quit-after "$limit" \
                 --log-file "$log.log" -- --smoke --menu $more > "$log.txt" 2>&1 ||
            ! grep -q "^$(printf '%s' "$fixture" | tr '[:lower:]' '[:upper:]') OK" "$log.txt" ||

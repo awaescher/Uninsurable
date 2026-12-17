@@ -629,7 +629,7 @@ func can_call_lift():
 
 func lift_action():
 	if can_call_lift(): return "ACT_LIFT"
-	if opened and not closing and hall.lift_ok and hall.cabin.inside(player.position):
+	if opened and not closing and hall.cabin.retry==0. and hall.lift_ok and hall.cabin.inside(player.position):
 		return "ACT_CLOSE"
 	return ""
 
@@ -639,7 +639,7 @@ func use_lift():
 		"ACT_CLOSE":
 			closing=true
 			sound.play("chime")
-		_: return closing
+		_: return closing or hall.cabin.retry>0.
 	return true
 
 func call_lift():
@@ -648,12 +648,11 @@ func call_lift():
 		say("HUD_NEAR",1.3)
 		return
 	called=true
-	lift_time=[14.,21.,28.][difficulty] if mode==0 else .65
+	lift_time=6. if mode==1 else [14.,21.,28.][difficulty]
 	sound.play("chime")
 	say("HUD_CALLED")
-	if mode==0:
-		stat("call")
-		next_wave()
+	if mode==0: stat("call")
+	if mode!=1: next_wave()
 
 func spawn(kind,p,role=0):
 	var actor=preload("res://src/actor.gd").new()
@@ -766,7 +765,7 @@ func _input(event):
 			elif id==KEY_N and mode==1: next_wave()
 			elif id==KEY_BACKSPACE and mode==1: start()
 			else: player.key(id)
-		else: overlay.nav(event.keycode)
+		else: overlay.nav(event.keycode,event.shift_pressed or Input.is_key_pressed(KEY_SHIFT))
 	elif event is InputEventMouseButton and event.pressed:
 		if state=="live":
 			if event.button_index==MOUSE_BUTTON_LEFT: player.queued_fire=true
@@ -797,8 +796,7 @@ func _physics_process(dt):
 		notice_time=2.7
 	streak-=real
 	if streak<=0.: combo=0
-	# Reopen before moving the leaves if the player backs onto the sill.
-	if closing and not hall.cabin.inside(player.position): closing=false
+	if opened and hall.lift_ok: hall.cabin.check_door(self,dt)
 	hall.tick(dt,opened and not closing)
 	if state!="live": return
 	field.update(dt,real)
