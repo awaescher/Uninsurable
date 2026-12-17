@@ -1,5 +1,15 @@
 # Uninsurable · Build log
 
+## 1.0.1 · Follow the shot
+
+Hold the slow motion control in Photo Mode to advance the scene. Release it to freeze again. The camera moves independently. Hide the overlay with Tab or save a clean shot with Enter. The corner FPS readout is separate from the F3 or F4 detail panel.
+
+The score panel tracks kills, rounds fired and distinct objects damaged or broken, including fixtures, cladding and collateral damage. Options now links directly to the keyboard and mouse controls, including aim, fire and weapon slots. On macOS, Control-click fires during play. Standalone Godot receives the same button event for Control-right-click.
+
+Folio has breakable drawer fronts, finite towers and a street below. Strong impacts leave a wider spray on the surrounding surfaces. Unreal projects marks onto opaque geometry with native decals.
+
+Windows checks cover seven rooms, ten languages, photo advance and refreeze, controls, counters, breakable furniture, impact marks and packaged input. Captures use staged inputs. Godot capture shutdown can report seven texture handles. Native macOS input, Linux and macOS builds remain untested here.
+
 ## 1.0.0 · Hold the doors
 
 The elevator takes six seconds in Sandbox. Calling it in Escape or Horde brings a wave and a 14, 21 or 28 second wait based on difficulty. A person or a physical object in the doorway reverses the closing doors. The three-second retry starts once the doors are fully open and the way is clear. A passing round leaves the doors moving. Walking back out cancels departure.
