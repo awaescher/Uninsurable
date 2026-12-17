@@ -8,7 +8,15 @@ The score panel tracks kills, rounds fired and distinct objects damaged or broke
 
 Folio has breakable drawer fronts, finite towers and a street below. Strong impacts leave a wider spray on the surrounding surfaces. Unreal projects marks onto opaque geometry with native decals.
 
-Windows checks cover seven rooms, ten languages, photo advance and refreeze, controls, counters, breakable furniture, impact marks and packaged input. Captures use staged inputs. Godot capture shutdown can report seven texture handles. Native macOS input, Linux and macOS builds remain untested here.
+Windows checks cover seven rooms, ten languages, photo advance and refreeze, controls, counters, breakable furniture, impact marks and packaged input. Captures use staged inputs. Linux remains untested here.
+
+### Unreal for macOS on Apple silicon
+
+The Unreal 5.9 Development app uses the v1.0.1 game code and requires macOS 14 or later. It is signed ad hoc and has not been notarized. Tests ran on an M4 Max with macOS 27.2.1.
+
+- The bundled simulation passed 251 checks across all seven rooms. Another 34 checks covered photo timing, remapping, simulated Control-click, object counts and Folio damage. The elevator test passed 158 checks.
+- The packaged Unreal renderer passed the room tour, column damage, poses, camera framing and photo mode tests. The extracted app passed menu clicks, mouse look and elevator obstruction and retry. Staged frames showed the new impact marks and counters. Path tracing still showed grain. Tests used scripted input with audio disabled. Physical Control-click remains untested.
+- The standalone Godot app passed 1,300 checks in 42 runs. Staged captures covered options, controls and photo hints in all ten languages. Godot reported seven texture handles at capture shutdown.
 
 ## 1.0.0 · Hold the doors
 
