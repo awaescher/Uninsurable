@@ -107,6 +107,7 @@ func launch(origin,dir,power,hostile=false,injury=0.,scatter=false,style="",show
 	else: advance(shot,RANGE)
 
 const RANGE=56.
+const RUBBLE=preload("res://src/rubble_body.gd")
 
 func visuals(shot):
 	if shot.body or not shot.draw: return
@@ -352,7 +353,7 @@ func advance(s,travel):
 	var left=minf(travel,RANGE-s.distance)
 	while left>.00001:
 		var end=s.p+s.v*left
-		var query=PhysicsRayQueryParameters3D.create(s.p,end,(9 if s.hostile else 1)|32,s.through)
+		var query=PhysicsRayQueryParameters3D.create(s.p,end,(9 if s.hostile else 1)|32|RUBBLE.SHOT_LAYER,s.through)
 		var h=g.get_world_3d().direct_space_state.intersect_ray(query)
 		var dest=end if h.is_empty() else h.position
 		var span=left if h.is_empty() else s.p.distance_to(dest)
@@ -379,6 +380,13 @@ func advance(s,travel):
 		contacts+=1
 		if h.collider==g.player:
 			if s.injury>0.: g.player.injure(s.injury)
+		elif h.collider is RUBBLE:
+			# Loose pieces react once per shot without changing penetration.
+			var rb=h.collider
+			rb.wake()
+			rb.apply_central_impulse(s.v*minf(3.*s.power,rb.mass*4.))
+			s.through.append(h.rid)
+			continue
 		elif h.collider.has_meta("section"):
 			var id=h.collider.get_meta("section")
 			var surface=g.hall.sections.get(id)

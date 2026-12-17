@@ -4,6 +4,7 @@ extends RigidBody3D
 signal landed(pos,kind,speed,mass_hit)
 signal dislodged
 signal rest_changed
+const SHOT_LAYER=128
 var material_kind:=0
 var prior:=Vector3.ZERO
 var spin:=Vector3.ZERO

@@ -6,6 +6,8 @@
 
 The logo, floor plan, screenshots and animation are project work. The pictures in the README are staged Godot captures. In 0.9.7 the lobby sequence uses the game's surface damage, lights and falling debris. Through 0.9.8 the 601 files in `art/`, including import settings, matched version 0.9.6. In 0.9.8 the project added procedural bindings in `src/archive.gd` and `shaders/spines.gdshader`. The new split boards use the existing project textures and wood shaders in `src/venue.gd`, `shaders/teak.gdshader` and `shaders/library_joinery.gdshader`.
 
+The 1.0.2 UI font subset was regenerated from the same Noto source for the revised debris settings in all ten languages.
+
 ## Architecture, characters and sound design
 
 DORN reuses the project’s original KURIER pose and housing in `art/arc10.glb` with an original animated steel bolt and rails in `src/stakes.gd` and `src/prop_motion.gd`. The wave geometry in `src/shockwave.gd` is also generated in-game. In 0.9.36 the in-game model received a faceted steel profile and contrasting gold markings using the same project materials. In 0.9.37 the rails and bolt sit lower on the housing. The original visitor in `art/visitor.glb` uses a new procedural dive pose in `src/rig.gd`. Versions 0.9.35, 0.9.39, 1.0.0 and 1.0.1 refresh the UI subset from the same Noto source credited above.

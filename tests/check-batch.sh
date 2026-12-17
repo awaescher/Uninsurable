@@ -5,10 +5,11 @@ platform=${1:-Source}
 set -- "$platform" "${2:-.}"
 project=${2:-.}
 if test "$platform" = Source; then
-    for fixture in columns supports rubble portraits seams gait treads awareness perception traversal abilities dive pins view_art cabin photo; do
+    for fixture in columns supports rubble retention portraits seams gait treads awareness perception traversal abilities dive pins view_art cabin photo; do
         log="$PWD/captures/$platform-$fixture"
         more=""
         if test "$fixture" = supports; then more="--atrium"; fi
+        if test "$fixture" = retention; then more="--eden"; fi
         limit=3100
         if test "$fixture" = dive; then limit=14000; fi
         if test "$fixture" = pins; then limit=5000; fi

@@ -49,8 +49,13 @@ var split_count=0
 var gravel=RandomNumberGenerator.new()
 var spalls=0
 const RUBBLE=preload("res://src/rubble_body.gd")
+const PANEL=preload("res://src/panel_body.gd")
 const FALL=preload("res://src/fall_mix.gd")
-const FRAGMENT_LIMIT=128
+const SMALL_EXTENT=.4
+const SMALL_LIMIT=1024
+const LIMITED_SMALL_LIMIT=128
+# Insertion order spans both structural rubble and loose shards.
+var small_debris:Dictionary[RigidBody3D,float]={}
 var chip_mesh
 var chip_source:Array
 var quad=QuadMesh.new()
@@ -231,10 +236,56 @@ func concrete_fall(p,n,wear):
 
 func trim():
 	deposits.clear_floor()
-	for pair in [[marks,220],[bodies,64],[fragments,FRAGMENT_LIMIT]]:
-		while pair[0].size()>pair[1]:
-			var node=pair[0].pop_front()
-			if is_instance_valid(node): node.queue_free()
+	while marks.size()>220:
+		var node=marks.pop_front()
+		if is_instance_valid(node): node.queue_free()
+
+func track_debris(rb:RigidBody3D):
+	if small_piece(rb):
+		small_debris[rb]=clock
+	elif rb is RUBBLE:
+		rb.collision_layer|=RUBBLE.SHOT_LAYER
+
+func small_piece(rb:RigidBody3D)->bool:
+	# Leave whole panels, compound fixtures and unknown shapes interactive.
+	# A thin plank can be very light and still span a doorway.
+	if rb is PANEL or rb.has_meta("shaft"): return false
+	var owners=rb.get_shape_owners()
+	if owners.size()!=1 or rb.shape_owner_get_shape_count(owners[0])!=1: return false
+	var shape=rb.shape_owner_get_shape(owners[0],0)
+	var size:Vector3
+	if shape is BoxShape3D:
+		size=shape.size
+	elif shape is ConvexPolygonShape3D:
+		var points=shape.points
+		if points.is_empty(): return false
+		var bounds=AABB(points[0],Vector3.ZERO)
+		for p in points: bounds=bounds.expand(p)
+		size=bounds.size
+	else: return false
+	size*=rb.shape_owner_get_transform(owners[0]).basis.get_scale().abs()
+	# Fracture hulls are slightly inset from the visible surface.
+	for child in rb.get_children():
+		if child is MeshInstance3D and child.mesh:
+			size=size.max(child.mesh.get_aabb().size*child.scale.abs())
+	size*=rb.scale.abs()
+	return size[size.max_axis_index()]<=SMALL_EXTENT
+
+func retire_debris():
+	var limit=SMALL_LIMIT if game.keep_traces else LIMITED_SMALL_LIMIT
+	var count=mini(48,small_debris.size()-limit)
+	if count<=0: return
+	var batch:Array[RigidBody3D]=[]
+	for rb in small_debris:
+		if clock-small_debris[rb]<3.: break
+		if not (rb.freeze or rb.sleeping): continue
+		batch.append(rb)
+		if batch.size()>=count: break
+	for rb in batch:
+		small_debris.erase(rb)
+		fragments.erase(rb)
+		bodies.erase(rb)
+		rb.queue_free()
 
 func listen(rb):
 	var kind=FALL.STONE
@@ -265,30 +316,20 @@ func fall_contact(point,kind,speed,mass_hit):
 func keep_body(rb):
 	listen(rb)
 	rb.collision_layer|=64
-	if not game.keep_traces and bodies.size()>=64:
-		var i=0
-		while i<bodies.size()-1 and bodies[i].has_meta("shaft"): i+=1
-		var old=bodies.pop_at(i)
-		if is_instance_valid(old): old.queue_free()
 	add_child(rb)
 	bodies.append(rb)
+	track_debris(rb)
 
 func anchor(p): return Vector4(p.x,p.y,p.z,1.)
 
 func keep_fragment(rb):
 	if rb is RUBBLE: listen(rb)
-	if not game.keep_traces and fragments.size()>=FRAGMENT_LIMIT:
-		var retire=0
-		for i in fragments.size():
-			if fragments[i].sleeping:
-				retire=i
-				break
-		fragments.pop_at(retire).queue_free()
 	add_child(rb)
 	fragments.append(rb)
+	track_debris(rb)
 
 func peel(t,n,panel,face):
-	var tile=preload("res://src/panel_body.gd").new()
+	var tile=PANEL.new()
 	tile.plate=panel
 	tile.origin=panel.get("origin",t.origin)
 	tile.face=face
@@ -791,6 +832,7 @@ func tick(dt):
 	clock+=dt
 	for i in range(fragments.size()-1,-1,-1):
 		if fragments[i].position.y< -8.:
+			small_debris.erase(fragments[i])
 			fragments[i].queue_free()
 			fragments.remove_at(i)
 	for i in range(showers.size()-1,-1,-1):
@@ -825,6 +867,7 @@ func tick(dt):
 	flake_step+=dt
 	for i in range(bodies.size()-1,-1,-1):
 		if bodies[i].position.y< -8.:
+			small_debris.erase(bodies[i])
 			bodies[i].queue_free()
 			bodies.remove_at(i)
 
