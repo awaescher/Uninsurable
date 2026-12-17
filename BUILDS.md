@@ -1,5 +1,19 @@
 # Uninsurable · Build log
 
+## 1.0.2 · Room for the next wave
+
+Archive starts with 9,471 physics bodies. The old limit of 10,240 could leave a ragdoll half built, stretch an arm across the room or stop newly spawned enemies. The new limit is 65,536. Fallen enemies stay in the room and can still be hit, even on Limited. Small debris cleanup leaves decals on surviving surfaces alone.
+
+Settled pieces measuring at most 40 cm along each local axis are removed in small batches, oldest first. More keeps up to 1,024 small pieces and Limited keeps 128. Auto uses the higher budget on High and Ultra. All three settings preserve large debris, including long thin pieces. Shots now push loose large chunks without changing the path or strength of the round.
+
+### macOS verification
+
+- With 614 extra fragments in Archive, 1.0.1 stretched a limb in wave 3 and left four new enemies motionless in wave 4. In the same staged test, 1.0.2 kept the joints together through five waves. All 20 bodies and 1,500 test decals remained in the scene. Simultaneous visibility depends on the camera and rendering limits.
+- In Eden, a staged wave 69 moved and fell normally after 123 kills and 1,429 damaged objects. A separate 70-wave run retained all 280 bodies. Both packaged simulations passed 262 retention checks, 34 input and photo checks and 158 elevator checks.
+- Standalone Godot passed 1,300 checks across seven rooms. The bundled Unreal simulation passed 251 checks. The Unreal renderer passed the room tour, column damage, wardrobe, camera and photo checks. The extracted app passed mouse input, elevator obstruction and retry tests. Staged Godot captures covered debris removal and all ten languages.
+
+Tests ran on an M4 Max using scripted input. Physics capacity and memory remain finite. Limited still caps surface marks at 220. Godot reported seven texture handles on capture shutdown. Unreal path tracing still showed grain. The Mac apps are signed ad hoc and have not been notarized. Unreal requires Apple silicon and macOS 14 or later. Intel, Windows, Linux, physical controls and audio were not tested for this version.
+
 ## 1.0.1 · Follow the shot
 
 Hold the slow motion control in Photo Mode to advance the scene. Release it to freeze again. The camera moves independently. Hide the overlay with Tab or save a clean shot with Enter. The corner FPS readout is separate from the F3 or F4 detail panel.
