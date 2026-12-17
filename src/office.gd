@@ -79,7 +79,55 @@ func atmosphere(h,env):
 	sun.shadow_bias=.015
 	sun.shadow_blur=1.14
 
+# The office is on level twelve. The street, roofs and window ribbons
+# share instanced meshes in both renderers, outside the playable footprint.
+const STREET=-38.4
+func exterior(h):
+	var city=RandomNumberGenerator.new()
+	city.seed=429
+	var palette={"road":"394451","curb":"717c87","concrete":"949a9e","crown":"c2bfb7",
+		"blue":"506f83","shade":"354756","light":"edc48b","lane":"d1cec0","tree":"476854"}
+	for key in palette:
+		var name="city_"+key
+		h.surface(name,palette[key],.05,.68,1.42 if key=="light" else 0.)
+		h.batches[name]=[]
+	block(h,"road",Vector3(0,STREET-.3,0),Vector3(180,.6,180))
+	for side in [-1,1]:
+		block(h,"curb",Vector3(side*11.,STREET,0),Vector3(4.,.24,136.))
+		block(h,"shade",Vector3(side*5.,STREET*.5-2.,0),Vector3(9.,-STREET-4.,39.))
+		for k in range(-14,15):
+			block(h,"lane",Vector3(side*16.,STREET+.022,k*4.),Vector3(.14,.02,2.1))
+			if k%2==0:
+				block(h,"tree",Vector3(side*12.,STREET+2.6,k*4.),Vector3(2.2,3.8,2.6))
+		for row in 2:
+			for j in range(-4,5):
+				var z=j*13.8+row*4.
+				var depth=city.randf_range(9.,14.)
+				var wide=city.randf_range(9.8,12.7)
+				var x=(21.+row*21.+depth*.5)*side
+				var floors=city.randi_range(5,15)+row*4
+				var roof=STREET+floors*3.1
+				var tone="concrete" if (j+row)%3 else "shade"
+				block(h,"curb",Vector3(x,STREET,z),Vector3(depth+2.6,.24,13.4))
+				block(h,tone,Vector3(x,(STREET+roof)*.5,z),Vector3(depth,roof-STREET,wide))
+				block(h,"crown",Vector3(x,roof,z),Vector3(depth+.32,.37,wide+.32))
+				block(h,"shade",Vector3(x,roof+.8,z+1.),Vector3(depth*.46,1.5,wide*.48))
+				block(h,"concrete",Vector3(x,roof+1.79,z+.7),Vector3(1.7,.52,1.9))
+				var front=x-side*(depth*.5+.04)
+				for k in floors:
+					var y=STREET+1.65+k*3.1
+					block(h,"blue",Vector3(front,y,z),Vector3(.11,1.93,wide-.56))
+					block(h,"blue",Vector3(x,y,z),Vector3(depth-.56,1.93,wide+.12))
+					if city.randf()<.38:
+						block(h,"light",Vector3(front-side*.07,y,z+city.randi_range(-2,2)*wide/6.),Vector3(.06,1.81,wide*.145))
+				for k in range(-2,4):
+					block(h,tone,Vector3(front-side*.1,(STREET+roof)*.5,z+(k-.5)*wide/6.),Vector3(.24,roof-STREET,.24))
+
+func block(h,key,center,extent):
+	h.batches["city_"+key].append(Transform3D(Basis.IDENTITY.scaled(extent),center))
+
 func build(h):
+	exterior(h)
 	for side in [-1,1]:
 		end_wall(h,side)
 		perimeter(h,side)
@@ -262,8 +310,9 @@ func workstation(h,p,yaw,divider,side):
 	h.part(top,D*.458-UP*.008,Vector3(2.054,.031,.009),"ash")
 	var files=item(h,p+b.x*.563+UP*.334,Vector3(.456,.664,.641),"lacquer","drawer",yaw,-1,2.1)
 	for i in 3:
-		h.part(files,Vector3(0.,(i-1)*.201,.332),Vector3(.422,.188,.021),"chalk")
-		h.part(files,Vector3(0.,(i-1)*.201+.043,.35),Vector3(.157,.017,.041),"steel")
+		var front=item(h,files.p+b*Vector3(0.,(i-1)*.201,.332),Vector3(.422,.188,.021),"chalk","front",yaw,files.id)
+		secondary_shape(front,Vector3(0.,.043,.018),Vector3(.157,.017,.041))
+		h.part(front,Vector3(0.,.043,.018),Vector3(.157,.017,.041),"steel")
 	if divider:
 		var back=p-b.z*.48
 		var panel=item(h,back+UP*.89,Vector3(2.2,1.055,.065),"petrol","cloth",yaw,top.id,2.72)
@@ -331,8 +380,11 @@ func cabinet(h,p,yaw):
 	var s=item(h,p+UP*.592,Vector3(2.11,1.172,.51),"chalk","drawer",yaw,-1,2.45)
 	for i in 2:
 		var y=.274-i*.54
-		h.part(s,Vector3(0.,y,.26),Vector3(2.022,.5,.023),"veneer")
-		for k in 5: binders(h,p+Basis(UP,yaw)*Vector3((k-2)*.397,y+.546,.381),yaw,s.id)
+		var b=Basis(UP,yaw)
+		for k in 5:
+			var x=(k-2)*.397
+			var front=item(h,s.p+b*Vector3(x,y,.27),Vector3(.396,.5,.028),"veneer","front",yaw,s.id)
+			binders(h,p+b*Vector3(x,y+.546,.416),yaw,front.id)
 	var printer=item(h,p+UP*1.376,Vector3(.653,.391,.524),"lacquer","terminal",yaw,s.id)
 	h.part(printer,Vector3(0.,.162,.24),Vector3(.6,.094,.102),"steel")
 	h.part(printer,Vector3(0.,-.04,.263),Vector3(.527,.116,.017),"coal")
@@ -430,7 +482,7 @@ func tear(h,s,p,n):
 		mark.mesh.size=Vector3(.087,.074,.009)
 		mark.material_override=h.materials.coal
 		s.body.add_child(mark)
-		mark.global_position=p
+		mark.global_position=p+n*.006
 		mark.look_at(p+n,X if absf(n.y)>.9 else UP)
 	shower(h,p,n,"petrol" if cloth else "ash",15,.061)
 	h.game.sound.at("felt" if cloth else "veneer",p,-3.,1.12,true)
@@ -449,6 +501,10 @@ func release(h,s,p,n,chain):
 		"frame","duct","beam","chair":
 			f.metal_contact(p,n,21 if not chain else 8)
 			h.game.sound.surface("iron",p,.82,chain,h.clock)
+			f.drop_part(s,s.parts[0],n)
+		"front":
+			h.game.sound.at("veneer",p,-2.,.93,true)
+			shower(h,p,n,"ash",12,.057)
 			f.drop_part(s,s.parts[0],n)
 		"cloth","paper","leaves":
 			var key={"cloth":"petrol","paper":"print","leaves":"fern"}[s.finish]
