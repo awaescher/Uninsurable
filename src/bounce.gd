@@ -13,6 +13,7 @@ var revision=-1
 var next=0.
 var door_step=-1
 var running=false
+var field_ready=false
 var amount=0.
 var writes=0
 var available=false
@@ -53,7 +54,7 @@ func setup(h):
 
 func bind(mat):
 	if not available: return
-	mat.set_shader_parameter("bounce_strength",amount)
+	mat.set_shader_parameter("bounce_strength",amount if field_ready else 0.)
 	var tex=view.get_texture() if running else null
 	if running and paths and hardware and hardware.texture and not hardware.failed:
 		tex=hardware.texture
@@ -69,7 +70,16 @@ func configure(enable,high):
 	samples=144 if paths else (96 if high else 48)
 	amount=(.32 if hall.theme==2 else .72) if running else 0.
 	bind_all()
-	if running: trace()
+	if running:
+		trace()
+		# A reflection probe can capture a face before the HDR viewport
+		# has drawn its first light grid, then keep those pixels indefinitely.
+		if not field_ready and not RenderingServer.frame_post_draw.is_connected(first_light):
+			RenderingServer.frame_post_draw.connect(first_light,CONNECT_ONE_SHOT)
+
+func first_light():
+	field_ready=true
+	if running: bind_all()
 
 func published():
 	if not paths or not running: return
