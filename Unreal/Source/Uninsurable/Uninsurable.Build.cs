@@ -7,7 +7,7 @@ public class Uninsurable : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
         PrivateDependencyModuleNames.AddRange(new[] {
-            "Sockets", "Networking", "Slate", "SlateCore", "RenderCore", "RHI",
+            "ApplicationCore", "Sockets", "Networking", "Slate", "SlateCore", "RenderCore", "RHI",
             "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription"
         });
     }

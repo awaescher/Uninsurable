@@ -24,7 +24,9 @@
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SViewport.h"
 #include "Widgets/SWindow.h"
-#if PLATFORM_WINDOWS
+#if PLATFORM_MAC
+#include "Mac/MacApplication.h"
+#elif PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
 #endif
 
@@ -189,6 +191,9 @@ FString KeyName(FKey Key)
         {EKeys::LeftControl,TEXT("Ctrl")}, {EKeys::RightControl,TEXT("Ctrl")},
         {EKeys::LeftAlt,TEXT("Alt")}, {EKeys::RightAlt,TEXT("Alt")},
         {EKeys::BackSpace,TEXT("Backspace")}, {EKeys::SpaceBar,TEXT("Space")},
+        {EKeys::Comma,TEXT("Comma")}, {EKeys::Period,TEXT("Period")}, {EKeys::Semicolon,TEXT("Semicolon")},
+        {EKeys::Slash,TEXT("Slash")}, {EKeys::Backslash,TEXT("BackSlash")}, {EKeys::Equals,TEXT("Equal")},
+        {EKeys::LeftBracket,TEXT("BracketLeft")}, {EKeys::RightBracket,TEXT("BracketRight")},
         {EKeys::PageUp,TEXT("PageUp")}, {EKeys::PageDown,TEXT("PageDown")},
         {EKeys::Zero,TEXT("0")}, {EKeys::One,TEXT("1")}, {EKeys::Two,TEXT("2")},
         {EKeys::Three,TEXT("3")}, {EKeys::Four,TEXT("4")}, {EKeys::Five,TEXT("5")},
@@ -279,6 +284,9 @@ struct FInsuranceSession
 
     ~FInsuranceSession()
     {
+#if PLATFORM_MAC
+        if (Captured && MacApplication) MacApplication->SetIsRightClickEmulationEnabled(true);
+#endif
         if (ControlsLighting())
         {
             Shadows.Apply(false, 0);
@@ -310,6 +318,9 @@ struct FInsuranceSession
         if (State.IsEmpty() || Captured!=Grab)
         {
             Captured = Grab;
+#if PLATFORM_MAC
+            if (MacApplication) MacApplication->SetIsRightClickEmulationEnabled(!Grab);
+#endif
             MenuInput->SetVisibility(Grab ? EVisibility::Collapsed : EVisibility::Visible);
             IgnoreMouseUntil = FPlatformTime::Seconds()+.12;
             Player.SetShowMouseCursor(!Grab);
@@ -460,6 +471,7 @@ struct FInsuranceSession
                 case 60: Link.Send(TEXT("B 1 1\nB 0 1\n")); break;
                 case 100: Capture(TEXT("lift-dent")); break;
                 case 105: Link.Send(TEXT("K 1 F\nK 0 F\n")); break;
+                case 178: Capture(TEXT("lift-print")); break;
                 case 558: Capture(TEXT("lift-open")); break;
                 case 565: Link.Send(TEXT("K 1 W\n")); break;
                 case 630: Link.Send(TEXT("K 0 W\n")); break;
@@ -678,7 +690,7 @@ struct FInsuranceSession
             if (Op==0) break;
             if (Op>32) return false;
             Counts[Op]++;
-            const bool Ok = (Op<=8 || Op==24) ? Geometry->Read(Op,Reader) :
+            const bool Ok = (Op<=8 || (Op>=24 && Op<=26)) ? Geometry->Read(Op,Reader) :
                 Op==20 ? Lights->Read(Reader) : Op==21 ? Lights->Environment(Reader) :
                 Op==22 ? Geometry->Motion(Reader, Lights->SimulationTime) :
                 Op==23 ? View.Feedback(Reader) : Overlay.Read(Op,Reader);
@@ -717,7 +729,7 @@ struct FInsuranceSession
         // Interactive play stays in deferred mode. Path tracing accumulates
         // samples only on a frozen photo. Never force it on an unsupported RHI.
         auto* Viewport = Player.GetWorld()->GetGameViewport();
-        const bool RequestPaths = CanTracePaths && !PathsUnavailable && NewState==TEXT("photo") &&
+        const bool RequestPaths = CanTracePaths && !PathsUnavailable && NewState==TEXT("photo") && Speed >= 1.f &&
             ((Flags & 128) || (Indirect & 3)==3 || FParse::Param(FCommandLine::Get(),TEXT("UninsurablePath")));
         if (UsingPaths != RequestPaths)
         {
@@ -808,7 +820,8 @@ FReply SInsuranceMenuInput::Pointer(const FGeometry& G, const FPointerEvent& E, 
     }
     const FKey Key = E.GetEffectingButton();
     const int32 Button = Action >= 4 ? Action : Key == EKeys::LeftMouseButton ? 1 :
-        Key == EKeys::RightMouseButton ? 2 : Key == EKeys::MiddleMouseButton ? 3 : 0;
+        Key == EKeys::RightMouseButton ? 2 : Key == EKeys::MiddleMouseButton ? 3 :
+        Key == EKeys::ThumbMouseButton ? 8 : Key == EKeys::ThumbMouseButton2 ? 9 : 0;
     if (!Button) return FReply::Unhandled();
     Last = Pos;
     Session->Link.Send(FString::Printf(TEXT("B %d %d %.2f %.2f\n"), int32(Action > 0), Button, Pos.X, Pos.Y));
@@ -862,7 +875,8 @@ bool AInsuranceController::InputKey(const FInputKeyEventArgs& Params)
         return Super::InputKey(Params);
     const int32 Pressed = Params.Event!=IE_Released;
     const int32 Button = Key==EKeys::LeftMouseButton ? 1 : Key==EKeys::RightMouseButton ? 2 :
-        Key==EKeys::MiddleMouseButton ? 3 : Key==EKeys::MouseScrollUp ? 4 : Key==EKeys::MouseScrollDown ? 5 : 0;
+        Key==EKeys::MiddleMouseButton ? 3 : Key==EKeys::ThumbMouseButton ? 8 :
+        Key==EKeys::ThumbMouseButton2 ? 9 : Key==EKeys::MouseScrollUp ? 4 : Key==EKeys::MouseScrollDown ? 5 : 0;
     if (Button)
     {
         // A release may arrive after opening the pause menu with a button held.

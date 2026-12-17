@@ -891,6 +891,45 @@ float transmission = (1.-smoothstep(.59,.93,p.x))*(1.-smoothstep(.67,.96,p.y));
         save(material)
 
 
+def contact_prints():
+    for family in ("Spatter", "Pool"):
+        s = Surface(family)
+        configure(s.material, material_domain=ue.MaterialDomain.MD_DEFERRED_DECAL,
+                  blend_mode=ue.BlendMode.BLEND_TRANSLUCENT)
+        code = """
+float2 p = uv * 2. - 1.;
+float a = atan2(p.y,p.x);
+float r = length(p);
+float edge = r + .042*sin(a*7.) + .037*sin(a*11.) + .024*cos(a*19.);
+"""
+        if family == "Pool":
+            code += "return .95*(1.-smoothstep(.72,.76,edge));"
+        else:
+            code += """
+float coverage = 1.-smoothstep(.11,.18,edge);
+[unroll] for (int i=0; i<3; ++i) {
+    float2 q = p*(8.+i*11.)+i*7.3;
+    float2 cell = floor(q);
+    float3 h = frac(float3(cell.xyx)*float3(.1031,.103,.0973));
+    h += dot(h,h.yxz+33.33);
+    h = frac((h.xxy+h.yzz)*h.zyx);
+    float radius = (.17+.33*h.z)*(1.-smoothstep(.04,1.,r));
+    float d = length(frac(q)-.5-(h.xy-.5)*.49);
+    coverage = max(coverage,1.-smoothstep(radius*.64,radius+.015,d));
+}
+return .94*coverage*(1.-smoothstep(.75,.99,r));
+"""
+        mask, _ = s.node("Custom", 1, description=family, inputs=[], code=code, output_type=TYPE.CMOT_FLOAT1)
+        LIB.add_custom_input(mask, "uv")
+        connect(s.node("TextureCoordinate", 2), mask, "uv")
+        tint, _ = s.node("Constant3Vector", 1, constant=ue.LinearColor(.061, .0017, .004, 1))
+        if not (LIB.connect_material_property(mask, "", PROP.MP_OPACITY)
+                and LIB.connect_material_property(tint, "", PROP.MP_BASE_COLOR)):
+            raise RuntimeError(f"Failed to bind {family}")
+        save(s.material)
+
+
+contact_prints()
 caustics()
 transoms()
 standard_surfaces()

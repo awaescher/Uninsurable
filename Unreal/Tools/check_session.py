@@ -119,6 +119,14 @@ def check(base=ROOT / "Unreal/Content/Simulation", command=None):
                     frozen_clock = clock
                     advance(count=3)
                     assert clock == frozen_clock, "material drift during photo"
+                    fixed_camera = pose
+                    advance("K 1 Ctrl\n", 8)
+                    assert clock > frozen_clock and pose == fixed_camera, "photo slow motion"
+                    advance("K 0 Ctrl\n", 3)
+                    paused_again = clock
+                    advance(count=4)
+                    assert clock == paused_again and pose == fixed_camera, "photo refreeze"
+                    print("Photo advance, fixed viewpoint and refreeze passed")
                     key("P", 0, "live")
                     key("Escape", 0, "pause")
                     client.sendall(b"Q\n")

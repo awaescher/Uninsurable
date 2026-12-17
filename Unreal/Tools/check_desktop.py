@@ -69,7 +69,7 @@ def save_frames(profile, dest, label, text):
     if label == "pointer":
         frames = ["settings"]
     elif label == "lift":
-        frames = ["lift-call", "lift-dent", "lift-open", "lift-inside", "lift-close",
+        frames = ["lift-call", "lift-dent", "lift-print", "lift-open", "lift-inside", "lift-close",
                   "lift-blocked", "lift-retry", "lift-resume", "lift-end"]
     elif label == "tour":
         frames = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]

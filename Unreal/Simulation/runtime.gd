@@ -94,11 +94,73 @@ func _ready():
 	get_tree().node_removed.connect(untrack)
 	if peer.connect_to_host("127.0.0.1",port)!=OK: get_tree().quit(1)
 
+# Only dirty decal transforms cross the bridge. Static marks never need
+# another packet. Growing pools and moving door leaves follow their hosts.
+var new_marks={}
+var mobile_marks={}
+var growing_marks={}
+var removed_marks=[]
+var mark_pose={}
+
+func write_marks(game,reset):
+	if reset:
+		mark_pose.clear()
+		removed_marks.clear()
+		new_marks.clear()
+		mobile_marks.clear()
+		growing_marks.clear()
+		for node in game.hall.find_children("*","Decal",true,false): track(node)
+	for id in removed_marks:
+		buf.put_u8(26)
+		buf.put_u32(id & 0xffffffff)
+	removed_marks.clear()
+	for id in new_marks:
+		var decal=new_marks[id]
+		var parent=decal.get_parent()
+		var section=game.hall.sections.get(parent.get_meta("section",-1))
+		if parent is RigidBody3D or (section and (section.kind=="lift" or section.get("mount",-1) in game.hall.doors)):
+			mobile_marks[id]=decal
+		elif not decal.has_meta(&"growing"): write_mark(id,decal)
+		# A stationary pool only needs updates until it reaches its full size.
+		else: growing_marks[id]=decal
+	new_marks.clear()
+	var finished=[]
+	for id in growing_marks:
+		var decal=growing_marks[id]
+		write_mark(id,decal)
+		if not decal.has_meta(&"growing"): finished.append(id)
+	for id in finished: growing_marks.erase(id)
+	for id in mobile_marks: write_mark(id,mobile_marks[id])
+
+func write_mark(id,decal):
+	var pose=decal.global_transform
+	var b=pose.basis
+	var size=decal.size
+	pose.basis=Basis(b.x*size.x,-b.z*size.z,b.y*size.y)
+	if mark_pose.get(id)==pose: return
+	mark_pose[id]=pose
+	buf.put_u8(25)
+	buf.put_u32(id & 0xffffffff)
+	buf.put_u8(int(decal.has_meta(&"pool")))
+	Scene.write_transform(buf,pose)
+
 func track(node):
+	if node is Decal: new_marks[node.get_instance_id()]=node
 	if node is Light3D: lights[node.get_instance_id()]=node
 
 func untrack(node):
+	if node is Decal:
+		var id=node.get_instance_id()
+		new_marks.erase(id)
+		mobile_marks.erase(id)
+		growing_marks.erase(id)
+		if mark_pose.erase(id): removed_marks.append(id)
 	if node is Light3D: lights.erase(node.get_instance_id())
+
+func hud_corner():
+	var size=Vector2(resolution)
+	var scale=minf(size.x/1600.,size.y/900.)
+	return (size/scale+Vector2(1600,900))*.5 if scale>0. else Vector2(1600,900)
 
 func input_row(row,game):
 	var s=row.split(" ")
@@ -274,7 +336,7 @@ func _process(_dt):
 		session=""
 	var game=get_tree().current_scene
 	if not is_instance_valid(game) or not is_instance_valid(game.hall): return
-	if game.state in ["live","menu"]: scene_time+=_dt
+	if game.simulating() or game.state=="menu": scene_time+=_dt
 	read_input(game)
 	if not is_processing() or waiting or not is_instance_valid(game.hall): return
 	if lift_review:
@@ -285,6 +347,8 @@ func _process(_dt):
 			game.field.charge=game.field.REQUIRED
 		if review_frame==100:
 			print("Lift dent ",game.hall.doors.any(func(id):return game.hall.sections[id].has("metal")))
+		if review_frame==125 and game.state=="live":
+			game.effects.contacts.apply(game.effects,Vector3(.68,1.56,-18.05),Vector3.FORWARD,3.8,true)
 		if review_frame==655 and game.state=="live":
 			game.player.yaw=PI
 			game.player.pitch=0.
@@ -309,7 +373,7 @@ func _process(_dt):
 	buf.clear()
 	buf.put_u32(0)
 	var flags=int(reset) | int(toggle_window)<<1 | int(photo)<<2 | int(game.overlay.page!="home")<<3 | int(open_folder)<<4
-	buf.put_u8(flags | rays<<5 | int(photo_paths)<<7)
+	buf.put_u8(flags | rays<<5 | int(photo_paths and not game.photo.advancing)<<7)
 	open_folder=false
 	toggle_window=false
 	photo=false
@@ -325,6 +389,7 @@ func _process(_dt):
 	if reset: scene_time=0.
 	write_motion(game.hall.spa.water if game.hall.spa else null)
 	geo.append_frame(game,buf,reset)
+	write_marks(game,reset)
 	# The room and time of day are rebuilt together. A quality change
 	# can also rebalance the indirect component without rebuilding the room.
 	var env=game.env

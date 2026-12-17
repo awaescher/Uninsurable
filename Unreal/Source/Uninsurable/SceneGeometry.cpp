@@ -5,6 +5,7 @@
 #include "SurfaceLibrary.h"
 
 #include "Async/ParallelFor.h"
+#include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -282,6 +283,37 @@ struct FSceneGeometry::FImpl
     ~FImpl()
     {
         for (auto& Pair : Instances) Pair.Value.Release();
+        for (auto& Pair : Prints) if (Pair.Value.IsValid()) Pair.Value->DestroyComponent();
+    }
+
+    TMap<uint32,TWeakObjectPtr<UDecalComponent>> Prints;
+    TStrongObjectPtr<UMaterial> Spatter;
+    TStrongObjectPtr<UMaterial> Pool;
+
+    bool Project(uint32 ID, FSceneReader& R)
+    {
+        const bool bPool = R.U8() != 0;
+        const FTransform Pose = R.Transform();
+        if (!R.Good() || !Owner.IsValid()) return false;
+        UDecalComponent* Decal = Prints.FindRef(ID).Get();
+        if (!Decal)
+        {
+            auto& Parent = bPool ? Pool : Spatter;
+            if (!Parent.IsValid())
+                Parent.Reset(LoadObject<UMaterial>(nullptr, bPool ? TEXT("/Game/Surfaces/M_Pool.M_Pool") :
+                                                                    TEXT("/Game/Surfaces/M_Spatter.M_Spatter")));
+            if (!Parent.IsValid()) return false;
+            Decal = NewObject<UDecalComponent>(Owner.Get());
+            Decal->SetupAttachment(Owner->GetRootComponent());
+            Decal->DecalSize = FVector(50.);
+            Decal->SetFadeScreenSize(.0015f);
+            Decal->SetDecalMaterial(Parent.Get());
+            Decal->SetRelativeTransform(Pose);
+            Decal->RegisterComponent();
+            Prints.Add(ID, Decal);
+        }
+        else Decal->SetRelativeTransform(Pose);
+        return true;
     }
 
     TWeakObjectPtr<AActor> Owner;
@@ -670,6 +702,11 @@ bool FSceneGeometry::Read(uint8 Op, FSceneReader& R)
             Scene.Definitions.Remove(ID);
             return true;
         case 8: return Scene.ResizeBatch(ID, R);
+        case 25: return Scene.Project(ID, R);
+        case 26:
+            if (auto* Decal = Scene.Prints.FindRef(ID).Get()) Decal->DestroyComponent();
+            Scene.Prints.Remove(ID);
+            return true;
         default: return false;
     }
 }
