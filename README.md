@@ -6,7 +6,7 @@ The elevator is right there. The floor between you and it is negotiable.
 
 ![The lobby comes apart in a shower of sparks, stone and falling ceiling panels](docs/impact.gif)
 
-**Uninsurable** is a single-player first-person action game about getting out of seven very expensive buildings. Call the elevator, survive the wait and get inside. Even the elevator can break.
+**Uninsurable** is a single-player first-person action game about getting out of seven very expensive buildings. Call the elevator, survive the wait and step inside. Close the doors to escape. A last-second visitor or a flying chunk of concrete can send them sliding open again.
 
 ## The room remembers
 

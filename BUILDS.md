@@ -1,5 +1,15 @@
 # Uninsurable · Build log
 
+## 1.0.0 · Hold the doors
+
+The elevator takes six seconds in Sandbox. Calling it in Escape or Horde brings a wave and a 14, 21 or 28 second wait based on difficulty. A person or a physical object in the doorway reverses the closing doors. The three-second retry starts once the doors are fully open and the way is clear. A passing round leaves the doors moving. Walking back out cancels departure.
+
+Metal dents retain the surface finish, bevels and original texture coordinates on either side of the elevator. Menu arrows now follow their visible positions. Use the arrow keys, mouse wheel or right click to go back, or press Shift+Tab for the previous game mode.
+
+Godot now waits for the first indirect light grid before sampling it. This prevents bright or black patches in corridor reflections after rapid room and quality changes. The Lobby view from the elevator was checked after cycling through Neon, Ultra and Auto.
+
+Windows checks cover seven rooms, ten languages, held and remapped input, material continuity, a visitor in the opening, a flying prop, a passing round, automatic retry and the final exit. Staged Godot and Unreal captures use isolated profiles. Godot capture shutdown can report seven texture handles. The Unreal macOS and Linux packages were not tested.
+
 ## 0.9.39 · Step inside the elevator
 
 Approach the elevator in any room or mode to see the current action key. Press F to call it, walk into the lit cabin, then press F again to close the doors. Stepping back onto the sill reopens them. The run ends when both leaves meet with the player inside. Escape keeps its defence timer and rewards. Sandbox and Horde offer a quick exit without an extra wave or Escape bonuses.
