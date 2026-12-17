@@ -276,7 +276,7 @@ func action_step(dt,visible_now):
 		if not spotted and age>.5:
 			spotted=game.sound.voices.callout(self,"sight")
 		exposed_time=.35
-		last_sight=game.camera.position
+		last_sight=game.player.view.position
 	else: exposed_time=maxf(0.,exposed_time-dt)
 	if behaviour.state in ["hide","rest","step","seek"]:
 		burst_left=0
@@ -303,15 +303,15 @@ func action_step(dt,visible_now):
 			if game.layout==2: row=clampf(roundf(last_sight.z/4.8)*4.8,-14.4,14.4)
 			focus_point=Vector3(side*(5.52 if game.layout==0 else 4.8),randf_range(.89,2.52),row)
 	var active=burst_index==0 and visible_now and impact_allowed and game.player.dash<=0.
-	var endpoint=game.camera.position if active else focus_point+Vector3(randf_range(-.91,.91),randf_range(-.56,.57),randf_range(-.72,.72))
-	if not active and visible_now and endpoint.distance_to(game.camera.position)<.72:
+	var endpoint=game.player.view.position if active else focus_point+Vector3(randf_range(-.91,.91),randf_range(-.56,.57),randf_range(-.72,.72))
+	if not active and visible_now and endpoint.distance_to(game.player.view.position)<.72:
 		endpoint.x+=1.38*(1. if left else -1.)
 	if not active and randf()<.14:
 		endpoint+=Vector3(randf_range(-2.3,2.3),randf_range(-1.,1.62),0.)
 	# The raised field draws visible salvos back from scenery. Preserve
 	# cover and collision, and never manufacture captures on the player.
 	if game.field.active and visible_now and not active:
-		endpoint=game.camera.position+Vector3(randf_range(-.92,.92),randf_range(-.59,.59),randf_range(-.44,.44))
+		endpoint=game.player.view.position+Vector3(randf_range(-.92,.92),randf_range(-.59,.59),randf_range(-.44,.44))
 	var damage=[4.,7.,11.][game.difficulty] if active else .0
 	if rig.paired and props_glow.get_parent()!=(rig.offhand if paired_left else rig.prop):
 		props_glow.reparent(rig.offhand if paired_left else rig.prop,false)

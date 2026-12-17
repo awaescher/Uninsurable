@@ -1323,7 +1323,7 @@ func ability(g,n):
 			p.position=Vector3(0.,.04,7.44)
 			g.spawn(0,Vector3(1.36,.05,2.)).speed=0.
 			g.enemies[0].cooldown=40.
-			check(g.bindings.keys.has(KEY_F) and g.bindings.keys.size()==19 and g.bindings.keys.has(KEY_P),"field can be remapped")
+			check(g.bindings.keys.has(KEY_F) and g.bindings.keys.size()==33 and g.bindings.keys.has(KEY_P),"field can be remapped")
 			check(["suspend","catch","repulse","adler0","ring_out","storm0"].all(func(k):return g.sound.clips.has(k) and g.sound.clips[k].get_length()>.3),"six new sound cues")
 		9:
 			g.sound.voices.pressure(g,Vector3(.92,1.3,2.42),Vector3(.92,1.3,1.38))

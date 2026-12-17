@@ -504,6 +504,7 @@ func start():
 
 func pause_game():
 	if state=="live":
+		bindings.clear_buttons()
 		state="pause"
 		sound.voices.set_paused(true)
 		for snd in sound.falls.players: snd.stream_paused=true
@@ -524,8 +525,12 @@ func store_score():
 		records.highs[score_key()]=max(score,records.highs.get(score_key(),0))
 	records.write()
 
+func simulating():
+	return state=="live" or (state=="photo" and photo.advancing)
+
 func finish(success,why):
-	if state!="live": return
+	if not simulating(): return
+	if state=="photo": photo.finish(true)
 	if tester: print("FINISH ",why," player ",player.position)
 	won=success
 	reason=why
@@ -575,7 +580,7 @@ func ruined(s,chain):
 	award(55 if not chain else 105,"STYLE_BREAK" if not chain else "STYLE_CHAIN")
 
 func defeated(enemy,fell):
-	if state!="live": return
+	if not simulating(): return
 	if not enemy.repelled: field.add_frag()
 	stat("kill")
 	combo+=1
@@ -724,13 +729,31 @@ func open_cell(index):
 	return index
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state=="live" and not tester: pause_game()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not tester:
+		bindings.clear_buttons()
+		if state=="photo": photo.advance(false)
+		elif state=="live": pause_game()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and records!=null:
 		if state in ["live","pause","photo"]: store_score()
 		if is_instance_valid(sound): save_options()
 
+func toggle_fps():
+	show_fps=not show_fps
+	save_options()
+
+func gameplay_press(id):
+	if id==KEY_P:
+		get_viewport().set_input_as_handled()
+		photo.begin()
+	elif id==bindings.FIRE: player.queued_fire=true
+	elif id==bindings.PREV: player.switch_to(player.equip-1)
+	elif id==bindings.NEXT: player.switch_to(player.equip+1)
+	elif id==KEY_N and mode==1: next_wave()
+	elif id==KEY_BACKSPACE and mode==1: start()
+	else: player.key(id)
+
 func _input(event):
-	if not is_instance_valid(overlay): return
+	if not is_instance_valid(overlay) or state=="photo": return
 	if tester and not (test_type=="test" and event is InputEventKey and event.keycode==KEY_P and "--studio" in OS.get_cmdline_user_args()): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var physical=event.physical_keycode if event.physical_keycode!=KEY_NONE else event.keycode
@@ -744,12 +767,11 @@ func _input(event):
 			KEY_F11:
 				toggle_window()
 				return
-			KEY_F3:
-				show_fps=not show_fps
-				save_options()
+			KEY_F3,KEY_F4:
+				toggle_fps()
 				return
 			KEY_ESCAPE:
-				if overlay.page!="home": overlay.page="home"
+				if overlay.page!="home": overlay.command("back")
 				elif state=="over": go_menu()
 				elif state!="menu": pause_game()
 				return
@@ -757,21 +779,13 @@ func _input(event):
 				if state in ["menu","over"]: start()
 				elif state=="pause": pause_game()
 				return
-		if state=="live":
-			var id=bindings.action(physical)
-			if id==KEY_P:
-				get_viewport().set_input_as_handled()
-				photo.begin()
-			elif id==KEY_N and mode==1: next_wave()
-			elif id==KEY_BACKSPACE and mode==1: start()
-			else: player.key(id)
+		if state=="live": gameplay_press(bindings.action(physical))
 		else: overlay.nav(event.keycode,event.shift_pressed or Input.is_key_pressed(KEY_SHIFT))
-	elif event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton:
 		if state=="live":
-			if event.button_index==MOUSE_BUTTON_LEFT: player.queued_fire=true
-			if event.button_index==MOUSE_BUTTON_WHEEL_UP: player.switch_to(player.equip-1)
-			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: player.switch_to(player.equip+1)
-		else: overlay.click(event.position,event.button_index)
+			var code=bindings.event_code(event)
+			if event.pressed: gameplay_press(bindings.action(code))
+		elif event.pressed: overlay.click(event.position,event.button_index)
 	elif event is InputEventMouseMotion and state=="live":
 		player.look(event.screen_relative)
 
@@ -781,10 +795,10 @@ func toggle_window():
 	save_options()
 
 func _physics_process(dt):
-	if state!="live" or dt<=0.: return
-	var real=dt/max(.01,Engine.time_scale)
+	if not simulating() or dt<=0.: return
+	var real=dt if photo.advancing else dt/max(.01,Engine.time_scale)
 	player.step(dt)
-	if state!="live": return
+	if not simulating(): return
 	elapsed+=real
 	sound.voices.tick(real,player.slow)
 	if player.hp<100.: starting_health=false
@@ -798,7 +812,7 @@ func _physics_process(dt):
 	if streak<=0.: combo=0
 	if opened and hall.lift_ok: hall.cabin.check_door(self,dt)
 	hall.tick(dt,opened and not closing)
-	if state!="live": return
+	if not simulating(): return
 	field.update(dt,real)
 	effects.tick(dt)
 	for i in range(enemies.size()-1,-1,-1):
@@ -810,7 +824,7 @@ func _physics_process(dt):
 		if a.inactive() and not a.ground.active:
 			enemies.remove_at(i)
 			fallen.append(a)
-		if state!="live": return
+		if not simulating(): return
 	for i in range(fallen.size()-1,-1,-1):
 		var a=fallen[i]
 		if is_instance_valid(a): a.tick(dt)
@@ -830,7 +844,7 @@ func _physics_process(dt):
 			if mode==2: stat("horde")
 		wait_wave+=dt
 		if wait_wave>2.65: next_wave()
-	Engine.time_scale=player.time_rate()
+	Engine.time_scale=photo.RATE if photo.advancing else player.time_rate()
 
 var fallen=[]
 func _process(dt):
@@ -841,7 +855,7 @@ func _process(dt):
 	else: last_draw=0
 	frame+=1
 	if state=="menu": menu_view(dt)
-	if state=="live":
+	if simulating():
 		effects.render_flakes()
 		sound.falls.advance(sound,dt/Engine.time_scale,player.slow)
 		reflect()

@@ -84,8 +84,8 @@ func tick(a,dt):
 	if center.position.y>.94 or center.linear_velocity.length()>2.2: return
 	if not reacted:
 		reacted=true
-	var clear=g.hall.window_view(center.position+Vector3.UP*.16,g.camera.position)
-	if clear: last_view=g.camera.position
+	var clear=g.hall.window_view(center.position+Vector3.UP*.16,g.player.view.position)
+	if clear: last_view=g.player.view.position
 	if not clear and ready<=0.:
 		a.warn.light_energy=0.
 		a.props_glow.visible=false

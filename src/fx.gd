@@ -328,7 +328,7 @@ func peel(t,n,panel,face):
 
 var crushed_actors=0
 func struck_by_panel(other):
-	if not is_instance_valid(other) or other.inactive() or game.state!="live": return
+	if not is_instance_valid(other) or other.inactive() or not game.simulating(): return
 	crushed_actors+=1
 	other.die(Vector3.DOWN,false)
 	game.sound.at("crash",other.position,-2.)

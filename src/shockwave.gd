@@ -86,7 +86,7 @@ func burst(g):
 	animate(0.)
 
 func _physics_process(dt):
-	if get_parent().g.state!="live": return
+	if not get_parent().g.simulating(): return
 	age+=maxf(dt,dt/maxf(Engine.time_scale,.01)*.48)
 	if age>=LIFE:
 		queue_free()

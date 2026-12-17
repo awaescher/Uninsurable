@@ -39,6 +39,7 @@ func check_locales(game):
 		for budget in [30,60]:
 			for key in ["TIP_RES","OPT_AUTO_FPS"]:
 				expect((game.tr(key)%budget).contains(str(budget)),"frame target "+code+" "+key)
+		expect((game.tr("PHOTO_ADVANCE")%"CTRL").contains("CTRL"),"photo hint "+code)
 		for key in rows:
 			var message=String(game.tr(key))
 			expect(not message.is_empty() and message==rows[key][col],"translation "+code+" "+key)

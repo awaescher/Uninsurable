@@ -103,7 +103,7 @@ func launch(origin,dir,power,hostile=false,injury=0.,scatter=false,style="",show
 	shot.draw=show
 	shot.primary=primary
 	fired+=1
-	if style=="stake" or active or g.player.slow: shots.append(shot)
+	if style=="stake" or active or g.player.slow or g.photo.advancing: shots.append(shot)
 	else: advance(shot,RANGE)
 
 const RANGE=56.
@@ -225,7 +225,7 @@ func switch(on):
 	if held.is_empty():
 		g.sound.play("rise",-11.,1.16)
 		return
-	var camera=g.camera
+	var camera=g.player.view
 	var center=view_point(camera)
 	var spin=held.front().phase
 	# Pick the captured path with the least parallax for the central one.
@@ -256,7 +256,7 @@ func switch(on):
 		s.passed.clear()
 		s.through.clear()
 		s.corner=false
-		if g.player.slow: shots.append(s)
+		if g.player.slow or g.photo.advancing: shots.append(s)
 		else:
 			advance(s,RANGE)
 			dispose(s)
@@ -274,7 +274,7 @@ func repulse():
 # field before touching any collider. Preserve the projectile and mesh.
 func collect(s,travel):
 	if not active or not s.hostile: return false
-	var eye=g.camera.global_position
+	var eye=g.player.view.global_position
 	var gap=eye-s.p
 	var approach=gap.dot(s.v)
 	if approach<=0.: return false
@@ -425,18 +425,18 @@ func update(dt,real):
 		var a=smoothstep(.28,1.,amount)
 		var pos=Vector3(.255-.049*a,-.58+.485*a+.004*sin(clock*2.7),-.29-.187*a-.108*rebound)
 		var rot=Vector3(.35-.33*a-.26*rebound,.09,-.38+.27*a)
-		palm.global_transform=g.camera.global_transform*Transform3D(Basis.from_euler(rot).scaled_local(Vector3.ONE*.41),pos*.41)
+		palm.global_transform=g.player.view.global_transform*Transform3D(Basis.from_euler(rot).scaled_local(Vector3.ONE*.41),pos*.41)
 	# Physics enters slow motion one tick before Engine.time_scale changes.
 	# Avoid a full-speed first step on a simultaneous press.
-	var slow=g.player.slow
-	var flight_dt=minf(dt,real*g.player.time_rate()) if slow else dt
+	var slow=g.player.slow or g.photo.advancing
+	var flight_dt=minf(dt,real*g.player.time_rate()) if slow and not g.photo.advancing else dt
 	for i in range(shots.size()-1,-1,-1):
 		var s=shots[i]
 		var travel=real*CATCH_SPEED if active and s.hostile else flight_dt*(64. if s.sent else 35. if s.hostile else 54.)
 		if slow: travel*=FLIGHT_SCALE
 		var stake=s.style=="stake"
 		if stake: travel=flight_dt*(stakes.CARRY_SPEED if s.has("pin") else stakes.SPEED)
-		var result=advance(s,travel if stake or active or g.player.slow else RANGE)
+		var result=advance(s,travel if stake or active or slow else RANGE)
 		if s.has("pin"):
 			if result=="air": stakes.carry(s)
 			else: stakes.release_pin(s.pin)
@@ -444,7 +444,7 @@ func update(dt,real):
 			if result!="held": dispose(s)
 			shots.remove_at(i)
 			continue
-		var tail=minf(s.distance-s.get("leg",0.),1.24 if g.player.slow or s.sent else 2.45)
+		var tail=minf(s.distance-s.get("leg",0.),1.24 if slow or s.sent else 2.45)
 		display(s,s.p,s.v,tail)
 	for s in held:
 		if s.age>=.115: continue

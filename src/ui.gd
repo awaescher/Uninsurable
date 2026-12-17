@@ -25,11 +25,12 @@ const RED=Color("ff7958")
 const PLATE=Color("061110cc")
 var listening=KEY_NONE
 var bind_note=""
+var controls_origin="home"
 
 func digit(slot):
 	if slot==game.PLAYER.DORN: return game.bindings.name_for(KEY_MINUS)
 	if slot==game.PLAYER.NOVA: return game.bindings.name_for(KEY_G)
-	return str(game.PLAYER.DIGIT[slot])
+	return game.bindings.name_for(KEY_0+game.PLAYER.DIGIT[slot])
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -191,6 +192,7 @@ func section(title_text):
 	action_button("‹    "+tr("UI_BACK"),"back",screen_size.x-257,88,172)
 
 func preferences():
+	action_button(tr("UI_CONTROLS"),"controls",screen_size.x-784,88,247,54)
 	language_button(screen_size.x-510,88)
 	section(tr("UI_OPTIONS"))
 	var g=game
@@ -242,23 +244,26 @@ func controls():
 	section(tr("UI_CONTROLS"))
 	action_button(tr("BIND_DEFAULT"),"defaults",screen_size.x-519,88,236)
 	var ids=game.bindings.ACTIONS.keys()
-	for i in ids.size()+3:
-		var x=85.+int(i/12)*(screen_size.x-170)/2.
-		var y=222.+i%12*48
-		var width=(screen_size.x-240)/2.
-		if i<ids.size():
-			var id=ids[i]
-			var over=target(x,y-30,width,49,"bind"+str(id))
-			if over or listening==id: box(x,y-30,width,48,Color("98b5ad1a"))
-			word(tr("BIND_PRESS") if listening==id else game.bindings.name_for(id),x+12,y,18,AMBER,mono,0,190)
-			var label=tr(game.bindings.ACTIONS[id])
-			if id==KEY_SPACE: label+="   /   "+tr("ACT_DIVE")+" (+"+game.bindings.name_for(KEY_CTRL)+")"
-			word(label,x+211,y,19,PAPER,heavy,0,width-218)
-		else:
-			var fixed=[[tr("BIND_MOUSE"),tr("BIND_FIRE")],[tr("BIND_WHEEL"),tr("BIND_SWAP")],["ESC / F3 / F11",tr("BIND_FIXED")]][i-ids.size()]
-			word(fixed[0],x+12,y,17,FADE,mono)
-			word(fixed[1],x+211,y,18,FADE)
-		line(x,y+18,x+width,y+18)
+	for i in ids.size():
+		var x=85.+int(i/17)*(screen_size.x-170)/2.
+		var y=207.+i%17*35
+		var width=(screen_size.x-214)/2.
+		var id=ids[i]
+		var over=target(x,y-24,width,34,"bind"+str(id))
+		if over or listening==id: box(x,y-24,width,34,Color("98b5ad28"))
+		word(tr("BIND_PRESS") if listening==id else game.bindings.name_for(id),x+10,y,16,AMBER,mono,0,152)
+		var label=game.bindings.ACTIONS[id]
+		if label.is_empty():
+			var slot=game.PLAYER.SLOTS[9 if id==KEY_0 else id-KEY_1]
+			label=game.PLAYER.NAMES[slot].replace("CHROME",tr("ITEM_CHROME"))
+			if game.PLAYER.PAIRS.has(slot): label+="  /  "+tr("ITEM_DUAL")
+		else: label=tr(label)
+		if id==KEY_SPACE: label+="   /   "+tr("ACT_DIVE")+" (+"+game.bindings.name_for(KEY_CTRL)+")"
+		word(label,x+174,y,17,PAPER,heavy,0,width-181)
+		line(x,y+10,x+width,y+10)
+	var x=85.+(screen_size.x-170)/2.
+	word("ESC / F3 / F4 / F11",x+10,767,14,FADE,mono,0,155)
+	word(tr("BIND_FIXED"),x+174,767,16,FADE,regular,0,(screen_size.x-214)/2.-181)
 	var note=tr("BIND_HELP")
 	if listening!=KEY_NONE: note=tr("BIND_WAIT")
 	word(note if bind_note=="" else bind_note,85,829,19,GREEN if bind_note=="" else AMBER)
@@ -286,9 +291,9 @@ func paused():
 	else:
 		word(tr(g.title),86,352,58,GREEN if g.won else RED,display,0,484)
 		word(tr(g.reason),89,398,19,PAPER,mono)
-		var values=["%07d"%g.score,"%02d"%g.wave,"%.1f s"%g.elapsed,str(int(g.records.stats.get("kill",0))),str(g.hall.destroyed)]
+		var values=["%07d"%g.score,"%02d"%g.wave,"%.1f s"%g.elapsed,str(int(g.records.stats.get("kill",0))),str(g.hall.affected)]
 		for i in 5:
-			word([tr("UI_SCORE"),tr("UI_WAVE"),tr("UI_DURATION"),tr("UI_ENEMIES"),tr("UI_BROKEN")][i],89,454+40*i,16,FADE,mono)
+			word([tr("UI_SCORE"),tr("UI_WAVE"),tr("UI_DURATION"),tr("UI_ENEMIES"),tr("HUD_OBJECTS")][i],89,454+40*i,16,FADE,mono)
 			word(values[i],570,454+40*i,20,PAPER,mono,1)
 		action_button(tr("UI_RETRY"),"start",85,664,481,65,true)
 		action_button(tr("UI_HOME"),"menu",85,747,238)
@@ -339,8 +344,14 @@ func live():
 	word("%07d"%g.score,w-62,76,30,PAPER,mono,1)
 	word(tr("HUD_STYLE")+"  × %.2f"%min(5.,1.+.15*g.combo),w-64,98,15,AMBER,mono,1)
 	if g.streak>0: box(w-252,109,207*g.streak/4.2,2,AMBER)
+	box(w-252,111,207,69,PLATE)
+	var counts=[int(g.records.stats.get("kill",0)),p.shots,g.hall.affected]
+	var labels=["HUD_KILLS","HUD_SHOTS","HUD_OBJECTS"]
+	for i in 3:
+		word(tr(labels[i]),w-236,131+19*i,14,FADE,regular,0,115)
+		word(str(counts[i]),w-63,131+19*i,15,PAPER,mono,1,55)
 	if g.style_time>0.:
-		word("%s   +%d"%[tr(g.last_style).to_upper(),g.last_points],w-49,141,16,AMBER,mono,1)
+		word("%s   +%d"%[tr(g.last_style).to_upper(),g.last_points],w-49,204,16,AMBER,mono,1)
 	box(44,777,283,80,PLATE)
 	word("+",61,815,28,RED if p.hp<28 else PAPER,heavy)
 	word("%03d"%ceili(p.hp),94,815,31,PAPER,mono)
@@ -389,7 +400,15 @@ func live():
 		word(hint_photo,63,738,15,GREEN if charge==g.field.REQUIRED else PAPER,mono,0,510)
 	if g.show_fps:
 		box(44,125,305,39,PLATE)
-		word("%03d FPS   %d %%   %s"%[Engine.get_frames_per_second(),roundi(100*g.SCALES[g.effective]),tr(g.QUALITIES[g.quality])],60,152,16,GREEN,mono,0,279)
+		word("%03d FPS   %d %%   %s"%[fps(),roundi(100*g.SCALES[g.effective]),tr(g.QUALITIES[g.quality])],60,152,16,GREEN,mono,0,279)
+
+func fps():
+	return Engine.get_frames_per_second()
+
+func corner_fps():
+	var y=900.+shift.y/viewport_scale
+	box(screen_size.x-72,y-26,64,18,Color("061110ab"))
+	word("%d FPS"%fps(),screen_size.x-13,y-13,12,PAPER,mono,1.,56)
 
 func _draw():
 	hits.clear()
@@ -404,11 +423,14 @@ func _draw():
 		var photo=game.photo
 		if photo.writing: return
 		if photo.hints:
+			corner_fps()
 			box(43,38,311,52,PLATE)
 			box(43,38,3,52,GREEN)
 			word(tr("ACT_PHOTO").to_upper(),65,72,21,PAPER,heavy)
 			word("%02d°"%roundi(game.camera.fov),330,72,21,GREEN,mono,1.)
 			var b=game.bindings
+			box(43,92,311,35,PLATE)
+			word(tr("PHOTO_ADVANCE")%b.name_for(KEY_CTRL),65,115,16,AMBER if photo.advancing else GREEN,heavy,0,268)
 			var keys=b.name_for(KEY_W)+b.name_for(KEY_A)+b.name_for(KEY_S)+b.name_for(KEY_D)
 			box(43,786,screen_size.x-86,77,PLATE)
 			word(tr("PHOTO_MOVE")%[keys,b.name_for(KEY_Q),b.name_for(KEY_E),b.name_for(KEY_SHIFT)],65,816,17,PAPER,mono,0,screen_size.x-130)
@@ -431,6 +453,7 @@ func _draw():
 		return
 	if playing:
 		live()
+		corner_fps()
 		return
 	match page:
 		"languages":language_page()
@@ -440,6 +463,7 @@ func _draw():
 		_:
 			if game.state=="menu": home()
 			else: paused()
+	corner_fps()
 
 func nav(code,reverse=false):
 	if code==KEY_L and page in ["home","settings"]:
@@ -469,6 +493,9 @@ func cycle_mode(step):
 	command("mode"+str(posmod(game.mode+step,game.MODES.size())))
 
 func click(pos,button):
+	if listening!=KEY_NONE:
+		bind_key(-button)
+		return
 	if page=="records" and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		command("prev" if button==MOUSE_BUTTON_WHEEL_UP else "next")
 		return
@@ -518,13 +545,16 @@ func command(id):
 		"start": g.start()
 		"resume": g.pause_game()
 		"menu": g.go_menu()
-		"records","controls","settings": page=id
+		"controls":
+			controls_origin=page
+			page=id
+		"records","settings": page=id
 		"languages":
 			language_origin=page
 			language_row=language_codes.find(g.languages.preference)
 			page="languages"
 		"back":
-			page=language_origin if page=="languages" else "home"
+			page=language_origin if page=="languages" else controls_origin if page=="controls" else "home"
 			g.save_options()
 		"next","prev": index=posmod(index+(1 if id=="next" else -1),4)
 		"exit":

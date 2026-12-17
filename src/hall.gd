@@ -40,6 +40,14 @@ var refresh={}
 var last_refresh=0.
 var unit_shapes = {}
 var destroyed = 0
+# HUD damage includes reactive trim and partial failures. An object can
+# be hit repeatedly and subsequently lose support but counts only once.
+var affected=0
+func count_damage(s):
+	if not s.has("counted"):
+		s.counted=true
+		affected+=1
+
 var pillar_count = 0
 var bounce=preload("res://src/bounce.gd").new()
 var void_color: Color
@@ -264,7 +272,7 @@ func bake_batches():
 		mm.use_custom_data = materials[key] is ShaderMaterial and key!="pane"
 		mi.multimesh = mm
 		mi.material_override = materials[key]
-		if key in ["ray","glint","star","window","pane","glass","opal","lamp","amber","signal","black"]:
+		if key.begins_with("city_") or key in ["ray","glint","star","window","pane","glass","opal","lamp","amber","signal","black"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var split=transforms.size()>=144 and (mm.mesh==rounded or key in ["fern","gilt","filigree","wood","post","pipe","stem","rim"])
 		var shared=shares_shadow(mi)
@@ -730,6 +738,7 @@ func surface_hit(result,damage,scatter,style,source,check_edge=false):
 func hit(id,pos,normal,damage,scatter=false,fracture_style="",source_dir=Vector3.ZERO,part_index=-1):
 	if not sections.has(id): return
 	var s=sections[id]
+	count_damage(s)
 	if s.body.has_user_signal(&"surface_changed"): s.body.emit_signal(&"surface_changed")
 	if venue and s.kind=="floor": venue.ripple(self,pos,damage,"impact")
 	if s.kind=="fitout":
@@ -810,7 +819,9 @@ func release_section(s,chain,transfer=false):
 	if venue: venue.lost_section(self,s)
 	sections.erase(id)
 	pending.erase(id)
-	if not transfer: destroyed+=1
+	if not transfer:
+		destroyed+=1
+		count_damage(s)
 	for part_data in s.parts: hide_part(part_data)
 	for f in fixtures:
 		if is_instance_valid(f[0]) and f[0].get_parent()==s.body: f[0].visible=false

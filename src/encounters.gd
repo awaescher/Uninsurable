@@ -53,7 +53,7 @@ func wave(g):
 		if blocked: continue
 		var cost=randf_range(0.,2.8)
 		if signf(point.z)==signf(player.z): cost+=3.8
-		if g.ray(point+Vector3.UP*1.3,g.camera.position,1).is_empty(): cost+=1.3
+		if g.ray(point+Vector3.UP*1.3,g.player.view.position,1).is_empty(): cost+=1.3
 		if absf(point.z)<11.: cost+=.9
 		pool.append([point,cost])
 	for i in count:

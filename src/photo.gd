@@ -1,9 +1,9 @@
 extends Node
-## Only this node continues while the tree and physics servers are paused.
+## The spectator camera keeps real-time input while the simulation is frozen
+## or advancing. Gameplay always uses the player's separate eye.
+const RATE=.035
+var advancing=false
 var g
-var saved_pose:Transform3D
-var saved_fov:float
-var saved_mask:int
 var saved_rate:float
 var yaw=0.
 var pitch=0.
@@ -16,15 +16,21 @@ var directory="user://Photos"
 
 func setup(manager):
 	g=manager
-	process_mode=Node.PROCESS_MODE_WHEN_PAUSED
+	process_mode=Node.PROCESS_MODE_ALWAYS
 	if g.tester: directory="res://captures" if OS.has_feature("editor") else "user://captures"
 
 func begin():
 	if g.state!="live": return
-	var eye=g.camera
-	saved_pose=eye.global_transform
-	saved_fov=eye.fov
-	saved_mask=eye.cull_mask
+	var eye=Camera3D.new()
+	eye.environment=g.camera.environment
+	eye.near=g.camera.near
+	eye.far=g.camera.far
+	eye.cull_mask=(g.camera.cull_mask & ~8) | 4
+	g.add_child(eye)
+	g.camera=eye
+	eye.current=true
+	advancing=false
+	g.player.queued_fire=false
 	saved_rate=Engine.time_scale
 	hints=true
 	notice=""
@@ -33,7 +39,6 @@ func begin():
 	g.get_tree().paused=true
 	Engine.time_scale=1.
 	g.overlay.lens.hide()
-	eye.cull_mask=(saved_mask & ~8) | 4
 	eye.fov=52.
 	# Start over the shoulder. Pull in if a wall is behind the visitor.
 	var aim=g.player.position+Vector3.UP*minf(g.player.height,1.31)
@@ -64,11 +69,19 @@ func begin():
 	g.reflect()
 	g.overlay.queue_redraw()
 
-func finish():
-	if g.state!="photo" or writing: return
-	g.camera.global_transform=saved_pose
-	g.camera.fov=saved_fov
-	g.camera.cull_mask=saved_mask
+func advance(pressed):
+	if g.state!="photo" or advancing==pressed: return
+	advancing=pressed
+	Engine.time_scale=RATE if pressed else 1.
+	get_tree().paused=not pressed
+	g.overlay.queue_redraw()
+
+func finish(force=false):
+	if g.state!="photo" or (writing and not force): return
+	advance(false)
+	g.camera.queue_free()
+	g.camera=g.player.view
+	g.camera.current=true
 	g.overlay.lens.show()
 	g.state="live"
 	Engine.time_scale=saved_rate
@@ -80,6 +93,15 @@ func finish():
 func _input(event):
 	if g.state!="photo" or (g.tester and g.test_type=="reel"): return
 	get_viewport().set_input_as_handled()
+	var code=g.bindings.event_code(event)
+	if code!=KEY_NONE and (not event is InputEventKey or not event.echo):
+		var action=g.bindings.action(code)
+		if action==KEY_CTRL:
+			if not writing or not event.pressed: advance(event.pressed)
+			return
+		if event.pressed and not writing and action==KEY_P:
+			finish()
+			return
 	if writing: return
 	if event is InputEventMouseMotion:
 		var delta=event.screen_relative*g.sensitivity*minf(1.,g.camera.fov/58.)
@@ -90,11 +112,11 @@ func _input(event):
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			g.camera.fov=clampf(g.camera.fov+(-2. if event.button_index==MOUSE_BUTTON_WHEEL_UP else 2.),18.,98.)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		var physical=event.physical_keycode if event.physical_keycode else event.keycode
-		if event.keycode==KEY_ESCAPE or g.bindings.action(physical)==KEY_P:
+		if event.keycode==KEY_ESCAPE:
 			finish()
 		elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_F12]: capture()
 		elif event.keycode==KEY_TAB: hints=not hints
+		elif event.keycode in [KEY_F3,KEY_F4]: g.toggle_fps()
 		elif event.keycode==KEY_O and not g.tester:
 			if DirAccess.make_dir_recursive_absolute(directory)==OK:
 				OS.shell_open(ProjectSettings.globalize_path(directory))
@@ -128,7 +150,8 @@ func capture():
 func _process(dt):
 	if g.state!="photo": return
 	if not writing:
-		var p=g.player
+		var p=g.bindings
+		dt/=maxf(.001,Engine.time_scale)
 		var b=g.camera.global_basis
 		var motion=b.x*(int(p.down(KEY_D))-int(p.down(KEY_A)))+b.z*(int(p.down(KEY_S))-int(p.down(KEY_W)))
 		motion.y+=int(p.down(KEY_E))-int(p.down(KEY_Q))
@@ -138,4 +161,4 @@ func _process(dt):
 		g.reflect()
 		timeout-=dt
 		g.overlay.queue_redraw()
-	if g.tester: g.checks.photo_frame(g)
+	if g.tester and g.test_type in ["test","reel"]: g.checks.photo_frame(g)

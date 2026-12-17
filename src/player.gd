@@ -272,7 +272,8 @@ func noise(radius):
 			actor.attention.listen(actor,position,radius)
 
 func step(dt):
-	var raw=dt/Engine.time_scale
+	var preview=game.photo.advancing
+	var raw=dt if preview else dt/Engine.time_scale
 	var real=min(raw,.056)
 	# Hands and their spring response use real seconds while the world,
 	# traversal, throwing motion and recovery keep simulation time.
@@ -280,16 +281,16 @@ func step(dt):
 	body_time+=dt
 	# Decide once per press. Holding the call button cannot spend the field,
 	# and a third kill during a rejected hold cannot arm it unexpectedly.
-	var catch_down=down(KEY_F)
+	var catch_down=game.field.active if preview else down(KEY_F)
 	if field_pressed or (catch_down and not field_down):
 		if not game.use_lift() and not cooking and windup<=0.: game.field.arm()
 	field_down=catch_down
 	field_pressed=false
 	var holding=((catch_down and game.field.armed) or force_field) and not cooking and windup<=0.
-	var pressed_mouse=Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var pressed_mouse=cooking if preview else down(game.bindings.FIRE)
 	if not pressed_mouse: mouse_latched=false
 	if cooking:
-		var pressed=pressed_mouse if cook_mouse else down(KEY_G)
+		var pressed=preview or (pressed_mouse if cook_mouse else down(KEY_G))
 		if not pressed or remaining<=.245+dt:
 			cooking=false
 			windup=.215
@@ -324,7 +325,7 @@ func step(dt):
 	if focus<=.1: locked=true
 	if focus>18: locked=false
 	dive_focus=maxf(.0,dive_focus-real)
-	var want=holding or ((down(KEY_CTRL) or dive_focus>0. or always_on) and not locked)
+	var want=slow if preview else holding or ((down(KEY_CTRL) or dive_focus>0. or always_on) and not locked)
 	if slow!=want:
 		slow=want
 		if game.field.active: pass
@@ -344,7 +345,7 @@ func step(dt):
 	var grounded=is_on_floor()
 	last_ground=.085 if grounded else max(0.,last_ground-dt)
 	lean=move_toward(lean,float(down(KEY_E))-float(down(KEY_Q)),dt*6.6)
-	aim=move_toward(aim,float(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and reload_time<=0 and not holding and not cooking),real*7.9)
+	aim=move_toward(aim,float(down(game.bindings.AIM) and reload_time<=0 and not holding and not cooking),real*7.9)
 	if queued_jump and slow and not vault.active and dash<=0. and last_ground>0. and dive_recovery<=0.:
 		queued_jump=false
 		jump_buffer=0.
@@ -473,7 +474,7 @@ func step(dt):
 			impulse.x+=.013*game.shake
 			swap=.25
 			if equip==NOVA and ammo[NOVA]==0: refill()
-	if queued_fire or (pressed_mouse and not mouse_latched):
+	if not preview and (queued_fire or (pressed_mouse and not mouse_latched)):
 		var ready=not holding and not cooking and windup<=0. and reload_time<=0. and swap<=.07
 		var second=equip==DONNER and ammo[DONNER]==1
 		if ready and cooldown<=0. and (queued_fire or hold_delay<=.00001):
@@ -484,7 +485,7 @@ func step(dt):
 			queued_fire=queued_fire and ready and second and cooldown>0.
 
 
-func down(code): return Input.is_physical_key_pressed(game.bindings.keys[code])
+func down(code): return not game.photo.advancing and game.bindings.down(code)
 
 func camera_step(dt,handling=-1.):
 	if handling<0.: handling=dt
@@ -686,7 +687,7 @@ func fire():
 		refill()
 
 func injure(amount):
-	if game.mode==1 or game.state!="live": return
+	if game.mode==1 or not game.simulating(): return
 	hp=max(0.,hp-amount)
 	game.thump(.72,.34,.15)
 	restore_lag=3.9

@@ -37,7 +37,7 @@ func perceive(a,dt):
 	var clear=false
 	if alignment>threshold or offset.length_squared()<.33:
 		var eye=a.position+Vector3.UP*(.88 if a.kind==3 else 1.48-.34*a.crouch)
-		clear=g.hall.window_view(eye,g.camera.position)
+		clear=g.hall.window_view(eye,g.player.view.position)
 	# Lose the line of sight immediately. Reacquire more readily after
 	# a brief interruption than when noticing a new arrival at the edge.
 	var duration=.09+.073*absf(sin(a.phase))+.075*(1.-maxf(.0,alignment))
