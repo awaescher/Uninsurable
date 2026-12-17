@@ -18,7 +18,14 @@ Metal dents retain the surface finish, bevels and original texture coordinates o
 
 Godot now waits for the first indirect light grid before sampling it. This prevents bright or black patches in corridor reflections after rapid room and quality changes. The Lobby view from the elevator was checked after cycling through Neon, Ultra and Auto.
 
-Windows checks cover seven rooms, ten languages, held and remapped input, material continuity, a visitor in the opening, a flying prop, a passing round, automatic retry and the final exit. Staged Godot and Unreal captures use isolated profiles. Godot capture shutdown can report seven texture handles. The Unreal macOS and Linux packages were not tested.
+Windows checks cover seven rooms, ten languages, held and remapped input, material continuity, a visitor in the opening, a flying prop, a passing round, automatic retry and the final exit. Staged Godot and Unreal captures use isolated profiles. Godot capture shutdown can report seven texture handles. The Unreal Linux package remains untested.
+
+### Unreal for macOS on Apple silicon
+
+The Unreal 5.9 Development app was built from v1.0.0 for arm64. It requires macOS 14 or later and has an ad hoc signature. Apple has not notarized it. Tests ran on an M4 Max with macOS 27.2.1.
+
+- The bundled simulation passed 251 checks across all seven rooms. The elevator test ran 158 additional checks against the same simulation pack. The standalone Godot app passed 1,300 checks in 42 runs.
+- The packaged Unreal renderer passed the room tour, column damage, camera framing, pose and photo mode tests. The extracted app also passed menu clicks, mouse look, door obstruction, retry and exit. The tests used scripted input and offscreen rendering without audio. Path tracing still showed grain in dense dust.
 
 ## 0.9.39 · Step inside the elevator
 
