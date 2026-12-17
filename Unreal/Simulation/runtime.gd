@@ -10,6 +10,7 @@ var line=""
 var waiting=false
 var column_review=false
 var lift_review=false
+var lift_visitor
 var wardrobe_review=false
 var last_pose=""
 var review_frame=0
@@ -279,10 +280,20 @@ func _process(_dt):
 	if lift_review:
 		review_frame+=1
 		if review_frame==36 and game.state=="live":
-			game.player.position=Vector3(0,.04,-15.08)
+			game.player.position=Vector3(-.69,.04,-15.08)
+			game.player.pitch=.12
 			game.field.charge=game.field.REQUIRED
-		if review_frame==275 and game.state=="live": game.player.yaw=PI
-		if review_frame in [54,180,268,333,382]:
+		if review_frame==100:
+			print("Lift dent ",game.hall.doors.any(func(id):return game.hall.sections[id].has("metal")))
+		if review_frame==655 and game.state=="live":
+			game.player.yaw=PI
+			game.player.pitch=0.
+		if review_frame==706 and game.state=="live":
+			lift_visitor=game.spawn(0,Vector3(0,.04,-19.17))
+			lift_visitor.speed=0.
+			lift_visitor.cooldown=90.
+		if review_frame==765 and is_instance_valid(lift_visitor): lift_visitor.position=Vector3(3.,.04,-15.)
+		if review_frame in [54,400,558,648,700,756,810,980,1033]:
 			print("Lift fixture ",review_frame," ",game.state," ",game.lift_action()," open ",game.hall.open_amount," won ",game.won," charge ",game.field.charge)
 	if column_review:
 		review_frame+=1

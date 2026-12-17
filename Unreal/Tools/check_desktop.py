@@ -34,12 +34,14 @@ def check_log(label, text):
             raise ValueError("Path tracing toggle failed")
     elif label == "lift":
         phases = re.findall(r"Lift fixture (\d+) (\w+) (\w*) open ([\d.]+) won (\w+) charge 3", text)
-        expected = [("54", "live", "ACT_LIFT"), ("180", "live", ""), ("268", "live", "ACT_CLOSE"),
-                    ("333", "live", ""), ("382", "over", "")]
+        expected = [("54", "live", "ACT_LIFT"), ("400", "live", ""), ("558", "live", ""),
+                    ("648", "live", "ACT_CLOSE"), ("700", "live", ""), ("756", "live", ""),
+                    ("810", "live", ""), ("980", "live", ""), ("1033", "over", "")]
         opening = [float(row[3]) for row in phases]
-        if ([row[:3] for row in phases] != expected
-                or [row[4] for row in phases] != ["false"] * 4 + ["true"]
-                or opening[:3] != [0, 1, 1] or not 0 < opening[3] < 1 or opening[4] != 0):
+        if ("Lift dent true" not in text or [row[:3] for row in phases] != expected
+                or [row[4] for row in phases] != ["false"] * 8 + ["true"]
+                or opening[:4] != [0, 0, 1, 1] or not 0 < opening[4] < 1
+                or opening[5:7] != [1, 1] or not 0 < opening[7] < 1 or opening[8] != 0):
             raise ValueError(f"Incomplete elevator sequence: {phases}")
     elif label == "column":
         if not re.search(r"Uninsurable spray parity [1-9]\d+ max", text):
@@ -67,7 +69,8 @@ def save_frames(profile, dest, label, text):
     if label == "pointer":
         frames = ["settings"]
     elif label == "lift":
-        frames = ["lift-call", "lift-open", "lift-inside", "lift-close", "lift-end"]
+        frames = ["lift-call", "lift-dent", "lift-open", "lift-inside", "lift-close",
+                  "lift-blocked", "lift-retry", "lift-resume", "lift-end"]
     elif label == "tour":
         frames = [f"{state}-{i}" for i in range(7) for state in ("map", "game")]
     elif label == "damage":

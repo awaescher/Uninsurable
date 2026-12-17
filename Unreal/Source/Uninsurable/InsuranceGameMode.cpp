@@ -399,8 +399,8 @@ struct FInsuranceSession
                 if (ControlsLighting()) OK = ((Flags>>5)&3)==2 && (LightingStatus&15)==0 && ClickMenu(1400, 506);
                 break;
             case 35: OK = (Flags&96)==0 && ClickMenu(1400, 563); break;
-            case 40: OK = (Indirect>>2)==1 && !(LightingStatus&2) && ClickMenu(825, 563); break;
-            case 44: OK = (Indirect>>2)==0 && ClickMenu(825, 563); break;
+            case 40: OK = (Indirect>>2)==1 && !(LightingStatus&2) && ClickMenu(1253, 563); break;
+            case 44: OK = (Indirect>>2)==0 && ClickMenu(1253, 563); break;
             case 47:
                 OK = (Indirect>>2)==(ControlsLighting() && CanTrace ? 3 : 2) &&
                     (!ControlsLighting() || !CanTrace || (LightingStatus&32)) && ClickMenu(1400, 563);
@@ -409,7 +409,7 @@ struct FInsuranceSession
             case 53: OK = (Flags&128)!=0 && ClickMenu(825, 620); break;
             case 56: OK = Subpage && !(Flags&128) && ClickMenu(1428, 114); break;
             case 62: OK = !Subpage && ClickMenu(550, 475); break;
-            case 68: OK = Map == 1 && ClickMenu(250, 475); break;
+            case 68: OK = Map == 1 && ClickMenu(352, 475); break;
             case 74: OK = Map == 0 && ClickMenu(330, 688); break;
             case 82:
                 OK = State == TEXT("live") && Captured;
@@ -457,15 +457,20 @@ struct FInsuranceSession
             {
                 case 28: Link.Send(TEXT("K 1 Tab\nK 0 Tab\nK 1 Enter\nK 0 Enter\n")); break;
                 case 54: Capture(TEXT("lift-call")); break;
-                case 60: Link.Send(TEXT("K 1 F\nK 0 F\n")); break;
-                case 180: Capture(TEXT("lift-open")); break;
-                case 185: Link.Send(TEXT("K 1 W\n")); break;
-                case 250: Link.Send(TEXT("K 0 W\n")); break;
-                case 268: Capture(TEXT("lift-inside")); break;
-                case 295: Link.Send(TEXT("K 1 F\nK 0 F\n")); break;
-                case 333: Capture(TEXT("lift-close")); break;
-                case 382: Capture(TEXT("lift-end")); break;
-                case 390: Quit(); break;
+                case 60: Link.Send(TEXT("B 1 1\nB 0 1\n")); break;
+                case 100: Capture(TEXT("lift-dent")); break;
+                case 105: Link.Send(TEXT("K 1 F\nK 0 F\n")); break;
+                case 558: Capture(TEXT("lift-open")); break;
+                case 565: Link.Send(TEXT("K 1 W\n")); break;
+                case 630: Link.Send(TEXT("K 0 W\n")); break;
+                case 648: Capture(TEXT("lift-inside")); break;
+                case 675: Link.Send(TEXT("K 1 F\nK 0 F\n")); break;
+                case 700: Capture(TEXT("lift-close")); break;
+                case 756: Capture(TEXT("lift-blocked")); break;
+                case 810: Capture(TEXT("lift-retry")); break;
+                case 980: Capture(TEXT("lift-resume")); break;
+                case 1033: Capture(TEXT("lift-end")); break;
+                case 1042: Quit(); break;
             }
             return;
         }
