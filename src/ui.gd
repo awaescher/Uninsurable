@@ -5,6 +5,8 @@ var hits=[]
 var lens
 var index=0
 var cursor=0
+var settings_rows=[]
+var setting="quality"
 var viewport_scale=1.
 var shift=Vector2.ZERO
 var hot=Vector2.ZERO
@@ -83,9 +85,20 @@ func action_button(text,id,x,y,w=256,h=54,selected=false):
 		if over:box(x,y,3,h,AMBER)
 		word(text,x+15,y+h*.5+6.,17,AMBER if over else PAPER,heavy,0,w-26)
 
+func option_targets(id,y,x,w):
+	if page=="settings": settings_rows.append(id)
+	# The arrows flank the value, not the entire row. This also applies
+	# to the wider renderer options added by the Unreal viewport.
+	var split=w-122
+	var left=target(x,y,split,58,id+"-")
+	var right=target(x+split,y,w-split,58,id+"+")
+	return -1 if left else 1 if right else 0
+
 func option(label,value,id,y,x=84,w=492,active=false):
-	var left=target(x,y, w*.5,58,id+"-")
-	var right=target(x+w*.5,y,w*.5,58,id+"+")
+	if page=="settings": active=id==setting
+	var hover=option_targets(id,y,x,w)
+	var left=hover<0
+	var right=hover>0
 	if left or right or active:
 		box(x,y,w,58,Color("98b5ad1a"))
 		box(x,y+15,2,28,AMBER)
@@ -151,6 +164,10 @@ func home():
 		if active or over: box(x,293,161,53,Color("92baa524"))
 		word(tr(g.MODES[i]),x+80,326,20,AMBER if active else PAPER,heavy,.5,151)
 		line(x,346,x+161,346,AMBER if active else LINE,3. if active else 1.)
+	var prev=target(46,293,39,53,"mode-")
+	var next=target(574,293,39,53,"mode+")
+	word("‹",65,327,26,AMBER if cursor==3 or prev else FADE,regular,.5)
+	word("›",594,327,26,AMBER if cursor==3 or next else FADE,regular,.5)
 	var intro=[
 		[tr("INTRO_LIFT"),tr("INTRO_WAIT")],
 		[tr("INTRO_WAVE")%g.bindings.name_for(KEY_N),tr("INTRO_RESET")%g.bindings.name_for(KEY_BACKSPACE)],
@@ -294,9 +311,11 @@ func live():
 	var title=tr(["HUD_REACH","MODE_SANDBOX","MODE_HORDE"][g.mode]).to_upper()
 	var lift=g.lift_action()
 	if g.closing: title=tr("HUD_CLOSING")
+	elif g.hall.cabin.retry>0.:
+		title=tr("HUD_BLOCKED") if g.hall.cabin.blocked or g.hall.open_amount<1. else tr("HUD_RETRY")%ceili(g.hall.cabin.retry)
 	elif lift=="ACT_CLOSE": title=tr(lift).to_upper()
 	elif g.opened: title=tr("HUD_ENTER")
-	elif g.called: title=tr("HUD_WAIT")+"   %04.1f s"%g.lift_time
+	elif g.called: title=tr("HUD_CALLED" if g.mode==1 else "HUD_WAIT")+"   %04.1f s"%g.lift_time
 	box(44,40,299,71,PLATE)
 	box(44,40,3,71,AMBER)
 	word(title,61,69,18,PAPER,heavy,0,271)
@@ -363,7 +382,7 @@ func live():
 	if not g.field.active:
 		var hint_photo="[%s]   %s"%[g.bindings.name_for(KEY_P),tr("HUD_PHOTO")]
 		var charge=g.field.charge
-		if lift=="" and not g.closing:
+		if lift=="" and not g.closing and g.hall.cabin.retry<=0.:
 			var verb=tr("HUD_FREEZE")
 			if charge==g.field.REQUIRED: verb+="  /  "+tr("HUD_HOLD")
 			hint_photo="[%s]   %s  %d/%d      "%[g.bindings.name_for(KEY_F),verb,charge,g.field.REQUIRED]+hint_photo
@@ -374,6 +393,7 @@ func live():
 
 func _draw():
 	hits.clear()
+	settings_rows.clear()
 	viewport_scale=min(size.x/1440.,size.y/900.)
 	if viewport_scale<=0.: return
 	screen_size=Vector2(size.x/viewport_scale,900)
@@ -421,7 +441,7 @@ func _draw():
 			if game.state=="menu": home()
 			else: paused()
 
-func nav(code):
+func nav(code,reverse=false):
 	if code==KEY_L and page in ["home","settings"]:
 		command("languages")
 		return
@@ -429,20 +449,41 @@ func nav(code):
 		if code==KEY_RIGHT: index=(index+1)%4
 		if code==KEY_LEFT: index=posmod(index-1,4)
 		return
+	if page=="settings" and not settings_rows.is_empty():
+		var row=maxi(0,settings_rows.find(setting))
+		if code in [KEY_UP,KEY_DOWN,KEY_TAB]:
+			var step=-1 if code==KEY_UP or (code==KEY_TAB and reverse) else 1
+			setting=settings_rows[posmod(row+step,settings_rows.size())]
+		if code in [KEY_LEFT,KEY_RIGHT]:
+			command(settings_rows[row]+("+" if code==KEY_RIGHT else "-"))
+		return
 	if page!="home" or game.state!="menu":return
-	if code==KEY_DOWN: cursor=(cursor+1)%3
-	if code==KEY_UP: cursor=posmod(cursor-1,3)
-	if code==KEY_TAB: command("mode"+str((game.mode+1)%3))
-	if code in [KEY_LEFT,KEY_RIGHT]: command(["level","theme","difficulty"][cursor]+("+" if code==KEY_RIGHT else "-"))
+	if code==KEY_DOWN: cursor=(cursor+1)%4
+	if code==KEY_UP: cursor=posmod(cursor-1,4)
+	if code==KEY_TAB: cycle_mode(-1 if reverse else 1)
+	if code in [KEY_LEFT,KEY_RIGHT]:
+		if cursor==3: cycle_mode(1 if code==KEY_RIGHT else -1)
+		else: command(["level","theme","difficulty"][cursor]+("+" if code==KEY_RIGHT else "-"))
+
+func cycle_mode(step):
+	command("mode"+str(posmod(game.mode+step,game.MODES.size())))
 
 func click(pos,button):
 	if page=="records" and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		command("prev" if button==MOUSE_BUTTON_WHEEL_UP else "next")
 		return
-	if button!=MOUSE_BUTTON_LEFT: return
+	var previous=button in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_WHEEL_UP]
+	if button not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_WHEEL_DOWN] and not previous: return
 	for target_area in hits:
 		if target_area[0].has_point((pos-shift)/viewport_scale):
-			command(target_area[1])
+			var id=target_area[1]
+			if id.ends_with("+") or id.ends_with("-"):
+				var row=id.left(-1)
+				if page=="settings": setting=row
+				command(id if button==MOUSE_BUTTON_LEFT else row+("-" if previous else "+"))
+			elif id.begins_with("mode") and button!=MOUSE_BUTTON_LEFT:
+				cycle_mode(-1 if previous else 1)
+			elif button==MOUSE_BUTTON_LEFT: command(id)
 			return
 
 func command(id):
@@ -461,6 +502,10 @@ func command(id):
 		return
 	var amount=1 if id.ends_with("+") else -1
 	match id:
+		"mode-","mode+":
+			cursor=3
+			cycle_mode(amount)
+			return
 		"mode0","mode1","mode2":
 			g.mode=int(id.right(1))
 			if g.mode==2: g.theme=2
