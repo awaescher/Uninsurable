@@ -71,7 +71,7 @@ func pattern():
 
 func wall(fx,contacts,hit,source,axis,force,nearby):
 	var n=hit.normal.normalized()
-	var width=1.38+nearby*.91+force*1.12
+	var width=1.58+nearby*1.04+force*1.26
 	var pattern_id=rng.randi_range(0,stains.size()-1)
 	contacts.imprint(fx,hit,width,false,stains[pattern_id])
 	wall_hits+=1
@@ -82,10 +82,13 @@ func wall(fx,contacts,hit,source,axis,force,nearby):
 	var up=right.cross(n)
 	var phase=rng.randf()*TAU
 	var drift=axis.slide(n)*.26
-	for i in 7:
+	# Two radii keep a dense inner group on narrow panels while the
+	# longer traces reach nearby furniture and neighbouring wall panels.
+	for i in 10:
 		var turn=i*2.39996+phase
 		var offset=right*cos(turn)+up*(.86*sin(turn))
-		var at=hit.position+(offset*rng.randf_range(.24,.47)+drift)*width
+		var radius=rng.randf_range(.16,.29) if i%2 else rng.randf_range(.32,.49)
+		var at=hit.position+(offset*radius+drift)*width
 		var other=fx.game.ray(source,at-n*.16,1)
 		if other.is_empty() or n.dot(other.normal)<.72 or other.position.distance_to(at)>.2: continue
 		contacts.imprint(fx,other,width*rng.randf_range(.113,.31),false,stains[(i+pattern_id+1)%stains.size()])

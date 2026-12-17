@@ -4,6 +4,7 @@ extends RefCounted
 static var prints=[]
 var rng=RandomNumberGenerator.new()
 var walls=0
+var debris_marks=0
 var floors=0
 var last_size=.0
 var pools=0
@@ -66,6 +67,8 @@ func pool(fx,center,trauma,monster):
 		liquid=ImageTexture.create_from_image(image)
 	var decal=Decal.new()
 	decal.texture_albedo=liquid
+	decal.set_meta(&"pool",true)
+	decal.set_meta(&"growing",true)
 	decal.cull_mask=preload("res://src/render_layers.gd").SURFACES
 	decal.normal_fade=.81
 	decal.size=Vector3(.09,.17,.14)
@@ -75,6 +78,7 @@ func pool(fx,center,trauma,monster):
 	var radius=(.65+trauma*.68)*(1.12 if monster else 1.)
 	var fill=decal.create_tween()
 	fill.tween_property(decal,"size",Vector3(radius*.78,.17,radius*1.14),2.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	fill.finished.connect(decal.remove_meta.bind(&"growing"))
 	fx.keep_mark(decal)
 	pools+=1
 	return true
@@ -83,6 +87,10 @@ func imprint(fx,hit,size,dense=false,stamp=null):
 	var bank=spray if dense else prints
 	var texture=stamp if stamp else bank[rng.randi_range(0,bank.size()-1)]
 	if dense: size*=2.
+	# Let droplets catch loose fragments without projecting a full wall
+	# print through a small moving shard onto everything behind it.
+	var loose=hit.collider.collision_layer & 64
+	if loose: size=minf(.25,size)
 	var hall=fx.game.hall
 	var section=hall.sections.get(hit.collider.get_meta("section",-1))
 	# A glancing arc can touch the buried side of an intact floor seam.
@@ -96,7 +104,7 @@ func imprint(fx,hit,size,dense=false,stamp=null):
 		return
 	var tile=Decal.new()
 	tile.texture_albedo=texture
-	tile.size=Vector3(size*.86,.112,size)
+	tile.size=Vector3(size*.86,.156,size)
 	if stamp:
 		# The lobby's visible cladding can sit 71 mm proud of its box.
 		tile.size=Vector3(size,.224,size*.93)
@@ -113,7 +121,8 @@ func imprint(fx,hit,size,dense=false,stamp=null):
 		tile.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,n)).rotated(n,rng.randf()*TAU),hit.position)
 	fx.keep_mark(tile)
 	last_size=size
-	if absf(n.y)>.68: floors+=1
+	if loose: debris_marks+=1
+	elif absf(n.y)>.68: floors+=1
 	else: walls+=1
 
 # Trace a short fan to the environment, with a gravity arc on the
@@ -124,9 +133,9 @@ func sweep(fx,p,direction,monster):
 		var velocity=direction*rng.randf_range(1.8,5.1)+Vector3(rng.randfn(0.,1.4),rng.randf_range(-.6,2.),rng.randfn(0.,1.4))
 		for step in 7:
 			var dest=pos+velocity*.135+Vector3.DOWN*.09
-			var hit=fx.game.ray(pos,dest,1|32)
+			var hit=fx.game.ray(pos,dest,1|32|64)
 			if not hit.is_empty():
-				imprint(fx,hit,rng.randf_range(.12,.34)*(1.17 if monster else 1.),true)
+				imprint(fx,hit,rng.randf_range(.16,.43)*(1.17 if monster else 1.),true)
 				break
 			pos=dest
 			velocity.y-=1.324
@@ -136,7 +145,7 @@ func apply(fx,p,direction,power,full,monster=false):
 	var force=smoothstep(.72,5.25,power)
 	var scale=(.76+1.16*force)*(1.28 if monster else 1.) if full else .42
 	var axis=direction.normalized()
-	var reach=1.63+force*(3.25 if full else 1.74)
+	var reach=3.85+force*4.25 if full else 1.63+force*1.74
 	var human=full and not monster
 	if human: reach+=.96
 	# Trace the supporting face. A thin decorative rail can sit well
@@ -150,7 +159,7 @@ func apply(fx,p,direction,power,full,monster=false):
 			response.wall(fx,self,behind,p,axis,force,proximity)
 		else: imprint(fx,behind,scale*(.34+.68*proximity),full)
 	if not on_ground:
-		var below=g.ray(p,p+Vector3.DOWN*1.98,1)
+		var below=g.ray(p,p+Vector3.DOWN*2.7,1)
 		# A ray on the shared edge of two floor shapes can miss both. Probe
 		# just inside either neighbour, without bridging an actual hole.
 		if (below.is_empty() or below.normal.y<=.65) and g.hall.floor_below(p)>=0:
@@ -160,7 +169,7 @@ func apply(fx,p,direction,power,full,monster=false):
 				if not below.is_empty() and below.normal.y>.65: break
 		if not below.is_empty() and below.normal.y>.65:
 			var close=1.-smoothstep(.04,1.87,p.distance_to(below.position))
-			imprint(fx,below,scale*(.16+.48*close))
+			imprint(fx,below,scale*(.21+.53*close) if full else scale*(.16+.48*close),full)
 	var primary_size=last_size
 	if full:
 		var length=1.06 if behind.is_empty() else minf(1.06,p.distance_to(behind.position))
@@ -179,10 +188,10 @@ func apply(fx,p,direction,power,full,monster=false):
 		for i in (10 if monster else 7):
 			var v=(axis+Vector3(rng.randfn(0.,.17),rng.randfn(-.15,.22),rng.randfn(0.,.17))).normalized()
 			if i%2: v=(v-Vector3.UP*1.44).normalized()
-			var spot=g.ray(p,p+v*(reach+.5),1)
+			var spot=g.ray(p,p+v*(reach+.5),1|32|64)
 			if not spot.is_empty():
 				var weight=1.-clampf(p.distance_to(spot.position)/(reach+.51),.0,.95)
-				imprint(fx,spot,scale*weight*rng.randf_range(.12,.33),true)
+				imprint(fx,spot,scale*(.2+.8*weight)*rng.randf_range(.19,.42),true)
 	last_size=primary_size
 	for i in int(17.*scale):
 		var v=(axis*.67+Vector3(rng.randfn(0.,.42),rng.randfn(0.,.47),rng.randfn(0.,.42)))*rng.randf_range(.66,2.1)
