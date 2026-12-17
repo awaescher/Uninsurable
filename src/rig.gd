@@ -781,9 +781,9 @@ func release_segment(key,direction):
 			parent=skeleton.get_bone_parent(parent)
 	return true
 
-func simulate(dt,keep=false):
+func simulate(dt):
 	rag_time+=dt
-	if not keep and rag_time>12.: return true
+	# Only discard a pose after it has fallen out of the playable world.
 	if dynamics.Pelvis[0].global_position.y< -7.: return true
 	if rag_time>2. and dynamics.Pelvis[0].sleeping:
 		var at_rest=true

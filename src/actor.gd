@@ -145,7 +145,7 @@ func animate(dt,move):
 func tick(dt):
 	age+=dt
 	if inactive():
-		if rig.simulate(dt,game.keep_traces or ground.active or pins>0):
+		if rig.simulate(dt):
 			ground.stop(self)
 			queue_free()
 			return

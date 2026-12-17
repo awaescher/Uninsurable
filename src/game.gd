@@ -470,7 +470,6 @@ func start():
 	if tester and test_type=="bench": effects.gravel.seed=718
 	add_child(effects)
 	effects.setup(self)
-	next_cleanup=0.
 	field=preload("res://src/field.gd").new()
 	effects.add_child(field)
 	field.setup(self)
@@ -829,11 +828,7 @@ func _physics_process(dt):
 	for i in range(fallen.size()-1,-1,-1):
 		var a=fallen[i]
 		if is_instance_valid(a): a.tick(dt)
-		if not is_instance_valid(a) or a.is_queued_for_deletion(): fallen.remove_at(i)
-	if effects.clock>=next_cleanup:
-		next_cleanup=effects.clock+.2
-		retire_fallen()
-		effects.retire_debris()
+		else: fallen.remove_at(i)
 	if called and hall.lift_ok:
 		lift_time=max(0.,lift_time-dt)
 		if lift_time<=0 and not opened:
@@ -852,22 +847,6 @@ func _physics_process(dt):
 	Engine.time_scale=photo.RATE if photo.advancing else player.time_rate()
 
 var fallen=[]
-const FALLEN_LIMIT=40
-var next_cleanup=0.
-
-func retire_fallen():
-	if fallen.size()<=FALLEN_LIMIT: return
-	# A last stand delays entry into fallen. Use the actual time of defeat
-	# and give fresh hits and DORN attachments time to finish.
-	var oldest=null
-	for a in fallen:
-		if a.pins>0 or a.ground.active or a.rig.rag_time<3. or elapsed-a.last_feedback<1.: continue
-		# Same-tick falls enter this list in reverse spawn order.
-		if oldest==null or a.down_at<=oldest.down_at: oldest=a
-	if oldest!=null:
-		fallen.erase(oldest)
-		oldest.queue_free()
-
 func _process(dt):
 	if (scale_id==AUTO or quality_auto) and state in ["menu","live"] and DisplayServer.get_name()!="headless":
 		var now=Time.get_ticks_usec()

@@ -56,6 +56,7 @@ const SMALL_LIMIT=1024
 const LIMITED_SMALL_LIMIT=128
 # Insertion order spans both structural rubble and loose shards.
 var small_debris:Dictionary[RigidBody3D,float]={}
+var next_cleanup=0.
 var chip_mesh
 var chip_source:Array
 var quad=QuadMesh.new()
@@ -830,6 +831,9 @@ func tick(dt):
 				landing.y=.08
 				if game.hall.floor_below(landing)>=0: game.sound.at("chinks",landing,-3.1,1.,true)
 	clock+=dt
+	if clock>=next_cleanup:
+		next_cleanup=clock+.2
+		retire_debris()
 	for i in range(fragments.size()-1,-1,-1):
 		if fragments[i].position.y< -8.:
 			small_debris.erase(fragments[i])

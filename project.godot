@@ -20,8 +20,8 @@ window/vsync/vsync_mode=0
 [physics]
 common/physics_ticks_per_second=90
 3d/physics_engine="Jolt Physics"
-; Reserve room for collapse bursts, retained cover and deferred frees.
-jolt_physics_3d/limits/max_bodies=32768
+; Archive starts with 9,471 bodies. Each fallen enemy needs 17 more for its joints.
+jolt_physics_3d/limits/max_bodies=65536
 [threading]
 worker_pool/max_threads.windows=7
 [rendering]

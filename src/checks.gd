@@ -137,7 +137,7 @@ func step(g,n):
 			check(g.effects.floor_crushes>=2 and g.effects.rim_breaks>=2,"shaft breaks paving under impact and on the rim")
 			check(g.enemies.any(func(a): return a.flashes>=3),"enemy animation bursts")
 			leader.rig.rag_time=12.1
-			check(not leader.rig.simulate(.01,true),"fallen character remains beyond 12 seconds")
+			check(not leader.rig.simulate(.01),"fallen character remains beyond 12 seconds")
 			if g.layout==0:
 				for rb in g.effects.fragments:
 					if rb.has_method("_integrate_forces") and rb.get_script()!=null: print("resting panel at ",rb.position," contact ",rb.get_contact_count()," axis ",rb.basis.z)

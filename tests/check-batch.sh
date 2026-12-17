@@ -11,6 +11,7 @@ if test "$platform" = Source; then
         if test "$fixture" = supports; then more="--atrium"; fi
         if test "$fixture" = retention; then more="--eden"; fi
         limit=3100
+        if test "$fixture" = retention; then limit=4200; fi
         if test "$fixture" = dive; then limit=14000; fi
         if test "$fixture" = pins; then limit=5000; fi
         if test "$fixture" = cabin; then limit=7000; fi
